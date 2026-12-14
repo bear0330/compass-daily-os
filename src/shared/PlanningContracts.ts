@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { scheduleSchema, targetSchema } from "./ExecutionContracts.ts";
+import { assignmentsSchema, type FieldAssignment } from "./CustomFieldContracts.ts";
 
 export enum Scale {
     Timeless = 1,
@@ -42,6 +43,7 @@ export const goalSchema = z.object({
     position: z.number().int().min(0),
     schedule: scheduleSchema.nullable().optional(),
     targets: z.array(targetSchema).max(30).optional(),
+    customFields: assignmentsSchema.optional(),
 });
 
 export type Goal = z.infer<typeof goalSchema>;
@@ -54,6 +56,7 @@ export type GoalSnapshot = Goal & {
 export const draftSchema = z.object({
     revision: z.number().int().nonnegative(),
     goals: z.array(goalSchema).max(10000),
+    collectionFields: z.record(z.string().regex(/^(open|year|month:\d{4}|week:\d{4}|day:\d{4}-\d{2})$/), assignmentsSchema).optional(),
 });
 
 export type DraftInput = z.infer<typeof draftSchema>;
@@ -62,6 +65,7 @@ export type PlanningState = {
     revision: number;
     goals: GoalSnapshot[];
     hasDraft: boolean;
+    collectionFields: Record<string, FieldAssignment[]>;
     versions: PlanVersion[];
     dimensions: Dimension[];
     labels: Label[];

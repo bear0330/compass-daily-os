@@ -4,6 +4,8 @@ import { WorkspaceService } from "../application/WorkspaceService.ts";
 import { OwnerAuth } from "../infrastructure/OwnerAuth.ts";
 import { PlanningAPI } from "./PlanningAPI.ts";
 import type { PlanningService } from "../application/PlanningService.ts";
+import { CustomFieldAPI } from "./CustomFieldAPI.ts";
+import type { CustomFieldService } from "../application/CustomFieldService.ts";
 import { ExecutionAPI } from "./ExecutionAPI.ts";
 import type { ExecutionService } from "../application/ExecutionService.ts";
 import { FocusAPI } from "./FocusAPI.ts";
@@ -12,7 +14,7 @@ import type { FocusService } from "../application/FocusService.ts";
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -47,6 +49,7 @@ export class WorkspaceAPI {
         PlanningAPI.register(this.router, planning);
         FocusAPI.register(this.router, focus);
         ExecutionAPI.register(this.router, execution);
+        CustomFieldAPI.register(this.router, customFields);
 
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {

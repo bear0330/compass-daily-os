@@ -7,6 +7,9 @@ import { WorkspaceAPI } from "./api/WorkspaceAPI.ts";
 import { PlanningMigration } from "./infrastructure/PlanningMigration.ts";
 import { SpaceJournalMigration } from "./infrastructure/SpaceJournalMigration.ts";
 import { SQLitePlanningRepository } from "./infrastructure/PlanningRepository.ts";
+import { CustomFieldMigration } from "./infrastructure/CustomFieldMigration.ts";
+import { CustomFieldRepository } from "./infrastructure/CustomFieldRepository.ts";
+import { CustomFieldService } from "./application/CustomFieldService.ts";
 import { ExecutionMigration } from "./infrastructure/ExecutionMigration.ts";
 import { ExecutionRepository } from "./infrastructure/ExecutionRepository.ts";
 import { ExecutionService } from "./application/ExecutionService.ts";
@@ -28,8 +31,9 @@ export class Workspace extends DurableObject<Env> {
         PlanningMigration.run(context.storage);
         SpaceJournalMigration.run(context.storage);
         ExecutionMigration.run(context.storage);
+        CustomFieldMigration.run(context.storage);
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
-        this.api = new WorkspaceAPI(new WorkspaceService(new SQLiteWorkspaceRepository(context.storage)), new OwnerAuth(context.storage, env), planning, new FocusService(new SQLiteFocusRepository(context.storage)), new ExecutionService(new ExecutionRepository(context.storage), planning));
+        this.api = new WorkspaceAPI(new WorkspaceService(new SQLiteWorkspaceRepository(context.storage)), new OwnerAuth(context.storage, env), planning, new FocusService(new SQLiteFocusRepository(context.storage)), new ExecutionService(new ExecutionRepository(context.storage), planning), new CustomFieldService(new CustomFieldRepository(context.storage)));
     }
 
     async fetch(request: Request) {
