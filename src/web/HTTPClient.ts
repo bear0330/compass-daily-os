@@ -2,6 +2,8 @@ import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Co
 
 import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 
+import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
+
 export class HTTPError extends Error {
     constructor(readonly status: number, message: string) {
         super(message);
@@ -107,5 +109,44 @@ export class HTTPClient {
 
     createCheckIn(spaceId: number, input: CheckInInput) {
         return this.request<CheckIn>(this.spacePath(spaceId, "check-ins"), "POST", input);
+    }
+    listMetrics(spaceId: number) {
+        return this.request<Metric[]>(this.spacePath(spaceId, "metrics"));
+    }
+
+    createMetric(spaceId: number, name: string, unit: string) {
+        return this.request<Metric>(this.spacePath(spaceId, "metrics"), "POST", { name, unit });
+    }
+
+    listCompassGoals(spaceId: number, date: string) {
+        return this.request<CompassGoal[]>(this.spacePath(spaceId, "compass-goals") + "?" + new URLSearchParams({ date }));
+    }
+
+    linkCompassGoal(spaceId: number, input: Omit<CompassGoal, "id">) {
+        return this.request<CompassGoal>(this.spacePath(spaceId, "compass-goals"), "POST", input);
+    }
+
+    unlinkCompassGoal(spaceId: number, id: number) {
+        return this.request(this.spacePath(spaceId, "compass-goals/" + id), "DELETE");
+    }
+
+    listExecutions(spaceId: number, from: string, to: string, objectiveId?: number) {
+        const query = new URLSearchParams({ from, to });
+        if (objectiveId !== undefined) {
+            query.set("objective_id", String(objectiveId));
+        }
+        return this.request<ExecutionRecord[]>(this.spacePath(spaceId, "execution-records") + "?" + query);
+    }
+
+    saveExecution(spaceId: number, input: ExecutionInput, id?: number) {
+        return this.request<ExecutionRecord>(this.spacePath(spaceId, "execution-records" + (id === undefined ? "" : "/" + id)), id === undefined ? "POST" : "PUT", input);
+    }
+
+    readAchievement(spaceId: number, objectiveId: number, date: string) {
+        return this.request<Achievement[]>(this.spacePath(spaceId, "objectives/" + objectiveId + "/achievement") + "?" + new URLSearchParams({ date }));
+    }
+
+    readSchedule(spaceId: number, date: string) {
+        return this.request<GoalSnapshot[]>(this.spacePath(spaceId, "execution-schedule") + "?" + new URLSearchParams({ date }));
     }
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scheduleSchema, targetSchema } from "./ExecutionContracts.ts";
 
 export enum Scale {
     Timeless = 1,
@@ -39,6 +40,8 @@ export const goalSchema = z.object({
     deadline: z.iso.date().nullable(),
     labelIds: z.array(idSchema).max(100),
     position: z.number().int().min(0),
+    schedule: scheduleSchema.nullable().optional(),
+    targets: z.array(targetSchema).max(30).optional(),
 });
 
 export type Goal = z.infer<typeof goalSchema>;

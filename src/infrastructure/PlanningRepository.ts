@@ -105,10 +105,14 @@ export class SQLitePlanningRepository implements PlanningRepository {
         const dimensions = new Map(state.dimensions.map(item => [item.id, item]));
         const labels = new Map(state.labels.map(item => [item.id, item]));
         const titles = new Map(goals.map(goal => [goal.id, goal.title]));
+        const metricIds = new Set(this.sql.exec<{ id: number }>("SELECT id FROM metric WHERE space_id=?", spaceId).toArray().map(row => row.id));
 
         return goals.map(goal => {
             if (!ids.has(goal.id) || (goal.dimensionId !== null && !dimensions.has(goal.dimensionId)) || goal.labelIds.some(id => !labels.has(id))) {
                 throw new RangeError("Invalid space reference");
+            }
+            if (goal.targets?.some(target => target.metricId !== null && !metricIds.has(target.metricId))) {
+                throw new RangeError("Invalid metric reference");
             }
             return {
                 ...goal,

@@ -60,7 +60,7 @@ export class FocusPage {
     constructor(private readonly page: Page) {}
 
     async commit(outcome: string) {
-        await this.page.getByLabel("核心目標", { exact: true }).selectOption({ label: "Publish service introduction" });
+        await this.page.locator("#focus-objective").selectOption({ label: "Publish service introduction" });
         await this.page.locator("#focus-outcome").fill(outcome);
         await this.page.getByLabel("時間預算（小時）").fill("3");
         await this.page.getByRole("button", { name: "確認今日安排" }).click();

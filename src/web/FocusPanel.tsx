@@ -125,7 +125,7 @@ export function FocusPanel({ client, spaceId, date }: { client: HTTPClient; spac
             {checking && <CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/>}
         </>}
         {!loading && editing && goals.length > 0 && <fieldset disabled={busy}>
-            <label className="field">核心目標<select value={goalId ?? ""} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇正式目標</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+            <label className="field" htmlFor="focus-objective">核心目標<select id="focus-objective" value={goalId ?? ""} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇正式目標</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
             <TextField id="focus-outcome" label="今日預期成果" value={outcome} onChange={setOutcome} rows={2}/>
             <div className="planning-form-grid">
                 <label className="field">時間預算（小時）<input type="number" min="0" max="24" step="0.25" value={budget} onChange={event => setBudget(event.target.value)}/></label>
