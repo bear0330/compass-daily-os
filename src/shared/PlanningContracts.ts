@@ -1,0 +1,101 @@
+import { z } from "zod";
+
+export enum Scale {
+    Timeless = 1,
+    Unscheduled = 2,
+    Year = 3,
+    Month = 4,
+    Week = 5,
+    Day = 6,
+}
+
+export const scaleLabels = {
+    [Scale.Timeless]: "無時程",
+    [Scale.Unscheduled]: "待配置",
+    [Scale.Year]: "年",
+    [Scale.Month]: "月",
+    [Scale.Week]: "週",
+    [Scale.Day]: "日",
+};
+
+const idSchema = z.number().int().positive();
+const nameSchema = z.string().trim().min(1).max(120);
+export const spaceInputSchema = z.object({ name: nameSchema, sourceDimensionId: idSchema.nullable() });
+export const dimensionInputSchema = z.object({ name: nameSchema });
+export const labelInputSchema = z.object({ name: nameSchema, color: z.string().regex(/^#[0-9a-fA-F]{6}$/) });
+
+export type Space = { id: number; name: string; sourceDimensionId: number | null };
+export type Dimension = { id: number; name: string };
+export type Label = Dimension & { color: string };
+
+export const goalSchema = z.object({
+    id: idSchema,
+    title: nameSchema,
+    description: z.string().max(20000),
+    dimensionId: idSchema.nullable(),
+    parentId: idSchema.nullable(),
+    scale: z.enum(Scale),
+    period: z.iso.date().nullable(),
+    deadline: z.iso.date().nullable(),
+    labelIds: z.array(idSchema).max(100),
+    position: z.number().int().min(0),
+});
+
+export type Goal = z.infer<typeof goalSchema>;
+export type GoalSnapshot = Goal & {
+    dimensionName?: string | null;
+    parentTitle?: string | null;
+    labels?: Label[];
+};
+
+export const draftSchema = z.object({
+    revision: z.number().int().nonnegative(),
+    goals: z.array(goalSchema).max(10000),
+});
+
+export type DraftInput = z.infer<typeof draftSchema>;
+export type PlanVersion = { id: number; setKey: string; version: number; createdAt: string };
+export type PlanningState = {
+    revision: number;
+    goals: GoalSnapshot[];
+    hasDraft: boolean;
+    versions: PlanVersion[];
+    dimensions: Dimension[];
+    labels: Label[];
+};
+
+export const focusSchema = z.object({
+    objectiveId: idSchema,
+    outcome: z.string().trim().min(1).max(20000),
+    budgetMinutes: z.number().int().min(0).max(1440).nullable(),
+    checkpointAt: z.iso.datetime({ offset: true }).nullable(),
+    nextAction: z.string().max(20000),
+    reason: z.string().max(20000),
+});
+export type FocusInput = z.infer<typeof focusSchema>;
+export type Focus = FocusInput & { id: number; date: string; createdAt: string };
+export enum Forecast {
+    OnTrack = 1,
+    Unknown = 2,
+    ReduceScope = 3,
+    Delay = 4,
+    Completed = 5,
+}
+export const forecastLabels = {
+    [Forecast.OnTrack]: "預期可完成",
+    [Forecast.Unknown]: "尚不確定",
+    [Forecast.ReduceScope]: "需調整範圍",
+    [Forecast.Delay]: "可能延期",
+    [Forecast.Completed]: "已完成",
+};
+export const checkInSchema = z.object({
+    focusId: idSchema,
+    outcome: z.string().trim().min(1).max(20000),
+    blocker: z.string().max(20000),
+    nextAction: z.string().max(20000),
+    forecast: z.enum(Forecast),
+    effortMinutes: z.number().int().min(0).max(1440).nullable(),
+    checkpointAt: z.iso.datetime({ offset: true }).nullable(),
+});
+export type CheckInInput = z.infer<typeof checkInSchema>;
+export type CheckIn = CheckInInput & { id: number; createdAt: string };

@@ -4,6 +4,9 @@ import { SQLiteWorkspaceRepository } from "./infrastructure/WorkspaceRepository.
 import { WorkspaceService } from "./application/WorkspaceService.ts";
 import { OwnerAuth, type AuthEnvironment } from "./infrastructure/OwnerAuth.ts";
 import { WorkspaceAPI } from "./api/WorkspaceAPI.ts";
+import { PlanningMigration } from "./infrastructure/PlanningMigration.ts";
+import { SQLitePlanningRepository } from "./infrastructure/PlanningRepository.ts";
+import { PlanningService } from "./application/PlanningService.ts";
 
 interface Env extends AuthEnvironment {
     WORKSPACE: DurableObjectNamespace<Workspace>;
@@ -16,7 +19,8 @@ export class Workspace extends DurableObject<Env> {
     constructor(context: DurableObjectState, env: Env) {
         super(context, env);
         Migration.run(context.storage);
-        this.api = new WorkspaceAPI(new WorkspaceService(new SQLiteWorkspaceRepository(context.storage)), new OwnerAuth(context.storage, env));
+        PlanningMigration.run(context.storage);
+        this.api = new WorkspaceAPI(new WorkspaceService(new SQLiteWorkspaceRepository(context.storage)), new OwnerAuth(context.storage, env), new PlanningService(new SQLitePlanningRepository(context.storage)));
     }
 
     async fetch(request: Request) {

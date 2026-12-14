@@ -1,5 +1,7 @@
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
 
+import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label } from "../shared/PlanningContracts.ts";
+
 export class HTTPError extends Error {
     constructor(readonly status: number, message: string) {
         super(message);
@@ -59,5 +61,40 @@ export class HTTPClient {
 
     listDaily(from: string, to: string) {
         return this.request<{ id: number; date: string }[]>("/api/v1/daily-entries?" + new URLSearchParams({ from, to, limit: "366" }));
+    }
+    listSpaces() {
+        return this.request<Space[]>("/api/v1/spaces");
+    }
+
+    createSpace(name: string, sourceDimensionId: number | null) {
+        return this.request<Space>("/api/v1/spaces", "POST", { name, sourceDimensionId });
+    }
+
+    readPlanning(spaceId: number, draft = true) {
+        return this.request<PlanningState>(this.spacePath(spaceId, draft ? "planning-draft" : "objectives"));
+    }
+
+    savePlanning(spaceId: number, value: DraftInput, publish: boolean) {
+        return this.request<PlanningState>(this.spacePath(spaceId, publish ? "planning-publications" : "planning-draft"), publish ? "POST" : "PUT", value);
+    }
+
+    allocateGoal(spaceId: number) {
+        return this.request<{ id: number }>(this.spacePath(spaceId, "objectives"), "POST", {});
+    }
+
+    readVersion(spaceId: number, id: number) {
+        return this.request<GoalSnapshot[]>(this.spacePath(spaceId, "plan-versions/" + id));
+    }
+
+    saveDimension(spaceId: number, name: string, id?: number) {
+        return this.request<Dimension>(this.spacePath(spaceId, "dimensions" + (id ? "/" + id : "")), id ? "PUT" : "POST", { name });
+    }
+
+    saveLabel(spaceId: number, name: string, color: string, id?: number) {
+        return this.request<Label>(this.spacePath(spaceId, "labels" + (id ? "/" + id : "")), id ? "PUT" : "POST", { name, color });
+    }
+
+    spacePath(spaceId: number, resource: string) {
+        return "/api/v1/spaces/" + spaceId + "/" + resource;
     }
 }

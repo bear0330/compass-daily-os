@@ -2,11 +2,13 @@ import { Hono } from "hono";
 import { ZodError, z } from "zod";
 import { WorkspaceService } from "../application/WorkspaceService.ts";
 import { OwnerAuth } from "../infrastructure/OwnerAuth.ts";
+import { PlanningAPI } from "./PlanningAPI.ts";
+import type { PlanningService } from "../application/PlanningService.ts";
 
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -35,6 +37,8 @@ export class WorkspaceAPI {
                 .refine(value => value.from < value.to, { message: "Invalid date range" }).parse(context.req.query());
             return context.json(service.listDaily(query.from, query.to, query.limit));
         });
+
+        PlanningAPI.register(this.router, planning);
 
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {
