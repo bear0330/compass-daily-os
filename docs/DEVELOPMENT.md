@@ -1,14 +1,20 @@
 # 開發與測試標準
 
-Compass Daily OS 的工程流程以實際使用情境為核心。每次交付應保持架構責任清楚、規則一致且可驗證。
+Compass Daily OS 的工程流程以實際使用情境為核心。每次交付應保持架構責任清楚、規則一致，並依開發階段選擇適當的驗證方式。
 
 ## 開發規範來源
 
-實作人員與 coding agent 開始工作前須取得專案適用的 CODE_PRINCIPLES.md 與 TESTING.md，並完整閱讀。兩份原始規範由其權責來源維護，透過經授權的私人位置提供；專案公開文件只記錄專案適用的決策。CODE_PRINCIPLES.md 的完整版本及 Rule 20 的原文為正式實作前必備資料。
+實作人員與 coding agent 開始工作前須取得並閱讀專案適用的 CODE_PRINCIPLES.md（含 Rule 20）。正式測試階段開始前須完整閱讀 TESTING.md。兩份原始規範由其權責來源維護，透過經授權的私人位置提供；專案公開文件只記錄專案適用的決策。CODE_PRINCIPLES.md 的完整版本及 Rule 20 的原文為正式實作前必備資料。
 
 採 OO（物件導向）、DRY（共用邏輯單一維護來源）、SoC（關注點分離），測試程式碼適用同樣標準。命名、註解、錯誤處理與格式遵循 CODE_PRINCIPLES.md；資料庫命名及 ID 契約見 [DATA_MODEL.md](DATA_MODEL.md)。架構依賴方向見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-## 標準工作流程
+## 開發階段與啟用條件
+
+目前採用**探索與快速迭代階段**：介面、使用情境、資料模型及架構以實際操作和回饋逐步定案。實作持續遵循 CODE_PRINCIPLES.md、OO、DRY、SoC 與 Rule 20。此階段以建置、部署、人工操作與必要的安全確認為主，保留既有測試程式，暫停新增、維護及例行執行自動化測試；GitHub Actions 專注於建置與部署。
+
+**正式測試階段由專案擁有者明確指示啟用**，通常在主要介面與架構定案、變更以微調為主時開始。屆時依 TESTING.md 建立或更新情境測試、確認程序可正常結束，再將測試恢復為部署前的必要關卡。以下測試工作流程與規格適用於正式測試階段。
+
+## 正式測試階段的標準工作流程
 
 ```mermaid
 flowchart TD
@@ -32,7 +38,7 @@ flowchart TD
 | API integration | HTTP 路由、驗證、回應及持久化結果 |
 | Unit | 核心計算、複雜邏輯及不適合用 E2E 窮舉的邊界 |
 
-E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流程。以 TESTING.md 的真實瀏覽器要求為基準，TypeScript 專案使用 Playwright 驅動 Chromium，Workers 測試環境使用持久化、隔離的 SQLite Durable Object 測試儲存。Django 專用的 test runner、測試 Client 與 Python 目錄慣例對應至本專案的 TypeScript/Workers 工具鏈；不直接依賴 Django。核心瀏覽器測試以獨立 test mode 啟動 Worker、使用本地 SQLite Durable Object，測試資料與正式資料隔離。CI 由 GitHub Actions 執行。
+E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流程。以 TESTING.md 的真實瀏覽器要求為基準，TypeScript 專案使用 Playwright 驅動 Chromium，Workers 測試環境使用持久化、隔離的 SQLite Durable Object 測試儲存。Django 專用的 test runner、測試 Client 與 Python 目錄慣例對應至本專案的 TypeScript/Workers 工具鏈；不直接依賴 Django。核心瀏覽器測試以獨立 test mode 啟動 Worker、使用本地 SQLite Durable Object，測試資料與正式資料隔離。正式測試階段的 CI 由 GitHub Actions 執行。
 
 測試使用真實系統優先；外部有副作用的服務在具備測試憑證時使用真實測試環境，其餘依 TESTING.md 採隔離替代。至少一個流程驗證真實認證路徑。測試不得存取正式資料；憑證透過環境變數提供。共享瀏覽器管理、登入、資料準備、頁面物件及驗證 helper，避免冗餘測試與重複基礎設施。UI 透過穩定 id/name 與條件等待操作，驗證頁面結果和資料庫狀態。
 
@@ -47,7 +53,7 @@ E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流�
 | 指標追蹤 | 單次實際值支援不同週期統計，驗證空資料、0、區間與目標變更 |
 | 權限 | 未授權的網頁、API 與替代入口無法存取個人資料 |
 
-第一個核心瀏覽器測試在最早可執行的垂直功能完成時建立，涵蓋登入、空白工作空間、輸入及重開確認。後續功能加入獨有情境；每個測試必須提供獨立的驗證價值。API 回應與資料庫結果共同驗證。MCP 階段追加以 MCP client 呼叫已驗證 API 的整合情境。
+正式測試階段開始時建立或更新核心瀏覽器測試，涵蓋登入、空白工作空間、輸入及重開確認。後續功能加入獨有情境；每個測試必須提供獨立的驗證價值。API 回應與資料庫結果共同驗證。MCP 階段追加以 MCP client 呼叫已驗證 API 的整合情境。
 
 ## 測試命令
 
@@ -58,7 +64,7 @@ E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流�
 | `npm run test:all` | 完整測試 |
 | `npm run build` | Worker 與前端建置 |
 
-初次準備測試環境執行 `npm install`、`npx playwright install chromium`。瀏覽器測試建立短期測試設定，使用不持久化的獨立本地資料庫，完成後清除測試設定。CI 產生 JUnit 報告。正式部署設定見 [DEPLOYMENT.md](DEPLOYMENT.md)。
+初次準備測試環境執行 `npm install`、`npx playwright install chromium`。瀏覽器測試建立短期測試設定，使用不持久化的獨立本地資料庫，完成後清除測試設定。正式測試階段的 CI 產生 JUnit 報告。正式部署設定見 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ## 文件寫作
 

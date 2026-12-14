@@ -7,7 +7,7 @@ Compass Daily OS 透過 Cloudflare Workers 運行，SQLite-backed Durable Object
 ```mermaid
 flowchart TD
   A[安裝依賴] --> B[建立私人環境設定]
-  B --> C[建置與驗證測試]
+  B --> C[建置]
   C --> D[部署 Worker 與 Secret]
   D --> E[登入頁建立擁有者帳號]
   E --> F[正常登入與記錄]
@@ -28,7 +28,7 @@ flowchart TD
 
 ## 持續整合與部署
 
-GitHub Actions 是在 GitHub 執行專案建置與驗證的服務。Pull request 執行驗證；main 分支更新或手動執行 workflow 時，驗證通過後進入 production 部署工作。
+GitHub Actions 是在 GitHub 執行專案建置與部署的服務。依 [DEVELOPMENT.md](DEVELOPMENT.md#開發階段與啟用條件) 的開發階段規定，目前 main 分支更新或手動執行 workflow 時，安裝依賴、完成建置後直接進入正式部署。部署工作設定十分鐘上限。正式測試階段啟用後，再加入測試關卡。
 
 在個人 Cloudflare 帳戶建立部署 API token，授權範圍限定該帳戶及必要的 Workers 編輯權限。於 GitHub Repository Settings → Secrets and variables → Actions 建立以下 Secrets：
 
@@ -41,8 +41,8 @@ GitHub Actions 是在 GitHub 執行專案建置與驗證的服務。Pull request
 | OWNER_EMAIL | 私人帳號電子郵件 |
 | OWNER_SETUP_TOKEN | 前述初始化代碼 |
 
-Workflow 使用 Cloudflare CLI 的 `cf deploy --secrets-file` 將私人執行環境設定與版本一同部署。驗證、部署憑證與正式執行環境各自隔離。部署後自動確認未登入 API 回傳 401；首次上線另完成實際擁有者登入與資料保存驗收。可從 GitHub Actions 查看執行結果，亦可手動執行 workflow。
+Workflow 使用 Cloudflare CLI 的 `cf deploy --secrets-file` 將私人執行環境設定與版本一同部署。驗證、部署憑證與正式執行環境各自隔離。部署後保留單次未登入 API 回傳 401 的安全確認，設定連線及請求逾時上限；首次上線另以人工操作確認登入與資料保存。可從 GitHub Actions 查看執行結果，亦可手動執行 workflow。
 
 首次開啟登入頁選擇「首次使用？初始化帳號」，輸入擁有者電子郵件、自己設定的至少 12 字元密碼及初始化代碼。建立帳號後，日常使用電子郵件與密碼登入。帳號初始化只允許空白帳號資料庫，並核對部署設定。憑證與私人資料安全邊界見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-驗收必須先確認真實登入、未授權 API、持久化、登出及核心瀏覽器情境，再投入個人資料。
+投入個人資料前，人工確認真實登入、未授權 API、持久化及登出。正式測試階段的自動化驗收依 [DEVELOPMENT.md](DEVELOPMENT.md) 執行。
