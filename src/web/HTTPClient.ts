@@ -4,6 +4,8 @@ import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label, 
 
 import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
 
+import type { ResumeInput, ResumePoint } from "../shared/FocusContracts.ts";
+
 export class HTTPError extends Error {
     constructor(readonly status: number, message: string) {
         super(message);
@@ -148,5 +150,16 @@ export class HTTPClient {
 
     readSchedule(spaceId: number, date: string) {
         return this.request<GoalSnapshot[]>(this.spacePath(spaceId, "execution-schedule") + "?" + new URLSearchParams({ date }));
+    }
+    listResumePoints(spaceId: number) {
+        return this.request<ResumePoint[]>(this.spacePath(spaceId, "resume-points"));
+    }
+
+    createResumePoint(spaceId: number, input: ResumeInput) {
+        return this.request<ResumePoint>(this.spacePath(spaceId, "resume-points"), "POST", input);
+    }
+
+    resume(spaceId: number, id: number) {
+        return this.request(this.spacePath(spaceId, "resume-points/" + id + "/resumption"), "PUT", {});
     }
 }

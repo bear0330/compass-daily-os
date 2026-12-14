@@ -1,6 +1,8 @@
 import type { FocusRepository } from "../application/FocusService.ts";
 import type { Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 
+import type { Checkpoint, ResumeInput, ResumePoint } from "../shared/FocusContracts.ts";
+
 enum CheckpointStatus {
     Pending = 1,
     Answered = 2,
@@ -82,8 +84,35 @@ export class SQLiteFocusRepository implements FocusRepository {
                 this.sql.exec("UPDATE checkpoint SET status=? WHERE id=?", CheckpointStatus.Answered, checkpoint.id);
             }
             this.addCheckpoint(focus.id, nextAt, now);
+            this.sql.exec("UPDATE daily_focus SET next_action=? WHERE id=?", input.nextAction, focus.id);
 
             return { ...input, checkpointAt: nextAt, id, createdAt: now };
         });
+    }
+    listCheckpoints(spaceId: number, from: string, to: string) {
+        return this.sql.exec<Checkpoint>("SELECT c.id,c.daily_focus_id AS focusId,f.objective_id AS objectiveId,f.business_date AS date,c.due_at AS dueAt,c.status,c.created_at AS createdAt FROM checkpoint c JOIN daily_focus f ON f.id=c.daily_focus_id WHERE f.space_id=? AND f.business_date BETWEEN ? AND ? ORDER BY c.due_at,c.id", spaceId, from, to).toArray();
+    }
+
+    listResumePoints(spaceId: number) {
+        return this.sql.exec<ResumePoint>("SELECT r.id,r.objective_id AS objectiveId,r.content,r.blocker,r.next_action AS nextAction,r.reference,r.reason,r.resume_at AS resumeAt,r.created_at AS createdAt,r.resumed_at AS resumedAt FROM resume_point r JOIN objective o ON o.id=r.objective_id WHERE o.space_id=? ORDER BY r.id DESC", spaceId).toArray();
+    }
+
+    createResumePoint(spaceId: number, value: ResumeInput) {
+        if (!this.sql.exec("SELECT id FROM objective WHERE id=? AND space_id=?", value.objectiveId, spaceId).toArray().length) {
+            throw new RangeError("Objective not found");
+        }
+
+        const createdAt = new Date().toISOString();
+        const id = this.sql.exec<{ id: number }>("INSERT INTO resume_point(objective_id,content,blocker,next_action,reference,reason,resume_at,created_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id", value.objectiveId, value.content, value.blocker, value.nextAction, value.reference, value.reason, value.resumeAt, createdAt).one().id;
+        return { ...value, id, createdAt, resumedAt: null };
+    }
+
+    resume(spaceId: number, id: number) {
+        const resumedAt = new Date().toISOString();
+        const row = this.sql.exec<{ id: number }>("UPDATE resume_point SET resumed_at=? WHERE id=? AND resumed_at IS NULL AND objective_id IN (SELECT id FROM objective WHERE space_id=?) RETURNING id", resumedAt, id, spaceId).toArray()[0];
+        if (!row) {
+            throw new RangeError("Active resume point not found");
+        }
+        return { id, resumedAt };
     }
 }
