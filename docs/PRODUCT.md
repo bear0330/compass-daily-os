@@ -34,7 +34,7 @@ flowchart TD
 | 每日執行控制 | 核心目標、時間預算、檢查時刻、回報及恢復點；詳見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) |
 | 自訂欄位集合 | 可重複套用的補充欄位；詳見 [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) |
 | 個人化介入 | 由助理經授權協助提醒及重新聚焦；詳見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md) |
-| 週期回顧 | 按週、月、季、年查看結果與撰寫改善方向 |
+| 週期回顧 | 按日、週、月、季、年查看結果與撰寫改善方向；見 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) |
 
 ERRC 是改善行動的四個思考方向：Eliminate（消除）、Reduce（降低）、Raise（提升）、Create（創造）。它可作為 Act 的選用分類。各領域的詳細資料透過通用記錄及未來外部資料來源整合，見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#7-外部資料來源與自訂轉換後續擴充)。
 
@@ -67,7 +67,7 @@ ERRC 是改善行動的四個思考方向：Eliminate（消除）、Reduce（降
 1. 私人登入、初始化、今日工作台、羅盤與成功日記、PDCA、共同 API。
 2. [目標規劃框架](GOAL_PLANNING.md) 與 [自訂欄位集合](CUSTOM_FIELDS.md)：日期看板、父子目標、標籤、草稿及正式版本。
 3. [執行記錄與目標達成](EXECUTION_TRACKING.md) 及 [每日執行控制](EXECUTION_CONTROL.md)：實際記錄、彙總、九宮格、每日核心目標與檢查流程。
-4. 週期回顧、查詢、統計與私人資料匯出。
+4. [週期回顧與私人資料匯出](PERIOD_REVIEW.md)。
 5. [介入策略](INTERVENTION_POLICY.md)：透過獨立助理整合與 MCP 使用已完成的 HTTP API，可另行開發。
 
 每階段完成實際可使用的操作流程。分層與 API 見 [ARCHITECTURE.md](ARCHITECTURE.md)，測試及驗收見 [DEVELOPMENT.md](DEVELOPMENT.md)。

@@ -30,6 +30,8 @@ flowchart TD
 | [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) | 自訂欄位集合、套用位置、答案與版本規則 |
 | [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md) | AI 介入策略、外部提示及獨立實作交接 |
 | [UI_THEMES.md](UI_THEMES.md) | 介面樣式、字型、主題與樣式分層 |
+| [PERIOD_REVIEW.md](PERIOD_REVIEW.md) | 週期回顧與私人資料匯出 |
+| [API_ACCESS.md](API_ACCESS.md) | 外部助理唯讀憑證、API 權限及操作 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分層架構、HTTP API、未來 MCP、部署及安全邊界 |
 | [DATA_MODEL.md](DATA_MODEL.md) | 資料表、ID、關聯、初始化及資料一致性 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 本地設定、私人帳號初始化及部署 |

@@ -203,3 +203,12 @@ erDiagram
 | custom_field_value | custom_field_assignment_id、custom_field_id、型別化值；組合唯一 |
 
 每筆套用只選一個位置，使用明確外鍵與唯一約束維持完整性；規劃草稿的位置為 draft_plan_set，正式集合的位置為 plan_version，個別目標的位置為 objective_state。集合名稱及欄位定義快照可採結構化 JSON，保存所有欄位 ID、型別、選項及順序，包含尚未填寫者。欄位答案以型別化值驗證，空白保持 null 或無答案列。歷史欄位 ID 透過封存保留。正式儲存時將套用、定義快照及答案一併複製並凍結；舊版還原沿用所選版本內容。空間層級的套用獨立保存，更新定義時以穩定 ID 處理相容答案。套用集合到規劃或目標須驗證空間權限及版本一致性。
+
+## 週期回顧與機器憑證
+
+| 表名 | 主要欄位與責任 |
+| --- | --- |
+| period_review | space_id、period、start_date、end_date、reflection、improvement、updated_at；空間、週期與起日唯一 |
+| access_token | space_id、name、digest（唯一 SHA-256 雜湊）、scopes、created_at、expires_at、revoked_at |
+
+回顧的文字獨立儲存，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 計算。機器憑證的權限與有效性規則見 [API_ACCESS.md](API_ACCESS.md)。兩表使用獨立自動遞增 ID；匯出資料排除憑證及認證表。

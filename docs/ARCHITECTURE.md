@@ -43,38 +43,35 @@ DTO（Data Transfer Object）是介面交換資料的明確結構。Repository i
 
 HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指文件化介面，存取仍須認證）。使用 /api/v1 路徑、明確請求及回應 DTO、統一錯誤格式、HTTP 狀態碼、日期區間與分頁。OpenAPI 是描述 HTTP API 的機器可讀規格，正式開發每項功能時同步維護此契約。Web UI 經過 API 取得及更新資料。
 
-初始資源規劃：
+主要 HTTP API 資源如下。空間資源的共同前綴為 /api/v1/spaces/{spaceId}/。
 
-| API 資源 | 功能 |
+| 資源（相對於空間前綴） | 功能 |
 | --- | --- |
-| /api/v1/compasses | 羅盤與九宮格設定 |
-| /api/v1/daily-entries | 每日日記與狀態 |
-| /api/v1/compass-entries | 各格思考 |
-| /api/v1/success-entries | 成功紀錄 |
-| /api/v1/actions | 行動與執行內容 |
-| /api/v1/pdca-entries | PDCA |
-| /api/v1/spaces | 空間及展開關係 |
-| /api/v1/spaces/{spaceId}/dimensions | 空間面向 |
-| /api/v1/spaces/{spaceId}/labels | 自訂目標標籤 |
-| /api/v1/custom-field-sets | 可重用欄位集合與欄位定義 |
-| /api/v1/spaces/{spaceId}/objectives | 目標及關聯的查詢 |
-| /api/v1/spaces/{spaceId}/planning-sets | 各時間尺度的規劃集合 |
-| /api/v1/spaces/{spaceId}/planning-draft | 空間工作稿與保存 |
-| /api/v1/spaces/{spaceId}/planning-sets/{setId}/versions | 正式版本查閱 |
-| /api/v1/spaces/{spaceId}/planning-publications | 正式儲存所形成的跨集合版本提交 |
-| /api/v1/spaces/{spaceId}/execution-records | 實際執行事件及量測的建立、編輯、查詢 |
-| /api/v1/spaces/{spaceId}/metrics | 共用量測定義 |
-| /api/v1/spaces/{spaceId}/objectives/{objectiveId}/achievement | 依正式版本與期間查詢達成情況 |
-| /api/v1/spaces/{spaceId}/execution-schedule | 指定日期的預期執行清單（由正式規劃推導） |
-| /api/v1/spaces/{spaceId}/daily-focus | 查詢、建立及調整每日核心目標安排 |
-| /api/v1/spaces/{spaceId}/checkpoints | 檢查點建立、取消、日期區間及到期查詢 |
-| /api/v1/spaces/{spaceId}/check-ins | 進度回報與下一次檢查的保存、歷史查詢 |
-| /api/v1/spaces/{spaceId}/resume-points | 工作恢復點及目前等待、暫停資訊 |
-| /api/v1/links | 已定義的關聯操作 |
-| /api/v1/reviews | 週期回顧 |
-| /api/v1/settings | 使用者設定 |
+| compasses、compasses/{id} | GET 羅盤與 PUT 設定 |
+| daily-entries、daily-entries/{date} | GET 日期區間與 GET/PUT 每日記錄 |
+| dimensions、labels 及各自的 {id} | POST 新增、PUT 修改、DELETE 封存 |
+| objectives | GET 正式規劃、POST 配置新目標 ID |
+| planning-draft | GET/PUT 規劃草稿 |
+| planning-publications | POST 正式儲存 |
+| plan-versions/{id} | GET 歷史快照、目標及集合自訂欄位 |
+| planning-draft/restorations | POST 依版本 ID 與目前 revision 還原為草稿 |
+| custom-fields | GET/PUT 空間自訂欄位答案 |
+| metrics | GET/POST 共用指標 |
+| compass-goals、compass-goals/{id} | GET/POST 目標引用、DELETE 解除引用 |
+| compass-executions、compass-executions/{itemId}/{executionId} | POST/DELETE 實際執行引用 |
+| execution-records、execution-records/{id} | GET 日期區間、POST 新增、PUT 修正、DELETE 刪除事件 |
+| objectives/{id}/achievement | GET 達成情況；date、選填 version_id |
+| execution-schedule | GET 指定日期的預期執行清單 |
+| daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報 |
+| checkpoints | GET 日期區間檢查點 |
+| check-ins | POST 進度回報 |
+| resume-points、resume-points/{id}/resumption | GET/POST 恢復點、PUT 恢復 |
+| period-reviews | GET 摘要、PUT 回顧內容 |
+| exports | GET 所選期間私人 JSON 匯出 |
 
-資源路徑使用複數集合名稱；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。建立、查詢、修改、封存依各資源語意選擇 GET、POST、PATCH、DELETE。未知或無權存取的資源應回傳適當狀態碼；驗證失敗提供明確欄位錯誤。目標規劃的資源語意及版本規則見 [GOAL_PLANNING.md](GOAL_PLANNING.md) 與 [DATA_MODEL.md](DATA_MODEL.md#目標規劃資料模型)。執行頻率與達成條件由規劃草稿及正式版本 API 維護；執行記錄與彙總語意見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) 與 [DATA_MODEL.md](DATA_MODEL.md#執行記錄資料模型)。正式契約以 OpenAPI 為唯一來源。
+帳號層資源包含 /api/v1/spaces（GET/POST）、/api/v1/custom-field-sets（GET/POST，子資源支援修改與封存）及 /api/v1/access-tokens（GET/POST，DELETE /{id} 撤銷）。認證資源由 Better Auth 管理。
+
+API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。執行期請求及回應的鍵採 camelCase，日期區間等 URL 查詢參數採 snake_case。共享輸入驗證與資料型別由 src/shared 的 Contracts 模組維護，路由由 src/api 登錄。OpenAPI 機器可讀規格可依這些契約產生及維護。
 
 ## 執行記錄服務與來源擴充
 
@@ -94,7 +91,7 @@ MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協
 
 - 個人 Cloudflare 帳戶部署 Workers、Static Assets 與 SQLite-backed Durable Object。
 - GitHub Public Repository 儲存可公開原始碼與通用文件；私人目標、實際資料、密鑰、備份與內部規範放在經授權的私人位置。
-- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。所有業務 API 驗證擁有者 Session，寫入檢查同源。未來 MCP 使用獨立、可撤銷且有範圍的憑證。
+- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。業務 API 驗證擁有者 Session 或符合範圍的唯讀機器憑證，寫入檢查同源。外部助理使用獨立、可撤銷且有範圍的唯讀憑證，管理及授權規則見 [API_ACCESS.md](API_ACCESS.md)。
 - 私人 API 回應使用適當的禁止快取標頭，敏感文字與憑證不進入一般日誌。
 - 開發、測試與正式環境使用獨立物件及資料。
 - 個人時區預設 Asia/Taipei，可由設定管理；資料日期規則見 [DATA_MODEL.md](DATA_MODEL.md)。
