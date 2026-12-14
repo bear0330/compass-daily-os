@@ -1,4 +1,4 @@
-import { executionInputSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema } from "../shared/ExecutionContracts.ts";
+import { executionInputSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema, type Metric, type Target } from "../shared/ExecutionContracts.ts";
 import { AchievementEvaluator } from "../domain/AchievementEvaluator.ts";
 import { ExecutionRepository } from "../infrastructure/ExecutionRepository.ts";
 import { PlanningService } from "./PlanningService.ts";
@@ -65,15 +65,18 @@ export class ExecutionService {
         });
     }
 
+    evaluateTarget(spaceId: number, objectiveId: number, target: Target, date: string, metrics: Metric[]) {
+        const [from, to] = AchievementEvaluator.bounds(target, date);
+        const values = this.repository.measurements(spaceId, objectiveId, target, from, to);
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        const unit = metrics.find(metric => metric.id === target.metricId)?.unit ?? "次";
+
+        return AchievementEvaluator.calculate(target, values, date, today, unit);
+    }
+
     achievement(spaceId: number, objectiveId: number, date: string, versionId?: number) {
         const goal = this.repository.readGoal(spaceId, objectiveId, versionId);
         const metrics = this.repository.listMetrics(spaceId);
-        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-        return (goal.targets ?? []).map(target => {
-            const [from, to] = AchievementEvaluator.bounds(target, date);
-            const values = this.repository.measurements(spaceId, objectiveId, target, from, to);
-            const unit = metrics.find(metric => metric.id === target.metricId)?.unit ?? "次";
-            return AchievementEvaluator.calculate(target, values, date, today, unit);
-        });
+        return (goal.targets ?? []).map(target => this.evaluateTarget(spaceId, objectiveId, target, date, metrics));
     }
 }

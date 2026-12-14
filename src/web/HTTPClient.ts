@@ -1,3 +1,4 @@
+import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
 
@@ -205,5 +206,16 @@ export class HTTPClient {
 
     saveSpaceFields(spaceId: number, input: FieldAssignment[]) {
         return this.request<FieldAssignment[]>(this.spacePath(spaceId, "custom-fields"), "PUT", input);
+    }
+    readReview(spaceId: number, period: ReviewPeriod, date: string) {
+        return this.request<ReviewSummary>(this.spacePath(spaceId, "period-reviews") + "?" + new URLSearchParams({ period: String(period), date }));
+    }
+
+    saveReview(spaceId: number, input: ReviewInput) {
+        return this.request<ReviewNote>(this.spacePath(spaceId, "period-reviews"), "PUT", input);
+    }
+
+    exportSpace(spaceId: number, period: ReviewPeriod, date: string) {
+        return this.request<unknown>(this.spacePath(spaceId, "exports") + "?" + new URLSearchParams({ period: String(period), date }));
     }
 }

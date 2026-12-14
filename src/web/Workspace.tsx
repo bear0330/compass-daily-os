@@ -7,11 +7,12 @@ import { DailyEditor } from "./DailyEditor.tsx";
 import { CompassEditor } from "./CompassEditor.tsx";
 import { ThemePicker } from "./Theme.tsx";
 import { SpacePlanning } from "./SpacePlanning.tsx";
+import { ReviewPanel } from "./ReviewPanel.tsx";
 import { FocusPanel } from "./FocusPanel.tsx";
 
-enum Page { Today = 1, Compass = 2, History = 3, Account = 4, Planning = 5 }
+enum Page { Today = 1, Compass = 2, History = 3, Account = 4, Planning = 5, Review = 6 }
 
-const pageLabels = { [Page.Today]: "今日", [Page.Planning]: "目標規劃", [Page.Compass]: "羅盤設定", [Page.History]: "歷史紀錄", [Page.Account]: "帳號" };
+const pageLabels = { [Page.Today]: "今日", [Page.Planning]: "目標規劃", [Page.Compass]: "羅盤設定", [Page.History]: "歷史紀錄", [Page.Review]: "週期回顧", [Page.Account]: "帳號" };
 
 function today() {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -220,6 +221,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             {!loading && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
             {page === Page.Planning && selectedSpace && <SpacePlanning key={selectedSpace.id} client={client} space={selectedSpace} date={date} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }}/>}
             {page === Page.Compass && spaceId !== undefined && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} client={client} spaceId={spaceId} onSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))}/>)}
+            {page === Page.Review && spaceId !== undefined && <ReviewPanel key={spaceId} client={client} spaceId={spaceId} initialDate={date}/>}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>
                 {history.length ? <ul className="history-list">{history.map(item => <li key={item.id}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}

@@ -1,3 +1,5 @@
+import { ReviewAPI } from "./ReviewAPI.ts";
+import type { ReviewService } from "../application/ReviewService.ts";
 import { Hono } from "hono";
 import { ZodError, z } from "zod";
 import { WorkspaceService } from "../application/WorkspaceService.ts";
@@ -14,7 +16,7 @@ import type { FocusService } from "../application/FocusService.ts";
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -50,6 +52,7 @@ export class WorkspaceAPI {
         FocusAPI.register(this.router, focus);
         ExecutionAPI.register(this.router, execution);
         CustomFieldAPI.register(this.router, customFields);
+        ReviewAPI.register(this.router, review);
 
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {
