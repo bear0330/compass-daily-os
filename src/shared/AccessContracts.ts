@@ -6,6 +6,7 @@ export enum AccessScope {
     Focus = 3,
     Journal = 4,
     Review = 5,
+    CustomFields = 6,
 }
 
 export const accessScopeLabels = {
@@ -14,12 +15,13 @@ export const accessScopeLabels = {
     [AccessScope.Focus]: "每日核心安排、檢查點及恢復點",
     [AccessScope.Journal]: "日記及九宮格內容",
     [AccessScope.Review]: "週期回顧與摘要",
+    [AccessScope.CustomFields]: "私人自訂欄位及答案",
 };
 
 export const accessInputSchema = z.object({
     name: z.string().trim().min(1).max(120),
     spaceId: z.number().int().positive(),
-    scopes: z.array(z.enum(AccessScope)).min(1).max(5),
+    scopes: z.array(z.enum(AccessScope)).min(1).max(6),
     validDays: z.number().int().min(1).max(90),
 });
 export type AccessInput = z.infer<typeof accessInputSchema>;

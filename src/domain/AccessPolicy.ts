@@ -7,6 +7,7 @@ export class AccessPolicy {
         [AccessScope.Focus]: [/^daily-focus\/\d{4}-\d{2}-\d{2}$/, /^checkpoints$/, /^resume-points$/],
         [AccessScope.Journal]: [/^compasses$/, /^daily-entries(?:\/\d{4}-\d{2}-\d{2})?$/, /^compass-goals$/],
         [AccessScope.Review]: [/^period-reviews$/],
+        [AccessScope.CustomFields]: [/^custom-fields$/],
     };
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
@@ -25,6 +26,21 @@ export class AccessPolicy {
         if (resource === "period-reviews" && ![AccessScope.Planning, AccessScope.Execution, AccessScope.Review].every(scope => scopes.includes(scope))) {
             return false;
         }
+        if (resource === "execution-schedule" && !scopes.includes(AccessScope.Planning)) {
+            return false;
+        }
         return scopes.some(scope => this.paths[scope].some(pattern => pattern.test(resource)));
+    }
+    static project(value: unknown, scopes: AccessScope[]): unknown {
+        if (scopes.includes(AccessScope.CustomFields)) {
+            return value;
+        }
+        if (Array.isArray(value)) {
+            return value.map(item => this.project(item, scopes));
+        }
+        if (value !== null && typeof value === "object") {
+            return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "customFields" && key !== "collectionFields").map(([key, item]) => [key, this.project(item, scopes)]));
+        }
+        return value;
     }
 }

@@ -46,7 +46,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
             <label className="field">憑證名稱<input value={name} onChange={event => setName(event.target.value)}/></label>
             <label className="field">授權空間<select value={spaceId} onChange={event => setSpaceId(event.target.value)}><option value="">選擇空間</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
             {Object.entries(accessScopeLabels).map(([id, label]) => <label key={id} className="check-field"><input type="checkbox" checked={scopes.includes(Number(id) as AccessScope)} onChange={event => setScopes(previous => event.target.checked ? [...previous, Number(id) as AccessScope] : previous.filter(scope => scope !== Number(id)))}/>{label}</label>)}
-            <p className="muted">週期回顧同時需要正式規劃及執行記錄權限。</p>
+            <p className="muted">週期回顧需要正式規劃與執行記錄權限，自訂欄位需額外勾選並授權正式規劃。</p>
             <label className="field">有效天數（1–90）<input type="number" min={1} max={90} value={validDays} onChange={event => setValidDays(Number(event.target.value))}/></label>
             <button className="primary" disabled={!name.trim() || !spaceId || !scopes.length} onClick={() => run(async () => {
                 const token = await client.createAccessToken({ name, spaceId: Number(spaceId), scopes, validDays });

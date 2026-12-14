@@ -20,6 +20,10 @@ export class AccessService {
             throw new RangeError("Review requires planning and execution scopes");
         }
 
+        if (input.scopes.includes(AccessScope.CustomFields) && !input.scopes.includes(AccessScope.Planning)) {
+            throw new RangeError("Custom fields require planning scope");
+        }
+
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
         const now = new Date();
         const expiresAt = new Date(now.getTime() + input.validDays * 86400000).toISOString();
@@ -35,10 +39,10 @@ export class AccessService {
         const header = request.headers.get("Authorization");
         const match = header?.match(/^Bearer (compass_[a-f0-9]{64})$/);
         if (!match) {
-            return false;
+            return null;
         }
 
         const info = this.repository.find(await AccessService.digest(match[1]), new Date().toISOString());
-        return info !== null && AccessPolicy.allows(request, info.spaceId, info.scopes);
+        return info !== null && AccessPolicy.allows(request, info.spaceId, info.scopes) ? info : null;
     }
 }

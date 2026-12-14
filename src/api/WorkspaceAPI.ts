@@ -1,3 +1,4 @@
+import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessAPI } from "./AccessAPI.ts";
 import type { AccessService } from "../application/AccessService.ts";
 import { ReviewAPI } from "./ReviewAPI.ts";
@@ -31,11 +32,20 @@ export class WorkspaceAPI {
         this.router.all("/api/auth/*", context => auth.handle(context.req.raw));
         this.router.use("/api/v1/*", async (context, next) => {
             const request = context.req.raw;
-            const authenticated = request.headers.has("Authorization") ? await access.authorize(request) : await auth.isAuthenticated(request);
+            const usesToken = request.headers.has("Authorization");
+            const token = usesToken ? await access.authorize(request) : null;
+            const authenticated = usesToken ? token !== null : await auth.isAuthenticated(request);
             if (!authenticated) {
                 return context.json({ message: "Authentication required" }, 401);
             }
             await next();
+            if (token && context.res.ok && context.res.headers.get("Content-Type")?.includes("application/json")) {
+                const response = context.res;
+                const data = AccessPolicy.project(await response.json(), token.scopes);
+                const headers = new Headers(response.headers);
+                headers.delete("Content-Length");
+                context.res = new Response(JSON.stringify(data), { status: response.status, headers });
+            }
         });
 
         const spacePath = "/api/v1/spaces/:spaceId";

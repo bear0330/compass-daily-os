@@ -26,12 +26,13 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 | 權限 | 可讀資源（相對於 /api/v1/spaces/{spaceId}/） |
 | --- | --- |
 | 正式規劃與目標 | objectives、plan-versions/{id} |
-| 執行資料 | metrics、execution-records、execution-schedule、objectives/{id}/achievement |
+| 執行資料 | metrics、execution-records、execution-schedule（同時需正式規劃）、objectives/{id}/achievement |
 | 每日執行控制 | daily-focus/{date}、checkpoints、resume-points |
 | 私人日記 | compasses、daily-entries、daily-entries/{date}、compass-goals |
 | 週期回顧 | period-reviews（同時需要正式規劃及執行資料權限） |
+| 私人自訂欄位 | custom-fields、正式規劃回應中的欄位與答案（同時需要正式規劃權限） |
 
-授權以指定空間及允許的 GET 資源為界線。憑證管理、寫入、草稿、私人完整匯出及其他空間資料只由擁有者 Session 存取。助理所需的權限依實際工作選用；例如每日核心目標監控通常使用正式規劃、執行資料與每日執行控制。
+授權以指定空間及允許的 GET 資源為界線；未授權自訂欄位時，正式目標、歷史版本及回顧中的欄位集合與答案會從機器憑證回應移除。憑證管理、寫入、草稿、私人完整匯出及其他空間資料只由擁有者 Session 存取。助理所需的權限依實際工作選用；例如每日核心目標監控通常使用正式規劃、執行資料與每日執行控制。
 
 ## 呼叫範例
 

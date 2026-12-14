@@ -27,7 +27,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
         <summary>面向與標籤設定</summary>
         <fieldset disabled={busy}>
             <h3>面向</h3>
-            {state.dimensions.filter(item => !item.archived).map(item => <div className="goal-actions" key={item.id}>
+            {state.dimensions.filter(item => !item.archived).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <div className="goal-actions" key={item.id}>
                 <span>{item.name}</span><button onClick={() => {
                     const value = window.prompt("面向名稱", item.name);
                     if (value?.trim()) {
@@ -48,7 +48,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
                 setName("");
             })}>新增面向</button></div>
             <h3>標籤</h3>
-            {state.labels.filter(item => !item.archived).map(item => <div className="goal-actions" key={item.id}><span className="goal-label" style={{ borderColor: item.color }}>{item.name}</span><button onClick={() => {
+            {state.labels.filter(item => !item.archived).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <div className="goal-actions" key={item.id}><span className="goal-label" style={{ borderColor: item.color }}>{item.name}</span><button onClick={() => {
                 const value = window.prompt("標籤名稱", item.name);
                 const nextColor = value?.trim() ? window.prompt("色碼（#RRGGBB）", item.color) : null;
                 if (value?.trim() && nextColor) {
