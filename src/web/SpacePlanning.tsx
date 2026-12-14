@@ -1,51 +1,58 @@
 import { useEffect, useState } from "react";
-import type { Space } from "../shared/PlanningContracts.ts";
+import type { Space, Dimension } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { PlanningBoard } from "./PlanningBoard.tsx";
 import { Notice } from "./Fields.tsx";
 
-export function SpacePlanning({ client, date }: { client: HTTPClient; date: string }) {
-    const [spaces, setSpaces] = useState<Space[]>([]);
-    const [spaceId, setSpaceId] = useState<number>();
+export function SpacePlanning({ client, space, date, onCreated }: { client: HTTPClient; space: Space; date: string; onCreated: (space: Space) => void }) {
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
+    const [busy, setBusy] = useState(false);
     const [name, setName] = useState("");
+    const [dimensions, setDimensions] = useState<Dimension[]>([]);
+    const [source, setSource] = useState<number>();
 
     useEffect(() => {
-        client.listSpaces().then(items => {
-            setSpaces(items);
-            setSpaceId(items[0]?.id);
-        }).catch(reason => {
-            console.error("Space load failed", reason);
-            setError("無法讀取空間");
+        if (!creating) {
+            return;
+        }
+
+        client.readPlanning(space.id).then(value => setDimensions(value.dimensions)).catch(reason => {
+            console.error("Source dimensions failed", reason);
+            setError("無法讀取來源面向");
         });
-    }, [client]);
+    }, [client, space.id, creating]);
 
     async function create() {
+        setBusy(true);
+        setError("");
         try {
-            const space = await client.createSpace(name, null);
-            setSpaces(previous => [...previous, space]);
-            setSpaceId(space.id);
+            const created = await client.createSpace(name, source ?? null);
             setName("");
             setCreating(false);
+            onCreated(created);
         } catch (reason) {
             console.error("Space creation failed", reason);
             setError("新增空間失敗");
+        } finally {
+            setBusy(false);
         }
     }
 
-    const selected = spaces.find(space => space.id === spaceId);
     return <>
         <section className="section planning-toolbar">
-            <label>管理空間 <select aria-label="管理空間" value={spaceId ?? ""} onChange={event => {
-                if (window.confirm("切換空間？請先確認已儲存草稿。")) {
-                    setSpaceId(Number(event.target.value));
-                }
-            }}>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
+            <strong>{space.name}空間</strong>
             <button onClick={() => setCreating(value => !value)}>＋ 新增空間</button>
-            {creating && <div className="goal-actions"><input aria-label="空間名稱" value={name} onChange={event => setName(event.target.value)}/><button disabled={!name.trim()} onClick={create}>建立</button></div>}
+            {creating && <fieldset disabled={busy} className="goal-actions">
+                <input aria-label="空間名稱" value={name} onChange={event => setName(event.target.value)} placeholder="新空間名稱"/>
+                <select aria-label="展開來源" value={source ?? ""} onChange={event => setSource(event.target.value ? Number(event.target.value) : undefined)}>
+                    <option value="">獨立空間</option>
+                    {dimensions.map(item => <option key={item.id} value={item.id}>展開：{item.name}</option>)}
+                </select>
+                <button disabled={!name.trim()} onClick={create}>建立</button>
+            </fieldset>}
             {error && <Notice error>{error}</Notice>}
         </section>
-        {selected && <PlanningBoard key={selected.id} client={client} space={selected} date={date}/>}
+        <PlanningBoard client={client} space={space} date={date}/>
     </>;
 }

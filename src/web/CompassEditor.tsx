@@ -3,7 +3,7 @@ import type { Compass } from "../shared/Contracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
 
-export function CompassEditor({ compass, client, onSaved }: { compass: Compass; client: HTTPClient; onSaved: (value: Compass) => void }) {
+export function CompassEditor({ compass, client, spaceId, onSaved }: { compass: Compass; client: HTTPClient; spaceId: number; onSaved: (value: Compass) => void }) {
     const [draft, setDraft] = useState(compass);
     const [notice, setNotice] = useState("");
     const [error, setError] = useState(false);
@@ -32,7 +32,7 @@ export function CompassEditor({ compass, client, onSaved }: { compass: Compass; 
         setNotice("");
 
         try {
-            const saved = await client.updateCompass(draft.id, draft);
+            const saved = await client.updateCompass(spaceId, draft.id, draft);
             setDraft(saved);
             onSaved(saved);
             setError(false);

@@ -9,16 +9,16 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
         return this.storage.sql;
     }
 
-    listCompasses(): Compass[] {
-        return this.sql.exec<{ id: number; name: string }>("SELECT id,name FROM compass ORDER BY id").toArray().map(compass => ({
+    listCompasses(spaceId: number): Compass[] {
+        return this.sql.exec<{ id: number; name: string }>("SELECT id,name FROM compass WHERE space_id=? ORDER BY id", spaceId).toArray().map(compass => ({
             ...compass,
             items: this.sql.exec<CompassItem>("SELECT id,label,position FROM compass_item WHERE compass_id=? ORDER BY position", compass.id).toArray(),
         }));
     }
 
-    updateCompass(id: number, value: CompassInput): Compass {
+    updateCompass(spaceId: number, id: number, value: CompassInput): Compass {
         return this.storage.transactionSync(() => {
-            const current = this.listCompasses().find(compass => compass.id === id);
+            const current = this.listCompasses(spaceId).find(compass => compass.id === id);
             if (!current || value.items.some(item => !current.items.some(existing => existing.id === item.id))) {
                 throw new RangeError("Compass or item not found");
             }
@@ -32,9 +32,9 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
         });
     }
 
-    readDaily(date: string) {
+    readDaily(spaceId: number, date: string) {
         const row = this.sql.exec<{ id: number; date: string; journal: string; goal: string; weather: string; mood: string; water: number; exercise: number }>(
-            "SELECT * FROM daily_entry WHERE date=?", date).toArray()[0];
+            "SELECT id,date,journal,goal,weather,mood,water,exercise FROM daily_entry WHERE space_id=? AND date=?", spaceId, date).toArray()[0];
         if (!row) {
             return undefined;
         }
@@ -48,12 +48,17 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
         };
     }
 
-    saveDaily(date: string, value: DailyInput) {
+    saveDaily(spaceId: number, date: string, value: DailyInput) {
         return this.storage.transactionSync(() => {
             const { journal, goal, weather, mood, water, exercise, success, points, reflections, pdca } = value;
+            const validItems = new Set(this.listCompasses(spaceId).flatMap(compass => compass.items.map(item => item.id)));
+            if (reflections.some(item => !validItems.has(item.itemId))) {
+                throw new RangeError("Compass item belongs to another space");
+            }
+
             const entry = this.sql.exec<{ id: number }>(
-                "INSERT INTO daily_entry(date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,?,?,?,?) ON CONFLICT(date) DO UPDATE SET journal=excluded.journal,goal=excluded.goal,weather=excluded.weather,mood=excluded.mood,water=excluded.water,exercise=excluded.exercise RETURNING id",
-                date, journal, goal, weather, mood, water, Number(exercise)).one();
+                "INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(space_id,date) DO UPDATE SET journal=excluded.journal,goal=excluded.goal,weather=excluded.weather,mood=excluded.mood,water=excluded.water,exercise=excluded.exercise RETURNING id",
+                spaceId, date, journal, goal, weather, mood, water, Number(exercise)).one();
 
             this.sql.exec("INSERT INTO success_entry(daily_entry_id,content,points) VALUES (?,?,?) ON CONFLICT(daily_entry_id) DO UPDATE SET content=excluded.content,points=excluded.points", entry.id, success, points);
             for (const reflection of reflections) {
@@ -67,8 +72,8 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
         });
     }
 
-    listDaily(from: string, to: string, limit: number) {
+    listDaily(spaceId: number, from: string, to: string, limit: number) {
         return this.sql.exec<{ id: number; date: string }>(
-            "SELECT id,date FROM daily_entry WHERE date>=? AND date<? ORDER BY date DESC LIMIT ?", from, to, limit).toArray();
+            "SELECT id,date FROM daily_entry WHERE space_id=? AND date>=? AND date<? ORDER BY date DESC LIMIT ?", spaceId, from, to, limit).toArray();
     }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Space } from "../shared/PlanningContracts.ts";
 import type { Compass, DailyEntry } from "../shared/Contracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassMark, Notice } from "./Fields.tsx";
@@ -17,6 +18,8 @@ function today() {
 }
 
 export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: () => void }) {
+    const [spaces, setSpaces] = useState<Space[]>([]);
+    const [spaceId, setSpaceId] = useState<number>();
     const [page, setPage] = useState(Page.Today);
     const [date, setDate] = useState(today);
     const [compasses, setCompasses] = useState<Compass[]>([]);
@@ -32,12 +35,28 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     const [reload, setReload] = useState(0);
 
     useEffect(() => {
+        client.listSpaces().then(items => {
+            setSpaces(items);
+            setSpaceId(items[0]?.id);
+        }).catch(reason => {
+            console.error("Workspace spaces failed", reason);
+            setError(true);
+            setNotice("無法讀取空間");
+            setLoading(false);
+        });
+    }, [client]);
+
+    useEffect(() => {
+        if (spaceId === undefined) {
+            return;
+        }
+
         let active = true;
         setLoading(true);
         setEntry(undefined);
         setNotice("");
 
-        Promise.all([client.listCompasses(), client.readDaily(date)]).then(([items, value]) => {
+        Promise.all([client.listCompasses(spaceId), client.readDaily(spaceId, date)]).then(([items, value]) => {
             if (active) {
                 setCompasses(items);
                 setEntry(value);
@@ -53,7 +72,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         });
 
         return () => { active = false; };
-    }, [client, date, reload]);
+    }, [client, date, reload, spaceId]);
 
     useEffect(() => {
         const prevent = (event: BeforeUnloadEvent) => {
@@ -83,13 +102,13 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         }
         setPage(next);
         setNotice("");
-        if (next !== Page.History) {
+        if (next !== Page.History || spaceId === undefined) {
             return;
         }
 
         try {
             const year = date.slice(0, 4);
-            setHistory(await client.listDaily(year + "-01-01", Number(year) + 1 + "-01-01"));
+            setHistory(await client.listDaily(spaceId, year + "-01-01", Number(year) + 1 + "-01-01"));
         } catch (error) {
             console.error("History request failed");
             setError(true);
@@ -107,14 +126,14 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }
 
     async function save() {
-        if (!entry) {
+        if (!entry || spaceId === undefined) {
             return;
         }
         setBusy(true);
         setNotice("");
 
         try {
-            setEntry(await client.saveDaily(date, entry));
+            setEntry(await client.saveDaily(spaceId, date, entry));
             setDirty(false);
             setError(false);
             setNotice("今日紀錄已儲存");
@@ -155,9 +174,30 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         }
     }
 
+    function selectSpace(next: number) {
+        if (busy || !canLeave()) {
+            return;
+        }
+        if (page === Page.Planning && !window.confirm("請先確認草稿已儲存，再切換空間。")) {
+            return;
+        }
+
+        setEntry(undefined);
+        setCompasses([]);
+        setHistory([]);
+        setDirty(false);
+        setSpaceId(next);
+        if (page === Page.History) {
+            setPage(Page.Today);
+        }
+    }
+
+    const selectedSpace = spaces.find(space => space.id === spaceId);
+
     return <>
         <header className="topbar"><div className="topbar-inner">
             <div className="brand"><CompassMark/> Compass Daily OS</div>
+            <label className="theme-picker">空間 <select aria-label="管理空間" value={spaceId ?? ""} onChange={event => selectSpace(Number(event.target.value))}>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
             <nav aria-label="主選單">{Object.entries(pageLabels).map(([key, label]) =>
                 <button key={key} aria-current={Number(key) === page ? "page" : undefined} onClick={() => navigate(Number(key) as Page)}>{label}</button>)}</nav>
             <ThemePicker/>
@@ -170,7 +210,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
-            {page === Page.Today && <FocusPanel client={client} date={date}/>}
+            {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date}/>}
             {!loading && page === Page.Today && entry && <form onSubmit={event => { event.preventDefault(); void save(); }}>
                 <fieldset disabled={busy}>
                     <DailyEditor value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>
@@ -178,8 +218,8 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                 <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
             </form>}
             {!loading && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
-            {page === Page.Planning && <SpacePlanning client={client} date={date}/>}
-            {page === Page.Compass && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} client={client} onSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))}/>)}
+            {page === Page.Planning && selectedSpace && <SpacePlanning key={selectedSpace.id} client={client} space={selectedSpace} date={date} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }}/>}
+            {page === Page.Compass && spaceId !== undefined && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} client={client} spaceId={spaceId} onSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))}/>)}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>
                 {history.length ? <ul className="history-list">{history.map(item => <li key={item.id}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}

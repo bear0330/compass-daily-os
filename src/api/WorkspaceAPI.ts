@@ -28,16 +28,18 @@ export class WorkspaceAPI {
             await next();
         });
 
-        this.router.get("/api/v1/compasses", context => context.json(service.listCompasses()));
-        this.router.put("/api/v1/compasses/:id", async context => context.json(
-            service.updateCompass(z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
-        this.router.get("/api/v1/daily-entries/:date", context => context.json(service.readDaily(context.req.param("date"))));
+        const spacePath = "/api/v1/spaces/:spaceId";
+        const spaceIdSchema = z.coerce.number().int().positive();
+        this.router.get(spacePath + "/compasses", context => context.json(service.listCompasses(spaceIdSchema.parse(context.req.param("spaceId")))));
+        this.router.put(spacePath + "/compasses/:id", async context => context.json(
+            service.updateCompass(spaceIdSchema.parse(context.req.param("spaceId")), z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
+        this.router.get(spacePath + "/daily-entries/:date", context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
         this.router.put("/api/v1/daily-entries/:date", async context => context.json(
-            service.saveDaily(context.req.param("date"), await context.req.json())));
-        this.router.get("/api/v1/daily-entries", context => {
+            service.saveDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
+        this.router.get(spacePath + "/daily-entries", context => {
             const query = z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) })
                 .refine(value => value.from < value.to, { message: "Invalid date range" }).parse(context.req.query());
-            return context.json(service.listDaily(query.from, query.to, query.limit));
+            return context.json(service.listDaily(spaceIdSchema.parse(context.req.param("spaceId")), query.from, query.to, query.limit));
         });
 
         PlanningAPI.register(this.router, planning);

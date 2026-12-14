@@ -1,5 +1,6 @@
 import type { PlanningRepository } from "../application/PlanningService.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
+import { SpaceJournalMigration } from "./SpaceJournalMigration.ts";
 import { goalSchema, type Goal, type GoalSnapshot, type DraftInput, type Dimension, type Label, type Space, type PlanVersion } from "../shared/PlanningContracts.ts";
 
 export class SQLitePlanningRepository implements PlanningRepository {
@@ -48,7 +49,11 @@ export class SQLitePlanningRepository implements PlanningRepository {
     }
 
     createSpace(value: { name: string; sourceDimensionId: number | null }) {
-        return this.sql.exec<Space>("INSERT INTO space(name,source_dimension_id) VALUES (?,?) RETURNING id,name,source_dimension_id AS sourceDimensionId", value.name, value.sourceDimensionId).one();
+        return this.storage.transactionSync(() => {
+            const space = this.sql.exec<Space>("INSERT INTO space(name,source_dimension_id) VALUES (?,?) RETURNING id,name,source_dimension_id AS sourceDimensionId", value.name, value.sourceDimensionId).one();
+            SpaceJournalMigration.seedCompass(this.storage, space.id);
+            return space;
+        });
     }
 
     createDimension(spaceId: number, name: string) {

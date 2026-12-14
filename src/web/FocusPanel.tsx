@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type Space, type FocusInput } from "../shared/PlanningContracts.ts";
+import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type FocusInput } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice, TextField } from "./Fields.tsx";
 import { CheckInEditor } from "./CheckInEditor.tsx";
 
 import { LocalClock } from "./LocalClock.ts";
 
-export function FocusPanel({ client, date }: { client: HTTPClient; date: string }) {
-    const [spaces, setSpaces] = useState<Space[]>([]);
-    const [spaceId, setSpaceId] = useState<number>();
+export function FocusPanel({ client, spaceId, date }: { client: HTTPClient; spaceId: number; date: string }) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
     const [focus, setFocus] = useState<Focus | null>(null);
     const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
@@ -25,17 +23,6 @@ export function FocusPanel({ client, date }: { client: HTTPClient; date: string 
     const [message, setMessage] = useState("");
     const [error, setError] = useState(false);
 
-    useEffect(() => {
-        client.listSpaces().then(items => {
-            setSpaces(items);
-            setSpaceId(items[0]?.id);
-        }).catch(reason => {
-            console.error("Focus spaces failed", reason);
-            setError(true);
-            setMessage("無法載入空間");
-        });
-    }, [client]);
-
     function applyFocus(value: Focus | null) {
         setFocus(value);
         setGoalId(value?.objectiveId);
@@ -48,10 +35,6 @@ export function FocusPanel({ client, date }: { client: HTTPClient; date: string 
     }
 
     useEffect(() => {
-        if (spaceId === undefined) {
-            return;
-        }
-
         let active = true;
         setLoading(true);
         setChecking(false);
@@ -76,7 +59,7 @@ export function FocusPanel({ client, date }: { client: HTTPClient; date: string 
     }, [client, spaceId, date]);
 
     async function save() {
-        if (spaceId === undefined || goalId === undefined) {
+        if (goalId === undefined) {
             return;
         }
 
@@ -124,7 +107,7 @@ export function FocusPanel({ client, date }: { client: HTTPClient; date: string 
     const effort = ownCheckIns.reduce((total, item) => total + (item.effortMinutes ?? 0), 0);
 
     return <section className="section focus-panel">
-        <div className="section-heading"><h2>今日核心目標</h2><label>空間 <select aria-label="核心目標空間" value={spaceId ?? ""} disabled={busy || checking} onChange={event => setSpaceId(Number(event.target.value))}>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label></div>
+        <div className="section-heading"><h2>今日核心目標</h2><span className="muted">當前空間</span></div>
         {message && <Notice error={error}>{message}</Notice>}
         {loading && <p className="muted">載入每日安排…</p>}
         {!loading && !goals.length && <p className="muted">先在「目標規劃」建立並正式儲存目標，即可選擇今天的核心成果。</p>}
@@ -139,7 +122,7 @@ export function FocusPanel({ client, date }: { client: HTTPClient; date: string 
             </div>
             {focus.nextAction && <p>下一步：{focus.nextAction}</p>}
             <div className="planning-actions"><button disabled={checking} onClick={() => setEditing(true)}>調整今日安排</button><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
-            {checking && spaceId !== undefined && <CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/>}
+            {checking && <CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/>}
         </>}
         {!loading && editing && goals.length > 0 && <fieldset disabled={busy}>
             <label className="field">核心目標<select value={goalId ?? ""} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇正式目標</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>

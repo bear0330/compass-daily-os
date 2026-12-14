@@ -49,7 +49,7 @@ jobs:
           BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
         run: |
           set -eu
-          status="$(curl --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' "${BETTER_AUTH_URL%/}/api/v1/compasses")"
+          status="$(curl --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' "${BETTER_AUTH_URL%/}/api/v1/spaces")"
           if [ "$status" != "401" ]; then
             echo "::error::Expected anonymous API status 401, received $status"
             exit 1

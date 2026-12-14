@@ -43,24 +43,24 @@ export class HTTPClient {
         return this.request("/api/auth/change-password", "POST", { currentPassword, newPassword, revokeOtherSessions: true });
     }
 
-    listCompasses() {
-        return this.request<Compass[]>("/api/v1/compasses");
+    listCompasses(spaceId: number) {
+        return this.request<Compass[]>(this.spacePath(spaceId, "compasses"));
     }
 
-    updateCompass(id: number, input: CompassInput) {
-        return this.request<Compass>("/api/v1/compasses/" + id, "PUT", input);
+    updateCompass(spaceId: number, id: number, input: CompassInput) {
+        return this.request<Compass>(this.spacePath(spaceId, "compasses/" + id), "PUT", input);
     }
 
-    readDaily(date: string) {
-        return this.request<DailyEntry>("/api/v1/daily-entries/" + date);
+    readDaily(spaceId: number, date: string) {
+        return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date));
     }
 
-    saveDaily(date: string, value: DailyInput) {
+    saveDaily(spaceId: number, date: string, value: DailyInput) {
         return this.request<DailyEntry>("/api/v1/daily-entries/" + date, "PUT", value);
     }
 
-    listDaily(from: string, to: string) {
-        return this.request<{ id: number; date: string }[]>("/api/v1/daily-entries?" + new URLSearchParams({ from, to, limit: "366" }));
+    listDaily(spaceId: number, from: string, to: string) {
+        return this.request<{ id: number; date: string }[]>(this.spacePath(spaceId, "daily-entries") + "?" + new URLSearchParams({ from, to, limit: "366" }));
     }
     listSpaces() {
         return this.request<Space[]>("/api/v1/spaces");
