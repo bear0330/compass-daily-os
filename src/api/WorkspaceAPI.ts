@@ -1,3 +1,5 @@
+import { AccessAPI } from "./AccessAPI.ts";
+import type { AccessService } from "../application/AccessService.ts";
 import { ReviewAPI } from "./ReviewAPI.ts";
 import type { ReviewService } from "../application/ReviewService.ts";
 import { Hono } from "hono";
@@ -16,7 +18,7 @@ import type { FocusService } from "../application/FocusService.ts";
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -28,7 +30,9 @@ export class WorkspaceAPI {
         });
         this.router.all("/api/auth/*", context => auth.handle(context.req.raw));
         this.router.use("/api/v1/*", async (context, next) => {
-            if (!await auth.isAuthenticated(context.req.raw)) {
+            const request = context.req.raw;
+            const authenticated = request.headers.has("Authorization") ? await access.authorize(request) : await auth.isAuthenticated(request);
+            if (!authenticated) {
                 return context.json({ message: "Authentication required" }, 401);
             }
             await next();
@@ -53,6 +57,7 @@ export class WorkspaceAPI {
         ExecutionAPI.register(this.router, execution);
         CustomFieldAPI.register(this.router, customFields);
         ReviewAPI.register(this.router, review);
+        AccessAPI.register(this.router, access);
 
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {

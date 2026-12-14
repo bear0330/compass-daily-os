@@ -1,4 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
+import { AccessMigration } from "./infrastructure/AccessMigration.ts";
+import { AccessRepository } from "./infrastructure/AccessRepository.ts";
+import { AccessService } from "./application/AccessService.ts";
 import { MetadataMigration } from "./infrastructure/MetadataMigration.ts";
 import { ReviewMigration } from "./infrastructure/ReviewMigration.ts";
 import { ReviewRepository } from "./infrastructure/ReviewRepository.ts";
@@ -38,6 +41,7 @@ export class Workspace extends DurableObject<Env> {
         CustomFieldMigration.run(context.storage);
         ReviewMigration.run(context.storage);
         MetadataMigration.run(context.storage);
+        AccessMigration.run(context.storage);
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const focus = new FocusService(new SQLiteFocusRepository(context.storage));
@@ -45,7 +49,8 @@ export class Workspace extends DurableObject<Env> {
         const fields = new CustomFieldService(new CustomFieldRepository(context.storage));
         const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields);
 
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review);
+        const access = new AccessService(new AccessRepository(context.storage));
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access);
     }
 
     async fetch(request: Request) {

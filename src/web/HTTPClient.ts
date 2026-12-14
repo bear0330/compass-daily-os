@@ -1,3 +1,4 @@
+import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
@@ -225,5 +226,16 @@ export class HTTPClient {
 
     exportSpace(spaceId: number, period: ReviewPeriod, date: string) {
         return this.request<unknown>(this.spacePath(spaceId, "exports") + "?" + new URLSearchParams({ period: String(period), date }));
+    }
+    listAccessTokens() {
+        return this.request<AccessTokenInfo[]>("/api/v1/access-tokens");
+    }
+
+    createAccessToken(input: AccessInput) {
+        return this.request<IssuedAccessToken>("/api/v1/access-tokens", "POST", input);
+    }
+
+    revokeAccessToken(id: number) {
+        return this.request<AccessTokenInfo>("/api/v1/access-tokens/" + id, "DELETE");
     }
 }

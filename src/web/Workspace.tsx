@@ -7,6 +7,7 @@ import { DailyEditor } from "./DailyEditor.tsx";
 import { CompassEditor } from "./CompassEditor.tsx";
 import { ThemePicker } from "./Theme.tsx";
 import { SpacePlanning } from "./SpacePlanning.tsx";
+import { AccessPanel } from "./AccessPanel.tsx";
 import { ReviewPanel } from "./ReviewPanel.tsx";
 import { FocusPanel } from "./FocusPanel.tsx";
 
@@ -227,6 +228,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>
                 {history.length ? <ul className="history-list">{history.map(item => <li key={item.id}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}
             </section>}
+            {page === Page.Account && <AccessPanel client={client} spaces={spaces}/>}
             {page === Page.Account && <section className="section"><h2>修改密碼</h2><form className="stack" onSubmit={event => { event.preventDefault(); void changePassword(); }}>
                 <label className="field">原密碼<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required/></label>
                 <label className="field">新密碼<input type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={event => setNewPassword(event.target.value)} required/></label>
