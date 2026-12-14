@@ -1,12 +1,18 @@
-name: Verify Compass Daily OS
+name: Verify and deploy Compass Daily OS
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -19,3 +25,49 @@ jobs:
         with:
           name: test-reports
           path: test-results/
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: compass-daily-os-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - name: Deploy Worker with private runtime secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+          OWNER_SETUP_TOKEN: ${{ secrets.OWNER_SETUP_TOKEN }}
+        run: |
+          set -eu
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BETTER_AUTH_SECRET BETTER_AUTH_URL OWNER_EMAIL OWNER_SETUP_TOKEN; do
+            if [ -z "${!key}" ]; then
+              echo "::error::Required deployment secret is missing: $key"
+              exit 1
+            fi
+          done
+          umask 077
+          secretsFile="$(mktemp "$RUNNER_TEMP/compass-secrets.XXXXXX.json")"
+          trap 'rm -f "$secretsFile"' EXIT
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; const keys = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "OWNER_EMAIL", "OWNER_SETUP_TOKEN"]; writeFileSync(process.argv[1], JSON.stringify(Object.fromEntries(keys.map(key => [key, process.env[key]]))));' "$secretsFile"
+          npm run deploy -- --secrets-file "$secretsFile"
+      - name: Verify private API rejects anonymous access
+        env:
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+        run: |
+          set -eu
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "${BETTER_AUTH_URL%/}/api/v1/compasses")"
+          if [ "$status" != "401" ]; then
+            echo "::error::Expected anonymous API status 401, received $status"
+            exit 1
+          fi

@@ -24,7 +24,24 @@ flowchart TD
 | OWNER_EMAIL | 唯一擁有者的電子郵件 |
 | OWNER_SETUP_TOKEN | 高強度隨機一次性帳號初始化代碼 |
 
-本地使用 gitignore 保護的 .dev.vars 檔；正式環境由 Worker Secrets 提供。所有值以部署者的私人環境為準。密鑰至少使用 32 bytes 的安全亂數。完成建置及測試後，以 Cloudflare CLI 登入目標帳戶，執行 `npx cf deploy --secrets-file .dev.vars`（正式環境檔內使用正式 origin 與獨立憑證）。完成後確認 Worker 網址、SQLite 綁定及未登入 API 的拒絕回應。
+本地使用 gitignore 保護的 .dev.vars 檔；正式環境由 Worker Secrets 提供。所有值以部署者的私人環境為準。密鑰至少使用 32 bytes 的安全亂數。正式部署使用 [GitHub Actions](../.github/workflows/verify.yml)。
+
+## 持續整合與部署
+
+GitHub Actions 是在 GitHub 執行專案建置與驗證的服務。Pull request 執行驗證；main 分支更新或手動執行 workflow 時，驗證通過後進入 production 部署工作。
+
+在個人 Cloudflare 帳戶建立部署 API token，授權範圍限定該帳戶及必要的 Workers 編輯權限。於 GitHub Repository Settings → Secrets and variables → Actions 建立以下 Secrets：
+
+| 名稱 | 用途 |
+| --- | --- |
+| CLOUDFLARE_API_TOKEN | Cloudflare 部署專用 token |
+| CLOUDFLARE_ACCOUNT_ID | 目標 Cloudflare 帳戶 ID |
+| BETTER_AUTH_SECRET | 前述私人認證密鑰 |
+| BETTER_AUTH_URL | 正式站點 origin |
+| OWNER_EMAIL | 私人帳號電子郵件 |
+| OWNER_SETUP_TOKEN | 前述初始化代碼 |
+
+Workflow 使用 Cloudflare CLI 的 `cf deploy --secrets-file` 將私人執行環境設定與版本一同部署。驗證、部署憑證與正式執行環境各自隔離。部署後自動確認未登入 API 回傳 401；首次上線另完成實際擁有者登入與資料保存驗收。可從 GitHub Actions 查看執行結果，亦可手動執行 workflow。
 
 首次開啟登入頁選擇「首次使用？初始化帳號」，輸入擁有者電子郵件、自己設定的至少 12 字元密碼及初始化代碼。建立帳號後，日常使用電子郵件與密碼登入。帳號初始化只允許空白帳號資料庫，並核對部署設定。憑證與私人資料安全邊界見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
