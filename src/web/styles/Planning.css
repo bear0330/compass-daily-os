@@ -18,3 +18,9 @@
     .planning-form-grid { grid-template-columns: 1fr; }
     .planning-board { grid-auto-columns: minmax(210px,80%); }
 }
+
+.goal-label { display: inline-block; border: 1px solid; border-left-width: 4px; padding: 2px 7px; border-radius: 5px; font-size: 12px; }
+.goal-actions input { width: auto; max-width: 220px; }
+.goal-actions input[type="color"] { width: 50px; }
+.planning-editor summary { cursor: pointer; font-weight: 700; }
+.planning-editor h3 { margin-top: 15px; }

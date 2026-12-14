@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
+import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
+import { TextField } from "./Fields.tsx";
+
+export function GoalEditor({ goal, goals, dimensions, labels, onSave, onCancel, onRemove }: {
+    goal: Goal; goals: Goal[]; dimensions: Dimension[]; labels: Label[];
+    onSave: (value: Goal) => void; onCancel: () => void; onRemove: () => void;
+}) {
+    const [value, setValue] = useState(goal);
+    const [error, setError] = useState("");
+
+    function update<K extends keyof Goal>(key: K, next: Goal[K]) {
+        setValue(previous => ({ ...previous, [key]: next }));
+    }
+
+    function changeScale(scale: Scale) {
+        const date = value.period ?? new Date().toISOString().slice(0, 10);
+        const period = scale === Scale.Timeless || scale === Scale.Unscheduled ? null : date;
+        setValue(previous => ({ ...previous, scale, period }));
+    }
+
+    function save() {
+        let period = value.period;
+        if (period && value.scale === Scale.Year) {
+            period = period.slice(0, 4) + "-01-01";
+        } else if (period && value.scale === Scale.Month) {
+            period = period.slice(0, 7) + "-01";
+        } else if (period && value.scale === Scale.Week) {
+            const day = new Date(period + "T00:00:00Z").getUTCDay();
+            period = PlanningCalendar.addDays(period, -((day + 6) % 7));
+        }
+
+        if (!value.title.trim() || (value.scale >= Scale.Year && !period)) {
+            setError("請輸入目標名稱及有效日期");
+            return;
+        }
+        onSave({ ...value, title: value.title.trim(), period });
+    }
+
+    return <div className="planning-editor">
+        <h2>目標內容</h2>
+        <label className="field">目標名稱<input id="goal-title" value={value.title} maxLength={120} onChange={event => update("title", event.target.value)}/></label>
+        <TextField id="goal-description" label="補充說明（選填）" value={value.description} onChange={text => update("description", text)}/>
+        <div className="planning-form-grid">
+            <label className="field">面向<select value={value.dimensionId ?? ""} onChange={event => update("dimensionId", event.target.value ? Number(event.target.value) : null)}>
+                <option value="">未分類</option>{dimensions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></label>
+            <label className="field">上層目標<select value={value.parentId ?? ""} onChange={event => update("parentId", event.target.value ? Number(event.target.value) : null)}>
+                <option value="">無</option>{goals.filter(item => item.id !== goal.id).map(item => <option key={item.id} value={item.id}>{item.title} {item.period ?? ""}</option>)}
+            </select></label>
+            <label className="field">規劃尺度<select value={value.scale} onChange={event => changeScale(Number(event.target.value) as Scale)}>
+                {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select></label>
+            {value.scale >= Scale.Year && <label className="field">配置日期<input type="date" value={value.period ?? ""} onChange={event => update("period", event.target.value || null)}/></label>}
+            <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => update("deadline", event.target.value || null)}/></label>
+        </div>
+        <div className="goal-actions">{labels.map(label => <label className="check-field" key={label.id}><input type="checkbox" checked={value.labelIds.includes(label.id)} onChange={event => update("labelIds", event.target.checked ? [...value.labelIds, label.id] : value.labelIds.filter(id => id !== label.id))}/>{label.name}</label>)}</div>
+        {error && <p role="alert" className="notice error">{error}</p>}
+        <div className="planning-actions"><button onClick={onRemove}>移除目標</button><button onClick={onCancel}>取消</button><button className="primary" onClick={save}>確認修改</button></div>
+    </div>;
+}

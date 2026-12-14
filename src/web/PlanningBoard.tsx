@@ -1,0 +1,198 @@
+import { useEffect, useState } from "react";
+import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
+import { Scale, scaleLabels, type Goal, type GoalSnapshot, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
+import { HTTPClient } from "./HTTPClient.ts";
+import { Notice } from "./Fields.tsx";
+import { GoalEditor } from "./GoalEditor.tsx";
+import { SpaceSettings } from "./SpaceSettings.tsx";
+
+export function PlanningBoard({ client, space, date }: { client: HTTPClient; space: Space; date: string }) {
+    const [state, setState] = useState<PlanningState>();
+    const [goals, setGoals] = useState<Goal[]>([]);
+    const [scale, setScale] = useState(Scale.Year);
+    const [year, setYear] = useState(Number(date.slice(0, 4)));
+    const [month, setMonth] = useState(Number(date.slice(5, 7)));
+    const [editor, setEditor] = useState<Goal>();
+    const [history, setHistory] = useState<GoalSnapshot[]>();
+    const [historyId, setHistoryId] = useState<number>();
+    const [dirty, setDirty] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState("");
+    const [error, setError] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        client.readPlanning(space.id).then(value => {
+            if (active) {
+                setState(value);
+                setGoals(value.goals);
+            }
+        }).catch(reason => {
+            console.error("Planning load failed", reason);
+            if (active) {
+                setError(true);
+                setMessage("規劃讀取失敗");
+            }
+        });
+        return () => { active = false; };
+    }, [client, space.id]);
+
+    useEffect(() => {
+        const guard = (event: BeforeUnloadEvent) => {
+            if (dirty || editor) {
+                event.preventDefault();
+                event.returnValue = "";
+            }
+        };
+        window.addEventListener("beforeunload", guard);
+        return () => window.removeEventListener("beforeunload", guard);
+    }, [dirty, editor]);
+
+    async function run(operation: () => Promise<void>) {
+        setBusy(true);
+        setMessage("");
+        try {
+            await operation();
+            setError(false);
+        } catch (reason) {
+            console.error("Planning operation failed", reason);
+            setError(true);
+            setMessage("操作未完成：" + (reason instanceof Error ? reason.message : "請重新嘗試"));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function updateGoals(next: Goal[]) {
+        setGoals(next);
+        setDirty(true);
+    }
+
+    async function create(period: string | null, parentId: number | null = null) {
+        await run(async () => {
+            const { id } = await client.allocateGoal(space.id);
+            setEditor({
+                id, title: "", description: "", dimensionId: null, parentId,
+                scale: parentId === null ? scale : Scale.Unscheduled,
+                period: parentId === null ? period : null,
+                deadline: null, labelIds: [], position: goals.length,
+            });
+        });
+    }
+
+    function saveEditor(goal: Goal) {
+        updateGoals([...goals.filter(item => item.id !== goal.id), goal]);
+        setEditor(undefined);
+    }
+
+    function move(id: number, period: string | null) {
+        if (busy || !goals.some(goal => goal.id === id)) {
+            return;
+        }
+        updateGoals(goals.map(goal => goal.id === id ? { ...goal, scale, period, position: goals.length } : goal));
+    }
+
+    async function save(publish: boolean) {
+        if (!state || editor) {
+            return;
+        }
+        await run(async () => {
+            const value = await client.savePlanning(space.id, { revision: state.revision, goals }, publish);
+            setState(value);
+            setGoals(value.goals);
+            setDirty(false);
+            setMessage(publish ? "正式版本已儲存" : "草稿已儲存");
+        });
+    }
+
+    async function selectHistory(id: number) {
+        await run(async () => {
+            setHistory(await client.readVersion(space.id, id));
+            setHistoryId(id);
+        });
+    }
+
+    if (!state) {
+        return <section className="section">{message ? <Notice error>{message}</Notice> : "載入目標規劃…"}</section>;
+    }
+
+    const periods = PlanningCalendar.periods(scale, year, month);
+    const key = PlanningCalendar.setKey({ scale, period: periods[0].period });
+    const version = state.versions.find(item => item.setKey === key);
+    const parentTitles = new Map(goals.map(goal => [goal.id, goal.title]));
+    const displayed = history ?? goals;
+
+    return <section className="section">
+        <div className="section-heading">
+            <div><h2>{space.name} · 目標規劃</h2><p className="muted">依日期配置目標，逐步形成方向與行動。</p></div>
+            <strong>{historyId ? "歷史快照" : version ? "正式 v" + version.version : "尚未正式儲存"}</strong>
+        </div>
+        <fieldset disabled={busy}>
+            <div className="tabs" aria-label="規劃尺度">
+                {Object.entries(scaleLabels).map(([id, label]) => <button key={id} aria-pressed={scale === Number(id)} onClick={() => { setScale(Number(id) as Scale); setHistory(undefined); setHistoryId(undefined); }}>{label}</button>)}
+            </div>
+            <div className="planning-toolbar">
+                <div className="goal-actions">
+                    <button onClick={() => setYear(value => Math.max(1901, value - 1))}>上一年</button>
+                    <label>年份 <input aria-label="年份" type="number" min={1901} max={9990} value={year} onChange={event => { const value = Number(event.target.value); if (value >= 1901 && value <= 9990) { setYear(value); } }}/></label>
+                    <button onClick={() => setYear(value => Math.min(9990, value + 1))}>下一年</button>
+                    {scale === Scale.Day && <select aria-label="月份" value={month} onChange={event => setMonth(Number(event.target.value))}>
+                        {Array.from({ length: 12 }, (_unused, index) => <option key={index} value={index + 1}>{index + 1} 月</option>)}
+                    </select>}
+                </div>
+                <select aria-label="版本歷史" value={historyId ?? ""} onChange={event => {
+                    if (!event.target.value) {
+                        setHistory(undefined);
+                        setHistoryId(undefined);
+                        return;
+                    }
+                    void selectHistory(Number(event.target.value));
+                }}>
+                    <option value="">目前規劃</option>
+                    {state.versions.filter(item => item.setKey === key).map(item => <option key={item.id} value={item.id}>v{item.version} · {item.createdAt.slice(0, 10)}</option>)}
+                </select>
+            </div>
+            {history && <Notice>正在檢視不可變的正式版本。切換回目前規劃即可繼續編輯。</Notice>}
+            <div className="planning-board">
+                {periods.map(({ period, title }) => <div className="planning-column" key={period ?? title} onDragOver={event => { if (!history) { event.preventDefault(); } }} onDrop={event => {
+                    event.preventDefault();
+                    if (!history) {
+                        move(Number(event.dataTransfer.getData("text/plain")), period);
+                    }
+                }}>
+                    <h3>{title}</h3>
+                    {displayed.filter(goal => goal.scale === scale && goal.period === period).sort((a, b) => a.position - b.position || a.id - b.id).map(goal => <article className="goal-card" key={goal.id} draggable={!history && !busy} onDragStart={event => event.dataTransfer.setData("text/plain", String(goal.id))}>
+                        <h3>{goal.title}</h3>
+                        <p className="muted">{history ? (goal as GoalSnapshot).dimensionName : state.dimensions.find(item => item.id === goal.dimensionId)?.name}</p>
+                        {goal.parentId !== null && <p className="muted">上層：{history ? (goal as GoalSnapshot).parentTitle : parentTitles.get(goal.parentId)}</p>}
+                        {goal.deadline && <p className="muted">期限：{goal.deadline}</p>}
+                        <div className="goal-actions">{(history ? (goal as GoalSnapshot).labels ?? [] : state.labels.filter(item => goal.labelIds.includes(item.id))).map(label => <span key={label.id} className="goal-label" style={{ borderColor: label.color }}>{label.name}</span>)}</div>
+                        {!history && <div className="goal-actions">
+                            <button onClick={() => setEditor(goal)}>編輯</button>
+                            <button onClick={() => create(null, goal.id)}>＋ 子目標</button>
+                        </div>}
+                    </article>)}
+                    {!history && <button onClick={() => create(period)}>＋ 新增目標</button>}
+                </div>)}
+            </div>
+            {!history && editor && <GoalEditor key={editor.id} goal={editor} goals={goals} dimensions={state.dimensions} labels={state.labels} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
+                if (goals.some(goal => goal.parentId === editor.id)) {
+                    setError(true);
+                    setMessage("請先移除或重新配置子目標關聯");
+                    return;
+                }
+                if (window.confirm("從目前規劃移除此目標？正式歷史仍會保留。")) {
+                    updateGoals(goals.filter(goal => goal.id !== editor.id));
+                    setEditor(undefined);
+                }
+            }}/>}
+            {message && <Notice error={error}>{message}</Notice>}
+            <div className="planning-actions">
+                <span className="muted">{dirty ? "尚未儲存" : state.hasDraft ? "草稿已保存" : "正式規劃"}</span>
+                <button disabled={Boolean(editor || history) || !dirty} onClick={() => save(false)}>儲存草稿</button>
+                <button className="primary" disabled={Boolean(editor || history) || (!dirty && !state.hasDraft)} onClick={() => save(true)}>正式儲存</button>
+            </div>
+            <SpaceSettings client={client} space={space} state={state} onChange={setState}/>
+        </fieldset>
+    </section>;
+}
