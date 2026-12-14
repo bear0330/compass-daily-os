@@ -61,6 +61,9 @@ export const draftSchema = z.object({
 
 export type DraftInput = z.infer<typeof draftSchema>;
 export type PlanVersion = { id: number; setKey: string; version: number; createdAt: string };
+export type VersionSnapshot = { version: PlanVersion; goals: GoalSnapshot[]; customFields: FieldAssignment[] };
+export const restorationSchema = z.object({ revision: z.number().int().nonnegative(), versionId: idSchema });
+
 export type PlanningState = {
     revision: number;
     goals: GoalSnapshot[];

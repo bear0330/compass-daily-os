@@ -19,6 +19,7 @@ export class PlanningAPI {
         router.get(space + "/objectives", context => context.json(service.read(id.parse(context.req.param("spaceId")), false)));
         router.put(space + "/planning-draft", async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), false)));
         router.post(space + "/planning-publications", async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), true)));
+        router.post(space + "/planning-draft/restorations", async context => context.json(service.restore(id.parse(context.req.param("spaceId")), await context.req.json())));
         router.get(space + "/plan-versions/:id", context => context.json(service.readVersion(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
     }
 }

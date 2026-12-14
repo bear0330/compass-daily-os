@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { StructuredValue } from "../shared/StructuredValue.ts";
 import { FieldType, type FieldAssignment, type FieldSet, type CustomField, type FieldValue } from "../shared/CustomFieldContracts.ts";
 
 export class CustomFieldValidation {
@@ -26,7 +27,7 @@ export class CustomFieldValidation {
         for (const assignment of assignments) {
             const definition = assignment.definition;
             const matches = [...definitions, ...previous.map(item => item.definition)].some(item =>
-                item.id === definition.id && JSON.stringify(item) === JSON.stringify(definition));
+                item.id === definition.id && StructuredValue.equals(item, definition));
             if (seen.has(definition.id) || !matches) {
                 throw new RangeError("Invalid custom field definition");
             }

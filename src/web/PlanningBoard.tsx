@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
-import { Scale, scaleLabels, type Goal, type GoalSnapshot, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
+import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
 import { GoalEditor } from "./GoalEditor.tsx";
@@ -17,7 +17,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
     const [year, setYear] = useState(Number(date.slice(0, 4)));
     const [month, setMonth] = useState(Number(date.slice(5, 7)));
     const [editor, setEditor] = useState<Goal>();
-    const [history, setHistory] = useState<GoalSnapshot[]>();
+    const [history, setHistory] = useState<VersionSnapshot>();
     const [historyId, setHistoryId] = useState<number>();
     const [dirty, setDirty] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -119,6 +119,23 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
         });
     }
 
+    async function restoreHistory() {
+        if (!state || !history || !window.confirm("以此版本建立草稿？此規劃集合將還原，曾移往其他期間的同一目標也會移回。其他正式版本及執行記錄仍保留。")) {
+            return;
+        }
+
+        await run(async () => {
+            const value = await client.restoreVersion(space.id, history.version.id, state.revision);
+            setState(value);
+            setGoals(value.goals);
+            setCollectionFields(value.collectionFields);
+            setHistory(undefined);
+            setHistoryId(undefined);
+            setDirty(false);
+            setMessage("歷史版本已還原為草稿");
+        });
+    }
+
     if (!state) {
         return <section className="section">{message ? <Notice error>{message}</Notice> : "載入目標規劃…"}</section>;
     }
@@ -127,7 +144,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
     const key = PlanningCalendar.setKey({ scale, period: periods[0].period });
     const version = state.versions.find(item => item.setKey === key);
     const parentTitles = new Map(goals.map(goal => [goal.id, goal.title]));
-    const displayed = history ?? goals;
+    const displayed = history?.goals ?? goals;
 
     return <section className="section">
         <div className="section-heading">
@@ -159,7 +176,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                     {state.versions.filter(item => item.setKey === key).map(item => <option key={item.id} value={item.id}>v{item.version} · {item.createdAt.slice(0, 10)}</option>)}
                 </select>
             </div>
-            {history && <Notice>正在檢視不可變的正式版本。切換回目前規劃即可繼續編輯。</Notice>}
+            {history && <><Notice>正在檢視不可變的正式版本。</Notice><button disabled={dirty || !!editor} onClick={restoreHistory}>還原為草稿</button>{history.customFields.map(assignment => <div key={assignment.definition.id}><h3>{assignment.definition.name}</h3>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</div>)}</>}
             {!history && <details className="planning-editor"><summary>此規劃集合的自訂欄位</summary><AssignmentEditor definitions={definitions} value={collectionFields[key] ?? []} onChange={value => { setCollectionFields(previous => ({ ...previous, [key]: value })); setDirty(true); }}/></details>}
             <div className="planning-board">
                 {periods.map(({ period, title }) => <div className="planning-column" key={period ?? title} onDragOver={event => { if (!history) { event.preventDefault(); } }} onDrop={event => {
@@ -175,6 +192,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                         {goal.parentId !== null && <p className="muted">上層：{history ? (goal as GoalSnapshot).parentTitle : parentTitles.get(goal.parentId)}</p>}
                         {goal.deadline && <p className="muted">期限：{goal.deadline}</p>}
                         <div className="goal-actions">{(history ? (goal as GoalSnapshot).labels ?? [] : state.labels.filter(item => goal.labelIds.includes(item.id))).map(label => <span key={label.id} className="goal-label" style={{ borderColor: label.color }}>{label.name}</span>)}</div>
+                        {history && (goal.customFields ?? []).map(assignment => <details key={assignment.definition.id}><summary>{assignment.definition.name}</summary>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</details>)}
                         {!history && <div className="goal-actions">
                             <button onClick={() => setEditor(goal)}>編輯</button>
                             <button onClick={() => create(null, goal.id)}>＋ 子目標</button>

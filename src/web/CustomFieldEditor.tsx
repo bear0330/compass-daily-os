@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FieldType, fieldTypeLabels, type FieldAssignment, type FieldSet, type FieldValue, type CustomField, type FieldInput } from "../shared/CustomFieldContracts.ts";
+import { StructuredValue } from "../shared/StructuredValue.ts";
 import { CustomFieldValidation } from "../domain/CustomFieldValidation.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
@@ -39,7 +40,8 @@ export function AssignmentEditor({ definitions, value, onChange }: { definitions
     }
 
     function refresh(assignment: FieldAssignment, definition: FieldSet) {
-        const compatible = assignment.values.every(answer => {
+        const values = assignment.values.filter(answer => answer.value !== null);
+        const compatible = values.every(answer => {
             const field = definition.fields.find(item => item.id === answer.fieldId);
             return field && CustomFieldValidation.accepts(field, answer.value);
         });
@@ -48,7 +50,7 @@ export function AssignmentEditor({ definitions, value, onChange }: { definitions
             return;
         }
 
-        onChange(value.map(item => item.definition.id === definition.id ? { ...item, definition } : item));
+        onChange(value.map(item => item.definition.id === definition.id ? { ...item, definition, values } : item));
     }
 
     return <div>
@@ -62,7 +64,7 @@ export function AssignmentEditor({ definitions, value, onChange }: { definitions
                     <FieldValueInput field={field} value={assignment.values.find(item => item.fieldId === field.id)?.value ?? null} onChange={answer => updateValue(assignment.definition.id, field.id, answer)}/>
                 </label>)}
                 <div className="goal-actions">
-                    {current && JSON.stringify(current) !== JSON.stringify(assignment.definition) && <button type="button" onClick={() => refresh(assignment, current)}>採用最新欄位</button>}
+                    {current && !StructuredValue.equals(current, assignment.definition) && <button type="button" onClick={() => refresh(assignment, current)}>採用最新欄位</button>}
                     <button type="button" onClick={() => onChange(value.filter(item => item.definition.id !== assignment.definition.id))}>移除集合</button>
                 </div>
             </div>;

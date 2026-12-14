@@ -1,7 +1,7 @@
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
 
-import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
+import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 
 import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
 
@@ -88,7 +88,11 @@ export class HTTPClient {
     }
 
     readVersion(spaceId: number, id: number) {
-        return this.request<GoalSnapshot[]>(this.spacePath(spaceId, "plan-versions/" + id));
+        return this.request<VersionSnapshot>(this.spacePath(spaceId, "plan-versions/" + id));
+    }
+
+    restoreVersion(spaceId: number, versionId: number, revision: number) {
+        return this.request<PlanningState>(this.spacePath(spaceId, "planning-draft/restorations"), "POST", { versionId, revision });
     }
 
     saveDimension(spaceId: number, name: string, id?: number) {

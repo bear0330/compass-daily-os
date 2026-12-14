@@ -2,9 +2,10 @@ import type { PlanningRepository } from "../application/PlanningService.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { CustomFieldRepository, AssignmentScope } from "./CustomFieldRepository.ts";
 import { CustomFieldValidation } from "../domain/CustomFieldValidation.ts";
+import { StructuredValue } from "../shared/StructuredValue.ts";
 import type { FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import { SpaceJournalMigration } from "./SpaceJournalMigration.ts";
-import { goalSchema, type Goal, type GoalSnapshot, type DraftInput, type Dimension, type Label, type Space, type PlanVersion } from "../shared/PlanningContracts.ts";
+import { goalSchema, type Goal, type GoalSnapshot, type DraftInput, type Dimension, type Label, type Space, type PlanVersion, type VersionSnapshot } from "../shared/PlanningContracts.ts";
 
 export class SQLitePlanningRepository implements PlanningRepository {
     private readonly customFields: CustomFieldRepository;
@@ -122,10 +123,11 @@ export class SQLitePlanningRepository implements PlanningRepository {
     }
 
     readVersion(spaceId: number, versionId: number) {
-        if (!this.sql.exec("SELECT v.id FROM plan_version v JOIN planning_set s ON s.id=v.planning_set_id WHERE v.id=? AND s.space_id=?", versionId, spaceId).toArray().length) {
+        const version = this.sql.exec<PlanVersion>("SELECT v.id,s.set_key AS setKey,v.version,v.created_at AS createdAt FROM plan_version v JOIN planning_set s ON s.id=v.planning_set_id WHERE v.id=? AND s.space_id=?", versionId, spaceId).toArray()[0];
+        if (!version) {
             throw new RangeError("Version not found");
         }
-        return this.readGoals("SELECT id AS stateId,payload FROM objective_state WHERE plan_version_id=? ORDER BY objective_id", versionId);
+        return { version, goals: this.readGoals("SELECT id AS stateId,payload FROM objective_state WHERE plan_version_id=? ORDER BY objective_id", versionId), customFields: this.customFields.read(AssignmentScope.Version, versionId) };
     }
 
     private snapshot(spaceId: number, goals: Goal[]) {
@@ -160,7 +162,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
         for (const key of keys) {
             const oldGoals = (previous.get(key) ?? []).sort((a, b) => a.id - b.id);
             const newGoals = (next.get(key) ?? []).sort((a, b) => a.id - b.id);
-            if (JSON.stringify(oldGoals) === JSON.stringify(newGoals) && JSON.stringify(previousFields[key] ?? []) === JSON.stringify(fields[key] ?? [])) {
+            if (StructuredValue.equals(oldGoals, newGoals) && StructuredValue.equals(previousFields[key] ?? [], fields[key] ?? [])) {
                 continue;
             }
 
@@ -174,7 +176,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
         }
     }
 
-    save(spaceId: number, input: DraftInput, publish: boolean) {
+    save(spaceId: number, input: DraftInput, publish: boolean, restoration?: VersionSnapshot) {
         return this.storage.transactionSync(() => {
             this.requireSpace(spaceId);
             const draft = this.getDraft(spaceId);
@@ -186,10 +188,13 @@ export class SQLitePlanningRepository implements PlanningRepository {
             const definitions = this.customFields.list();
             const fields = input.collectionFields ?? previous.collectionFields;
             for (const goal of input.goals) {
-                CustomFieldValidation.validate(goal.customFields ?? [], definitions, previous.goals.find(item => item.id === goal.id)?.customFields);
+                const prior = previous.goals.find(item => item.id === goal.id)?.customFields ?? [];
+                const historical = restoration?.goals.find(item => item.id === goal.id)?.customFields ?? [];
+                CustomFieldValidation.validate(goal.customFields ?? [], definitions, [...prior, ...historical]);
             }
             for (const [key, assignments] of Object.entries(fields)) {
-                CustomFieldValidation.validate(assignments, definitions, previous.collectionFields[key]);
+                const historical = restoration?.version.setKey === key ? restoration.customFields : [];
+                CustomFieldValidation.validate(assignments, definitions, [...(previous.collectionFields[key] ?? []), ...historical]);
             }
 
             const snapshots = this.snapshot(spaceId, input.goals.map(goal => ({ ...goalSchema.parse(goal), customFields: goal.customFields ?? [] })));

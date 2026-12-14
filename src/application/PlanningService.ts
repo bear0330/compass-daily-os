@@ -1,4 +1,4 @@
-import { draftSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type GoalSnapshot, type PlanningState, type Space, type Dimension, type Label } from "../shared/PlanningContracts.ts";
+import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
 export interface PlanningRepository {
@@ -10,8 +10,8 @@ export interface PlanningRepository {
     updateLabel(spaceId: number, id: number, value: { name: string; color: string }): Label;
     allocateGoal(spaceId: number): number;
     read(spaceId: number, draft?: boolean): PlanningState;
-    save(spaceId: number, input: DraftInput, publish: boolean): PlanningState;
-    readVersion(spaceId: number, versionId: number): GoalSnapshot[];
+    save(spaceId: number, input: DraftInput, publish: boolean, restoration?: VersionSnapshot): PlanningState;
+    readVersion(spaceId: number, versionId: number): VersionSnapshot;
 }
 
 export class PlanningService {
@@ -53,8 +53,7 @@ export class PlanningService {
         return this.repository.readVersion(spaceId, versionId);
     }
 
-    save(spaceId: number, value: unknown, publish: boolean) {
-        const input = draftSchema.parse(value);
+    private validate(input: DraftInput) {
         const goals = new Map(input.goals.map(goal => [goal.id, goal]));
         if (goals.size !== input.goals.length) {
             throw new RangeError("Duplicate objectives");
@@ -74,6 +73,22 @@ export class PlanningService {
             }
         }
 
+    }
+
+    save(spaceId: number, value: unknown, publish: boolean) {
+        const input = draftSchema.parse(value);
+        this.validate(input);
         return this.repository.save(spaceId, input, publish);
+    }
+
+    restore(spaceId: number, value: unknown) {
+        const request = restorationSchema.parse(value);
+        const current = this.repository.read(spaceId);
+        const snapshot = this.repository.readVersion(spaceId, request.versionId);
+        const restoredIds = new Set(snapshot.goals.map(goal => goal.id));
+        const goals = current.goals.filter(goal => PlanningCalendar.setKey(goal) !== snapshot.version.setKey && !restoredIds.has(goal.id));
+        const input = draftSchema.parse({ revision: request.revision, goals: [...goals, ...snapshot.goals], collectionFields: { ...current.collectionFields, [snapshot.version.setKey]: snapshot.customFields } });
+        this.validate(input);
+        return this.repository.save(spaceId, input, false, snapshot);
     }
 }
