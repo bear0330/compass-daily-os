@@ -22,7 +22,7 @@ flowchart TD
   end
 ```
 
-Cloudflare Worker 是執行 HTTP 請求的伺服器端程式。Durable Object 是具獨立持久化儲存與一致性邊界的執行個體；本專案使用單一固定私人工作空間的物件，透過 binding（Cloudflare 提供的內部資源連接）存取。RPC 是跨執行個體的型別化方法呼叫；它屬內部傳輸機制。
+Cloudflare Worker 是執行 HTTP 請求的伺服器端程式。Durable Object 是具獨立持久化儲存與一致性邊界的執行個體；本專案使用單一固定私人帳號的物件，內含多個邏輯管理空間，透過 binding（Cloudflare 提供的內部資源連接）存取。RPC 是跨執行個體的型別化方法呼叫；它屬內部傳輸機制。
 
 ## 分層與責任
 
@@ -53,19 +53,25 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | /api/v1/success-entries | 成功紀錄 |
 | /api/v1/actions | 行動與執行內容 |
 | /api/v1/pdca-entries | PDCA |
-| /api/v1/objectives | 目標 |
+| /api/v1/spaces | 空間及展開關係 |
+| /api/v1/spaces/{spaceId}/dimensions | 空間面向 |
+| /api/v1/spaces/{spaceId}/objectives | 目標及關聯的查詢 |
+| /api/v1/spaces/{spaceId}/planning-sets | 各時間尺度的規劃集合 |
+| /api/v1/spaces/{spaceId}/planning-draft | 空間工作稿與保存 |
+| /api/v1/spaces/{spaceId}/planning-sets/{setId}/versions | 正式版本查閱 |
+| /api/v1/spaces/{spaceId}/planning-publications | 正式儲存所形成的跨集合版本提交 |
 | /api/v1/metrics | 指標 |
-| /api/v1/targets | 週期目標 |
+| /api/v1/targets | 指標目標值 |
 | /api/v1/metric-logs | 數值紀錄 |
 | /api/v1/links | 已定義的關聯操作 |
 | /api/v1/reviews | 週期回顧 |
 | /api/v1/settings | 使用者設定 |
 
-資源路徑使用複數集合名稱；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。建立、查詢、修改、封存依各資源語意選擇 GET、POST、PATCH、DELETE。未知或無權存取的資源應回傳適當狀態碼；驗證失敗提供明確欄位錯誤。正式契約以 OpenAPI 為唯一來源。
+資源路徑使用複數集合名稱；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。建立、查詢、修改、封存依各資源語意選擇 GET、POST、PATCH、DELETE。未知或無權存取的資源應回傳適當狀態碼；驗證失敗提供明確欄位錯誤。目標規劃的資源語意及版本規則見 [GOAL_PLANNING.md](GOAL_PLANNING.md) 與 [DATA_MODEL.md](DATA_MODEL.md#目標規劃資料模型)。正式契約以 OpenAPI 為唯一來源。
 
 ## MCP 整合
 
-MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。後續獨立 MCP Server 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、查詢日期區間日記、取得指標趨勢等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。後續獨立 MCP Server 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、取得指標趨勢等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
 
 ## 部署及資料安全
 

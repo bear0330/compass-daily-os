@@ -22,7 +22,8 @@ flowchart TD
 
 | 文件 | 唯一維護的內容 |
 | --- | --- |
-| [PRODUCT.md](PRODUCT.md) | 產品定位、使用情境、初始資料與功能範圍 |
+| [PRODUCT.md](PRODUCT.md) | 產品定位、每日記錄、九宮格及整體功能範圍 |
+| [GOAL_PLANNING.md](GOAL_PLANNING.md) | 空間、面向、目標、時間規劃、草稿及正式版本 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分層架構、HTTP API、未來 MCP、部署及安全邊界 |
 | [DATA_MODEL.md](DATA_MODEL.md) | 資料表、ID、關聯、初始化及資料一致性 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 本地設定、私人帳號初始化及部署 |
