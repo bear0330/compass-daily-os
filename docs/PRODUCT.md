@@ -6,13 +6,16 @@ Compass Daily OS 將個人每日記錄、人生與企業方向、目標管理、
 
 ```mermaid
 flowchart TD
-  A[登入並開啟今日工作台] --> B[輸入思考、成功事項或執行紀錄]
-  B --> C[儲存與回顧]
-  C --> D[依需要建立目標或指標]
-  D --> E[關聯既有記錄]
-  E --> F[週期檢討與改善]
-  F --> B
+  A[查看方向、日期規劃與九宮格] --> B[選擇今日核心目標與投入預算]
+  B --> C[實際執行與記錄]
+  C --> D[檢查成果及達成情況]
+  D --> E[回顧、調整或繼續]
+  E --> A
+  A -. 可獨立使用 .-> F[自由日記]
+  D -. 選用 .-> G[助理介入策略]
 ```
+
+目標規劃、執行記錄、達成評估及執行控制各自具有清楚責任。使用者可先自由記錄，也可選擇完整的每日規劃與執行流程。
 
 ### 首次使用
 
@@ -28,6 +31,9 @@ flowchart TD
 | 每日目標與 PDCA | 記錄計畫（Plan，假設與行程）、執行（Do，事實與落差）、檢核（Check，覺察）及改善（Act，行動） |
 | 目標規劃 | 在各空間整理無時程、年、月、週、日目標與正式版本；詳見 [GOAL_PLANNING.md](GOAL_PLANNING.md) |
 | 執行記錄與達成追蹤 | 自由記錄、選取目標、完成狀態、量測、頻率及週期彙總；詳見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) |
+| 每日執行控制 | 核心目標、時間預算、檢查時刻、回報及恢復點；詳見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) |
+| 自訂欄位集合 | 可重複套用的補充欄位；詳見 [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) |
+| 個人化介入 | 由助理經授權協助提醒及重新聚焦；詳見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md) |
 | 週期回顧 | 按週、月、季、年查看結果與撰寫改善方向 |
 
 ERRC 是改善行動的四個思考方向：Eliminate（消除）、Reduce（降低）、Raise（提升）、Create（創造）。它可作為 Act 的選用分類。各領域的詳細資料透過通用記錄及未來外部資料來源整合，見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#7-外部資料來源與自訂轉換後續擴充)。
@@ -59,9 +65,9 @@ ERRC 是改善行動的四個思考方向：Eliminate（消除）、Reduce（降
 ## 交付範圍
 
 1. 私人登入、初始化、今日工作台、羅盤與成功日記、PDCA、共同 API。
-2. [目標規劃框架](GOAL_PLANNING.md)：空間、面向、時間規劃、父子目標、草稿及正式版本。
-3. [執行記錄與目標達成](EXECUTION_TRACKING.md)：執行頻率、共用量測、週期彙總、九宮格及目標整合。
+2. [目標規劃框架](GOAL_PLANNING.md) 與 [自訂欄位集合](CUSTOM_FIELDS.md)：日期看板、父子目標、標籤、草稿及正式版本。
+3. [執行記錄與目標達成](EXECUTION_TRACKING.md) 及 [每日執行控制](EXECUTION_CONTROL.md)：實際記錄、彙總、九宮格、每日核心目標與檢查流程。
 4. 週期回顧、查詢、統計與私人資料匯出。
-5. 使用已完成且驗證過的 HTTP API 建立 MCP 整合。
+5. [介入策略](INTERVENTION_POLICY.md)：透過獨立助理整合與 MCP 使用已完成的 HTTP API，可另行開發。
 
 每階段完成實際可使用的操作流程。分層與 API 見 [ARCHITECTURE.md](ARCHITECTURE.md)，測試及驗收見 [DEVELOPMENT.md](DEVELOPMENT.md)。

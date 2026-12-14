@@ -55,6 +55,8 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | /api/v1/pdca-entries | PDCA |
 | /api/v1/spaces | 空間及展開關係 |
 | /api/v1/spaces/{spaceId}/dimensions | 空間面向 |
+| /api/v1/spaces/{spaceId}/labels | 自訂目標標籤 |
+| /api/v1/custom-field-sets | 可重用欄位集合與欄位定義 |
 | /api/v1/spaces/{spaceId}/objectives | 目標及關聯的查詢 |
 | /api/v1/spaces/{spaceId}/planning-sets | 各時間尺度的規劃集合 |
 | /api/v1/spaces/{spaceId}/planning-draft | 空間工作稿與保存 |
@@ -64,6 +66,10 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | /api/v1/spaces/{spaceId}/metrics | 共用量測定義 |
 | /api/v1/spaces/{spaceId}/objectives/{objectiveId}/achievement | 依正式版本與期間查詢達成情況 |
 | /api/v1/spaces/{spaceId}/execution-schedule | 指定日期的預期執行清單（由正式規劃推導） |
+| /api/v1/spaces/{spaceId}/daily-focus | 查詢、建立及調整每日核心目標安排 |
+| /api/v1/spaces/{spaceId}/checkpoints | 檢查點建立、取消、日期區間及到期查詢 |
+| /api/v1/spaces/{spaceId}/check-ins | 進度回報與下一次檢查的保存、歷史查詢 |
+| /api/v1/spaces/{spaceId}/resume-points | 工作恢復點及目前等待、暫停資訊 |
 | /api/v1/links | 已定義的關聯操作 |
 | /api/v1/reviews | 週期回顧 |
 | /api/v1/settings | 使用者設定 |
@@ -74,9 +80,15 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 
 執行記錄服務協調事件、量測及關聯的保存；達成評估服務使用正式規劃條件與原始記錄，集中處理週期彙總。九宮格、目標頁、工作台及未來 AI 均經共同 API 使用這些服務。外部試算表與自訂轉換器屬後續來源適配層，統一轉換為既有執行記錄與量測契約；其產品規格見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#7-外部資料來源與自訂轉換後續擴充)。
 
+## 執行控制與自訂欄位服務
+
+每日執行安排服務協調核心目標、預算與檢查點；回報及恢復服務沿用執行記錄與目標契約，提供可查詢的當日狀態。正式目標變更仍由規劃服務發行版本。自訂欄位服務集中管理欄位集合、型別驗證、套用及答案；空間設定與規劃草稿 API 保存其各自的套用值，正式規劃服務負責快照。標籤由空間設定管理，目標標籤關聯由規劃草稿維護。
+
+行為規格見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 與 [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)，資料保存見 [DATA_MODEL.md](DATA_MODEL.md)。外部助理介入的責任與交接見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)；外部提示工具經授權整合，不直接操作 SQLite。核心業務 API 提供指定空間、日期的現行核心安排、檢查點狀態、回報與父子目標查詢，供獨立介入策略使用。
+
 ## MCP 整合
 
-MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。後續獨立 MCP Server 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄及各目標達成情況等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。後續獨立 MCP Server 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
 
 ## 部署及資料安全
 

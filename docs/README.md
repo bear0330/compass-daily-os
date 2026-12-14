@@ -6,14 +6,15 @@ Compass Daily OS 是個人管理與持續改善系統，提供日常記錄、方
 
 ```mermaid
 flowchart TD
-  A[每日思考與執行記錄] --> B[整理方向與建立目標]
-  B --> C[定義指標與週期目標]
-  C --> D[回顧結果及改善行動]
-  D --> A
-  A --> E[私人資料庫]
-  B --> E
-  C --> E
-  D --> E
+  A[目標規劃：空間、面向、日期、版本] --> B[每日執行控制：核心目標、預算、檢查]
+  B --> C[執行記錄：實際行動與量測]
+  C --> D[達成評估：週期彙總]
+  D --> B
+  D --> E[回顧與改善]
+  E --> A
+  F[自訂欄位集合] -. 補充規劃 .-> A
+  G[AI 助理介入] -. 提醒及重新決策 .-> B
+  H[九宮格與自由日記] --> C
 ```
 
 每個環節均可獨立使用，關聯依需求建立。
@@ -25,6 +26,9 @@ flowchart TD
 | [PRODUCT.md](PRODUCT.md) | 產品定位、每日記錄、九宮格及整體功能範圍 |
 | [GOAL_PLANNING.md](GOAL_PLANNING.md) | 空間、面向、目標、時間規劃、草稿及正式版本 |
 | [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) | 執行記錄、頻率、達成條件、彙總及九宮格整合 |
+| [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) | 每日核心目標、時間預算、檢查點、回報及工作恢復 |
+| [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) | 自訂欄位集合、套用位置、答案與版本規則 |
+| [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md) | AI 介入策略、外部提示及獨立實作交接 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分層架構、HTTP API、未來 MCP、部署及安全邊界 |
 | [DATA_MODEL.md](DATA_MODEL.md) | 資料表、ID、關聯、初始化及資料一致性 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 本地設定、私人帳號初始化及部署 |

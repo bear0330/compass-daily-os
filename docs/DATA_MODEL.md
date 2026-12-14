@@ -82,8 +82,10 @@ erDiagram
 | planning_set | space_id、時間尺度、範圍識別鍵、latest_version_id；空間內尺度及範圍組合唯一 |
 | planning_draft | space_id（唯一）、基準版本資訊、修改時間 |
 | plan_version | planning_set_id、version_number、正式儲存時間；集合內版本號唯一 |
-| objective_state | objective_id、planning_set_id、選填 plan_version_id 或 planning_draft_id、標題、說明、選填 dimension_id、選填 parent_objective_id、配置類型、選填期間起迄、排序、選填文字達成條件；正式快照同時保存顯示所需的面向及父目標當時資訊 |
+| objective_state | objective_id、planning_set_id、選填 plan_version_id 或 planning_draft_id、標題、說明、選填 dimension_id、選填 parent_objective_id、配置類型、選填期間起迄、選填 deadline_date、deadline_at、deadline_kind、排序、選填文字達成條件；正式快照同時保存顯示所需的面向及父目標當時資訊 |
 | draft_plan_set | planning_draft_id、planning_set_id、選填 base_version_id；記錄草稿涉及的集合與起始正式版本 |
+| label | space_id、名稱、顏色、排序、封存狀態 |
+| objective_state_label | objective_state_id、label_id；組合唯一，正式快照保存當時名稱與顏色 |
 
 上述各表均遵循[資料表慣例](#資料表慣例)。Objective 提供不隨安排變更的獨立 ID；Objective State 保存可修改的草稿狀態或不可變的正式版本內容。每筆狀態只能隸屬草稿或正式版本其中之一。正式規劃由各集合最新正式版本組成，草稿對受影響集合提供完整替代狀態；兩者共用相同資料結構與讀取服務。Draft Plan Set 即使集合被清空也保留其變更範圍。
 
@@ -96,9 +98,11 @@ erDiagram
 - 規劃集合的時間尺度使用領域列舉及規範化範圍鍵；日期使用前述資料表慣例。對年度集合，範圍代表整個跨年度集合；其餘時間尺度依產品規格定義。
 - 同一 Durable Object 內的 SQLite 交易負責所有空間與版本一致性。以空間、集合、版本、目標 ID 和日期建立適當查詢索引。
 
+標籤定義與目標狀態分開保存；標籤關聯隨草稿與正式快照複製，歷史快照保留顯示值。期限按業務日期及可選 UTC 時刻保存，配置期間和期限各自驗證，允許跨日工作。自訂欄位資料見[自訂欄位資料模型](#自訂欄位資料模型)。
+
 ## 初始化
 
-首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，羅盤標籤及位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。正式 seed 由單一初始化模組管理，UI 從資料庫讀取設定。
+首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，羅盤標籤及位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。標籤初始值依 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。正式 seed 由單一初始化模組管理，UI 從資料庫讀取設定。
 
 使用唯一 migration/seed 版本保證重複啟動安全；使用者重新命名、調整格位及封存的設定必須持續保留。目標、正式版本、草稿、指標、日記、執行紀錄和回顧從空集合開始。正式資料從私人工作空間建立。
 
@@ -144,3 +148,58 @@ erDiagram
 - 以 space_id、日期、objective_id、metric_id 及關聯組合建立查詢索引；外部來源識別及轉換版本在後續整合專項確立。
 
 資料存取分層及 API 見 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+## 執行控制資料模型
+
+產品行為由 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 維護。此模型將當日資源分配與規劃快照、實際事件分離，使用穩定目標 ID 保持關聯。
+
+```mermaid
+erDiagram
+  space ||--o{ daily_focus : owns
+  objective ||--o{ daily_focus : focuses
+  objective_state ||--o{ daily_focus : based_on
+  daily_focus ||--o{ checkpoint : schedules
+  daily_focus ||--o{ check_in : receives
+  checkpoint o|--o| check_in : answered_by
+  execution_record ||--o| check_in : describes
+  objective ||--o{ resume_point : resumes
+  daily_focus o|--o{ resume_point : context
+```
+
+| 表名 | 用途及主要欄位 |
+| --- | --- |
+| daily_focus | space_id、business_date、objective_id、objective_state_id（承諾當時的正式狀態）、預期成果、選填最低成果與下一步、選填 budget_minutes、狀態、建立與更新時間、選填變更原因及前次安排 ID |
+| checkpoint | daily_focus_id、due_at、狀態、建立時間、選填完成或取消時間 |
+| check_in | daily_focus_id、選填 checkpoint_id、execution_record_id（唯一）、卡點、下一步、可行性、選填完成比例；實際成果與時間由 execution_record 保存 |
+| resume_point | objective_id、選填 daily_focus_id、目前狀態、卡點、下一個動作、選填背景參照、等待原因、預計恢復時間、建立時間、選填恢復時間 |
+
+各表遵循[資料表慣例](#資料表慣例)。每空間每日期最多一筆現行核心安排；更換核心或修改承諾時保留先前安排與變更理由，原安排的檢查點及回報仍可查詢。單純記錄實際進度不建立正式規劃版本。目標期限與標籤隨 objective_state 版本保存。
+
+檢查時刻採 UTC 時戳並依業務時區顯示；每筆檢查點具有穩定 ID 和待回報、已回報或取消狀態，逾期由時刻及狀態推導。更新下一次檢查時保留歷史，已取消或已回報的檢查點不重複觸發。完成回報、更新檢查點、建立下一次檢查及實際事件保存採同一交易。助理可查詢現行安排、已到期檢查點及其回報。時間預算以分鐘保存；execution_record 增加選填 human_effort_minutes（實際人類投入），可後續擴充獨立計時資料，避免與量測數值及經過時間混淆。
+
+同一目標可跨日重複安排；每日核心、回報、恢復點及執行事件均受空間邊界約束。恢復點以穩定目標 ID 查詢，保留原工作背景。實際工作狀態可由執行記錄及最近恢復／狀態事件取得，避免改寫正式規劃快照。介入策略端的儲存責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
+
+## 自訂欄位資料模型
+
+產品語意由 [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) 維護。欄位定義可重用，套用及答案屬各個位置。
+
+```mermaid
+erDiagram
+  custom_field_set ||--o{ custom_field : defines
+  custom_field_set ||--o{ custom_field_assignment : applies
+  custom_field_assignment ||--o{ custom_field_value : contains
+  custom_field ||--o{ custom_field_value : identifies
+  space o|--o{ custom_field_assignment : space_scope
+  objective_state o|--o{ custom_field_assignment : objective_scope
+  draft_plan_set o|--o{ custom_field_assignment : draft_scope
+  plan_version o|--o{ custom_field_assignment : version_scope
+```
+
+| 表名 | 用途及主要欄位 |
+| --- | --- |
+| custom_field_set | 名稱、說明、排序、封存狀態；私人帳號內共享 |
+| custom_field | custom_field_set_id、標題、說明、型別、選項、排序、封存狀態 |
+| custom_field_assignment | custom_field_set_id、四種選填位置外鍵（space_id、objective_state_id、draft_plan_set_id、plan_version_id）、集合名稱及欄位定義快照 |
+| custom_field_value | custom_field_assignment_id、custom_field_id、型別化值；組合唯一 |
+
+每筆套用只選一個位置，使用明確外鍵與唯一約束維持完整性；規劃草稿的位置為 draft_plan_set，正式集合的位置為 plan_version，個別目標的位置為 objective_state。集合名稱及欄位定義快照可採結構化 JSON，保存所有欄位 ID、型別、選項及順序，包含尚未填寫者。欄位答案以型別化值驗證，空白保持 null 或無答案列。歷史欄位 ID 透過封存保留。正式儲存時將套用、定義快照及答案一併複製並凍結；舊版還原沿用所選版本內容。空間層級的套用獨立保存，更新定義時以穩定 ID 處理相容答案。套用集合到規劃或目標須驗證空間權限及版本一致性。

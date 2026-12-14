@@ -2,7 +2,7 @@
 
 Compass Daily OS 是個人與企業的管理及持續改善系統。[目標規劃框架](GOAL_PLANNING.md) 保存想達成的成果與各版規劃；執行記錄模組保存實際發生的事情，依選填的量測條件計算目標達成情況。使用者可以依自己的方式記錄一次，將事實用於多個相關目標及時間尺度的回顧。
 
-本文件是執行記錄、執行頻率、達成條件、彙總及每日九宮格整合的產品規格。資料模型見 [DATA_MODEL.md](DATA_MODEL.md#執行記錄資料模型)，API 分層見 [ARCHITECTURE.md](ARCHITECTURE.md)。
+本文件是執行記錄、執行頻率、達成條件、彙總及每日九宮格整合的產品規格。資料模型見 [DATA_MODEL.md](DATA_MODEL.md#執行記錄資料模型)，API 分層見 [ARCHITECTURE.md](ARCHITECTURE.md)。每日核心目標、時間預算、檢查點、工作恢復及進度回報的流程見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md)；其中的實際成果沿用本文件的執行記錄。
 
 ## 1. 整體概念
 
