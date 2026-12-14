@@ -23,11 +23,11 @@ export const scaleLabels = {
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().trim().min(1).max(120);
 export const spaceInputSchema = z.object({ name: nameSchema, sourceDimensionId: idSchema.nullable() });
-export const dimensionInputSchema = z.object({ name: nameSchema });
-export const labelInputSchema = z.object({ name: nameSchema, color: z.string().regex(/^#[0-9a-fA-F]{6}$/) });
+export const dimensionInputSchema = z.object({ name: nameSchema, position: z.number().int().nonnegative().optional() });
+export const labelInputSchema = z.object({ name: nameSchema, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), position: z.number().int().nonnegative().optional() });
 
 export type Space = { id: number; name: string; sourceDimensionId: number | null };
-export type Dimension = { id: number; name: string };
+export type Dimension = { id: number; name: string; archived?: boolean; position?: number };
 export type Label = Dimension & { color: string };
 
 export enum DeadlineKind { Adjustable = 1, Fixed = 2 }

@@ -12,8 +12,10 @@ export class PlanningAPI {
         router.post(root, async context => context.json(service.createSpace(await context.req.json()), 201));
         router.post(space + "/dimensions", async context => context.json(service.createDimension(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
         router.put(space + "/dimensions/:id", async context => context.json(service.updateDimension(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
+        router.delete(space + "/dimensions/:id", context => context.json(service.archiveDimension(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
         router.post(space + "/labels", async context => context.json(service.createLabel(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
         router.put(space + "/labels/:id", async context => context.json(service.updateLabel(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
+        router.delete(space + "/labels/:id", context => context.json(service.archiveLabel(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
         router.post(space + "/objectives", context => context.json(service.allocateGoal(id.parse(context.req.param("spaceId"))), 201));
         router.get(space + "/planning-draft", context => context.json(service.read(id.parse(context.req.param("spaceId")))));
         router.get(space + "/objectives", context => context.json(service.read(id.parse(context.req.param("spaceId")), false)));

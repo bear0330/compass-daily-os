@@ -5,9 +5,11 @@ export interface PlanningRepository {
     listSpaces(): Space[];
     createSpace(value: { name: string; sourceDimensionId: number | null }): Space;
     createDimension(spaceId: number, name: string): Dimension;
-    updateDimension(spaceId: number, id: number, name: string): Dimension;
-    createLabel(spaceId: number, value: { name: string; color: string }): Label;
-    updateLabel(spaceId: number, id: number, value: { name: string; color: string }): Label;
+    updateDimension(spaceId: number, id: number, name: string, position?: number): Dimension;
+    archiveDimension(spaceId: number, id: number): void;
+    createLabel(spaceId: number, value: { name: string; color: string; position?: number }): Label;
+    updateLabel(spaceId: number, id: number, value: { name: string; color: string; position?: number }): Label;
+    archiveLabel(spaceId: number, id: number): void;
     allocateGoal(spaceId: number): number;
     read(spaceId: number, draft?: boolean): PlanningState;
     save(spaceId: number, input: DraftInput, publish: boolean, restoration?: VersionSnapshot): PlanningState;
@@ -30,7 +32,8 @@ export class PlanningService {
     }
 
     updateDimension(spaceId: number, id: number, input: unknown) {
-        return this.repository.updateDimension(spaceId, id, dimensionInputSchema.parse(input).name);
+        const value = dimensionInputSchema.parse(input);
+        return this.repository.updateDimension(spaceId, id, value.name, value.position);
     }
 
     createLabel(spaceId: number, input: unknown) {
@@ -39,6 +42,16 @@ export class PlanningService {
 
     updateLabel(spaceId: number, id: number, input: unknown) {
         return this.repository.updateLabel(spaceId, id, labelInputSchema.parse(input));
+    }
+
+    archiveDimension(spaceId: number, id: number) {
+        this.repository.archiveDimension(spaceId, id);
+        return { id };
+    }
+
+    archiveLabel(spaceId: number, id: number) {
+        this.repository.archiveLabel(spaceId, id);
+        return { id };
     }
 
     allocateGoal(spaceId: number) {

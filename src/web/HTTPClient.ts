@@ -96,12 +96,20 @@ export class HTTPClient {
         return this.request<PlanningState>(this.spacePath(spaceId, "planning-draft/restorations"), "POST", { versionId, revision });
     }
 
-    saveDimension(spaceId: number, name: string, id?: number) {
-        return this.request<Dimension>(this.spacePath(spaceId, "dimensions" + (id ? "/" + id : "")), id ? "PUT" : "POST", { name });
+    saveDimension(spaceId: number, name: string, id?: number, position?: number) {
+        return this.request<Dimension>(this.spacePath(spaceId, "dimensions" + (id ? "/" + id : "")), id ? "PUT" : "POST", { name, position });
     }
 
-    saveLabel(spaceId: number, name: string, color: string, id?: number) {
-        return this.request<Label>(this.spacePath(spaceId, "labels" + (id ? "/" + id : "")), id ? "PUT" : "POST", { name, color });
+    saveLabel(spaceId: number, name: string, color: string, id?: number, position?: number) {
+        return this.request<Label>(this.spacePath(spaceId, "labels" + (id ? "/" + id : "")), id ? "PUT" : "POST", { name, color, position });
+    }
+
+    archiveDimension(spaceId: number, id: number) {
+        return this.request(this.spacePath(spaceId, "dimensions/" + id), "DELETE");
+    }
+
+    archiveLabel(spaceId: number, id: number) {
+        return this.request(this.spacePath(spaceId, "labels/" + id), "DELETE");
     }
 
     spacePath(spaceId: number, resource: string) {

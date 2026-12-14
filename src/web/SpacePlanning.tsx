@@ -17,7 +17,7 @@ export function SpacePlanning({ client, space, date, onCreated }: { client: HTTP
             return;
         }
 
-        client.readPlanning(space.id).then(value => setDimensions(value.dimensions)).catch(reason => {
+        client.readPlanning(space.id).then(value => setDimensions(value.dimensions.filter(item => !item.archived))).catch(reason => {
             console.error("Source dimensions failed", reason);
             setError("無法讀取來源面向");
         });

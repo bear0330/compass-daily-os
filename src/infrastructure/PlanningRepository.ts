@@ -66,22 +66,48 @@ export class SQLitePlanningRepository implements PlanningRepository {
         });
     }
 
+    private readDimensions(spaceId: number) {
+        return this.sql.exec<{ id: number; name: string; archived: number; position: number }>("SELECT id,name,archived,position FROM dimension WHERE space_id=? ORDER BY position,id", spaceId).toArray().map(row => ({ ...row, archived: Boolean(row.archived) }));
+    }
+
+    private readLabels(spaceId: number) {
+        return this.sql.exec<{ id: number; name: string; color: string; archived: number; position: number }>("SELECT id,name,color,archived,position FROM label WHERE space_id=? ORDER BY position,id", spaceId).toArray().map(row => ({ ...row, archived: Boolean(row.archived) }));
+    }
+
+    private archiveMetadata(table: "dimension" | "label", spaceId: number, id: number) {
+        if (!this.sql.exec("UPDATE " + table + " SET archived=1 WHERE id=? AND space_id=? RETURNING id", id, spaceId).toArray().length) {
+            throw new RangeError("Metadata not found");
+        }
+    }
+
     createDimension(spaceId: number, name: string) {
         this.requireSpace(spaceId);
-        return this.sql.exec<Dimension>("INSERT INTO dimension(space_id,name) VALUES (?,?) RETURNING id,name", spaceId, name).one();
+        const id = this.sql.exec<{ id: number }>("INSERT INTO dimension(space_id,name,position) VALUES (?,?,(SELECT COALESCE(MAX(position),0)+1 FROM dimension WHERE space_id=?)) RETURNING id", spaceId, name, spaceId).one().id;
+        return this.readDimensions(spaceId).find(item => item.id === id)!;
     }
 
-    updateDimension(spaceId: number, id: number, name: string) {
-        return this.sql.exec<Dimension>("UPDATE dimension SET name=? WHERE id=? AND space_id=? RETURNING id,name", name, id, spaceId).one();
+    updateDimension(spaceId: number, id: number, name: string, position?: number) {
+        this.sql.exec("UPDATE dimension SET name=?,position=COALESCE(?,position) WHERE id=? AND space_id=? AND archived=0 RETURNING id", name, position ?? null, id, spaceId).one();
+        return this.readDimensions(spaceId).find(item => item.id === id)!;
     }
 
-    createLabel(spaceId: number, value: { name: string; color: string }) {
+    archiveDimension(spaceId: number, id: number) {
+        this.archiveMetadata("dimension", spaceId, id);
+    }
+
+    createLabel(spaceId: number, value: { name: string; color: string; position?: number }) {
         this.requireSpace(spaceId);
-        return this.sql.exec<Label>("INSERT INTO label(space_id,name,color) VALUES (?,?,?) RETURNING id,name,color", spaceId, value.name, value.color).one();
+        const id = this.sql.exec<{ id: number }>("INSERT INTO label(space_id,name,color,position) VALUES (?,?,?,COALESCE(?,(SELECT COALESCE(MAX(position),0)+1 FROM label WHERE space_id=?))) RETURNING id", spaceId, value.name, value.color, value.position ?? null, spaceId).one().id;
+        return this.readLabels(spaceId).find(item => item.id === id)!;
     }
 
-    updateLabel(spaceId: number, id: number, value: { name: string; color: string }) {
-        return this.sql.exec<Label>("UPDATE label SET name=?,color=? WHERE id=? AND space_id=? RETURNING id,name,color", value.name, value.color, id, spaceId).one();
+    updateLabel(spaceId: number, id: number, value: { name: string; color: string; position?: number }) {
+        this.sql.exec("UPDATE label SET name=?,color=?,position=COALESCE(?,position) WHERE id=? AND space_id=? AND archived=0 RETURNING id", value.name, value.color, value.position ?? null, id, spaceId).one();
+        return this.readLabels(spaceId).find(item => item.id === id)!;
+    }
+
+    archiveLabel(spaceId: number, id: number) {
+        this.archiveMetadata("label", spaceId, id);
     }
 
     allocateGoal(spaceId: number) {
@@ -116,8 +142,8 @@ export class SQLitePlanningRepository implements PlanningRepository {
             ? this.readGoals("SELECT id AS stateId,payload FROM objective_state WHERE planning_draft_id=? ORDER BY objective_id", state.id)
             : this.readPublished(spaceId);
         const versions = this.sql.exec<PlanVersion>("SELECT v.id,s.set_key AS setKey,v.version,v.created_at AS createdAt FROM plan_version v JOIN planning_set s ON s.id=v.planning_set_id WHERE s.space_id=? ORDER BY v.id DESC", spaceId).toArray();
-        const dimensions = this.sql.exec<Dimension>("SELECT id,name FROM dimension WHERE space_id=? ORDER BY id", spaceId).toArray();
-        const labels = this.sql.exec<Label>("SELECT id,name,color FROM label WHERE space_id=? ORDER BY id", spaceId).toArray();
+        const dimensions = this.readDimensions(spaceId);
+        const labels = this.readLabels(spaceId);
 
         return { revision: state.revision, goals, versions, dimensions, labels, hasDraft: Boolean(state.active), collectionFields: this.collectionFields(spaceId, draft && state.active ? state.id : undefined) };
     }
@@ -149,7 +175,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
                 ...goal,
                 dimensionName: goal.dimensionId === null ? null : dimensions.get(goal.dimensionId)!.name,
                 parentTitle: goal.parentId === null ? null : titles.get(goal.parentId)!,
-                labels: [...new Set(goal.labelIds)].map(id => labels.get(id)!),
+                labels: [...new Set(goal.labelIds)].map(id => { const { archived, position, ...label } = labels.get(id)!; return label; }),
             };
         });
     }
