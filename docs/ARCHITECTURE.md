@@ -1,0 +1,97 @@
+# 系統架構
+
+Compass Daily OS 以 Cloudflare Workers 提供私人網頁與 HTTP API，使用 SQLite-backed Durable Object 儲存資料。架構以 API 為共同入口，使人類操作的 Web UI 及未來 AI 助理使用相同業務功能。
+
+## 整體架構
+
+```mermaid
+flowchart TD
+  UI[Web UI] --> API[HTTP API v1]
+  AI[AI Assistant - future] --> MCP[MCP Server - future]
+  MCP --> API
+  subgraph Worker[Cloudflare Worker]
+    API --> AUTH[Authentication and authorization]
+    AUTH --> APP[Application service contracts]
+  end
+  APP -->|Durable Object binding / RPC| SVC
+  subgraph DO[Private Durable Object]
+    SVC[Application services] --> DOMAIN[Domain rules]
+    SVC --> PORT[Repository interfaces]
+    ADAPTER[SQLite repositories] -. implements .-> PORT
+    ADAPTER --> DB[(SQLite)]
+  end
+```
+
+Cloudflare Worker 是執行 HTTP 請求的伺服器端程式。Durable Object 是具獨立持久化儲存與一致性邊界的執行個體；本專案使用單一固定私人工作空間的物件，透過 binding（Cloudflare 提供的內部資源連接）存取。RPC 是跨執行個體的型別化方法呼叫；它屬內部傳輸機制。
+
+## 分層與責任
+
+| 層次 | 責任 |
+| --- | --- |
+| Presentation | 頁面、元件、使用者操作與 API client |
+| API / Transport | HTTP 路由、認證、授權、資料驗證、DTO 轉換及錯誤回應 |
+| Application | 使用情境、流程協調、交易範圍、資料存取契約 |
+| Domain | 目標、指標、週期計算、記錄關聯的核心規則 |
+| Infrastructure | Durable Object 入口、SQLite repository、migration、seed、平台設定 |
+| Composition root | 組合具體實作與注入依賴 |
+
+DTO（Data Transfer Object）是介面交換資料的明確結構。Repository interface 定義資料存取契約，具體 SQLite repository 實作契約。Domain 維持獨立於 React、HTTP 與 Cloudflare。Application 透過契約協調 Domain 及 Repository；Infrastructure 提供實作，Composition root 組裝。跨多表的資料變更由 Application 定義原子操作，並在 Durable Object 內完成 SQLite 交易。
+
+採 OO（Object-Oriented，物件導向）、DRY（Don't Repeat Yourself，單一規則單一維護來源）、SoC（Separation of Concerns，關注點分離）。依實際功能建立類別與介面，以清楚責任及可測試性為目的。
+
+## API First
+
+HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指文件化介面，存取仍須認證）。使用 /api/v1 路徑、明確請求及回應 DTO、統一錯誤格式、HTTP 狀態碼、日期區間與分頁。OpenAPI 是描述 HTTP API 的機器可讀規格，正式開發每項功能時同步維護此契約。Web UI 經過 API 取得及更新資料。
+
+初始資源規劃：
+
+| API 資源 | 功能 |
+| --- | --- |
+| /api/v1/compasses | 羅盤與九宮格設定 |
+| /api/v1/daily-entries | 每日日記與狀態 |
+| /api/v1/compass-entries | 各格思考 |
+| /api/v1/success-entries | 成功紀錄 |
+| /api/v1/actions | 行動與執行內容 |
+| /api/v1/pdca-entries | PDCA |
+| /api/v1/objectives | 目標 |
+| /api/v1/metrics | 指標 |
+| /api/v1/targets | 週期目標 |
+| /api/v1/metric-logs | 數值紀錄 |
+| /api/v1/links | 已定義的關聯操作 |
+| /api/v1/reviews | 週期回顧 |
+| /api/v1/settings | 使用者設定 |
+
+資源路徑使用複數集合名稱；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。建立、查詢、修改、封存依各資源語意選擇 GET、POST、PATCH、DELETE。未知或無權存取的資源應回傳適當狀態碼；驗證失敗提供明確欄位錯誤。正式契約以 OpenAPI 為唯一來源。
+
+## MCP 整合
+
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。後續獨立 MCP Server 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、查詢日期區間日記、取得指標趨勢等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
+
+## 部署及資料安全
+
+- 個人 Cloudflare 帳戶部署 Workers、Static Assets 與 SQLite-backed Durable Object。
+- GitHub Public Repository 儲存可公開原始碼與通用文件；私人目標、實際資料、密鑰、備份與內部規範放在經授權的私人位置。
+- Cloudflare Access 保護私人網頁及 API，Worker 驗證有效身分及授權；關閉未受保護的替代入口。瀏覽器寫入需同源及 CSRF 防護。MCP 的機器身分使用獨立、可撤銷且有範圍的憑證。
+- 私人 API 回應使用適當的禁止快取標頭，敏感文字與憑證不進入一般日誌。
+- 開發、測試與正式環境使用獨立物件及資料。
+- 個人時區預設 Asia/Taipei，可由設定管理；資料日期規則見 [DATA_MODEL.md](DATA_MODEL.md)。
+
+參考：[Cloudflare SQLite-backed Durable Object Storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)、[Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)、[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/index.md)。
+
+## 建議技術與目錄
+
+以 TypeScript 為主，前端採 React、Vite；HTTP routing 採 Hono；Workers Static Assets 與 Durable Objects 為部署與儲存基礎。版本、建置及測試工具在實作時確認並鎖定。目錄依責任與功能組織，依需求建立。
+
+```text
+src/
+  web/              # UI and API client
+  api/              # HTTP routes, DTOs and validation
+  application/      # Use cases and repository interfaces
+  domain/           # Entities and domain rules
+  infrastructure/   # Durable Object, persistence, migration and seed
+  shared/           # Shared contracts used across boundaries
+tests/              # Scenario-based browser, API and selective unit tests
+docs/               # Project design and standards
+```
+
+開發及測試標準見 [DEVELOPMENT.md](DEVELOPMENT.md)。
