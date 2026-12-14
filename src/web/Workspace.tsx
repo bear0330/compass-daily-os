@@ -6,6 +6,7 @@ import { DailyEditor } from "./DailyEditor.tsx";
 import { CompassEditor } from "./CompassEditor.tsx";
 import { ThemePicker } from "./Theme.tsx";
 import { SpacePlanning } from "./SpacePlanning.tsx";
+import { FocusPanel } from "./FocusPanel.tsx";
 
 enum Page { Today = 1, Compass = 2, History = 3, Account = 4, Planning = 5 }
 
@@ -169,6 +170,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
+            {page === Page.Today && <FocusPanel client={client} date={date}/>}
             {!loading && page === Page.Today && entry && <form onSubmit={event => { event.preventDefault(); void save(); }}>
                 <fieldset disabled={busy}>
                     <DailyEditor value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>

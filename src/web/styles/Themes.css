@@ -18,8 +18,8 @@
     --hero: #d9e8e9;
     --grid-line: #d1dce2;
     --shadow: 0 5px 20px #1b394b12;
-    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-    --display-font: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+    --font: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    --display-font: "Noto Serif TC Variable", "Songti TC", "PMingLiU", Georgia, serif;
     --radius: 10px;
     --max-width: 1320px;
 }

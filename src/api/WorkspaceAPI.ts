@@ -4,11 +4,13 @@ import { WorkspaceService } from "../application/WorkspaceService.ts";
 import { OwnerAuth } from "../infrastructure/OwnerAuth.ts";
 import { PlanningAPI } from "./PlanningAPI.ts";
 import type { PlanningService } from "../application/PlanningService.ts";
+import { FocusAPI } from "./FocusAPI.ts";
+import type { FocusService } from "../application/FocusService.ts";
 
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -39,6 +41,7 @@ export class WorkspaceAPI {
         });
 
         PlanningAPI.register(this.router, planning);
+        FocusAPI.register(this.router, focus);
 
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {

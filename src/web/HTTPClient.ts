@@ -1,6 +1,6 @@
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
 
-import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label } from "../shared/PlanningContracts.ts";
+import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 
 export class HTTPError extends Error {
     constructor(readonly status: number, message: string) {
@@ -96,5 +96,16 @@ export class HTTPClient {
 
     spacePath(spaceId: number, resource: string) {
         return "/api/v1/spaces/" + spaceId + "/" + resource;
+    }
+    readFocus(spaceId: number, date: string) {
+        return this.request<{ focus: Focus | null; checkIns: CheckIn[] }>(this.spacePath(spaceId, "daily-focus/" + date));
+    }
+
+    saveFocus(spaceId: number, date: string, input: FocusInput) {
+        return this.request<Focus>(this.spacePath(spaceId, "daily-focus/" + date), "PUT", input);
+    }
+
+    createCheckIn(spaceId: number, input: CheckInInput) {
+        return this.request<CheckIn>(this.spacePath(spaceId, "check-ins"), "POST", input);
     }
 }

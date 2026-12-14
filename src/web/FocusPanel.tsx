@@ -1,0 +1,157 @@
+import { useEffect, useState } from "react";
+import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type Space, type FocusInput } from "../shared/PlanningContracts.ts";
+import { HTTPClient } from "./HTTPClient.ts";
+import { Notice, TextField } from "./Fields.tsx";
+import { CheckInEditor } from "./CheckInEditor.tsx";
+
+import { LocalClock } from "./LocalClock.ts";
+
+export function FocusPanel({ client, date }: { client: HTTPClient; date: string }) {
+    const [spaces, setSpaces] = useState<Space[]>([]);
+    const [spaceId, setSpaceId] = useState<number>();
+    const [goals, setGoals] = useState<GoalSnapshot[]>([]);
+    const [focus, setFocus] = useState<Focus | null>(null);
+    const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+    const [goalId, setGoalId] = useState<number>();
+    const [outcome, setOutcome] = useState("");
+    const [budget, setBudget] = useState("");
+    const [checkpoint, setCheckpoint] = useState("");
+    const [nextAction, setNextAction] = useState("");
+    const [reason, setReason] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [checking, setChecking] = useState(false);
+    const [message, setMessage] = useState("");
+    const [error, setError] = useState(false);
+
+    useEffect(() => {
+        client.listSpaces().then(items => {
+            setSpaces(items);
+            setSpaceId(items[0]?.id);
+        }).catch(reason => {
+            console.error("Focus spaces failed", reason);
+            setError(true);
+            setMessage("無法載入空間");
+        });
+    }, [client]);
+
+    function applyFocus(value: Focus | null) {
+        setFocus(value);
+        setGoalId(value?.objectiveId);
+        setOutcome(value?.outcome ?? "");
+        setBudget(value?.budgetMinutes === null || value?.budgetMinutes === undefined ? "" : String(value.budgetMinutes / 60));
+        setCheckpoint(LocalClock.display(value?.checkpointAt ?? null));
+        setNextAction(value?.nextAction ?? "");
+        setReason("");
+        setEditing(!value);
+    }
+
+    useEffect(() => {
+        if (spaceId === undefined) {
+            return;
+        }
+
+        let active = true;
+        setLoading(true);
+        setChecking(false);
+        setMessage("");
+
+        Promise.all([client.readPlanning(spaceId, false), client.readFocus(spaceId, date)]).then(([plan, current]) => {
+            if (active) {
+                setGoals(plan.goals);
+                applyFocus(current.focus);
+                setCheckIns(current.checkIns);
+                setLoading(false);
+            }
+        }).catch(reason => {
+            console.error("Focus load failed", reason);
+            if (active) {
+                setError(true);
+                setMessage("無法讀取每日執行安排");
+                setLoading(false);
+            }
+        });
+        return () => { active = false; };
+    }, [client, spaceId, date]);
+
+    async function save() {
+        if (spaceId === undefined || goalId === undefined) {
+            return;
+        }
+
+        setBusy(true);
+        setMessage("");
+        try {
+            const input: FocusInput = {
+                objectiveId: goalId, outcome, budgetMinutes: budget === "" ? null : Math.round(Number(budget) * 60),
+                checkpointAt: LocalClock.instant(checkpoint), nextAction, reason,
+            };
+            applyFocus(await client.saveFocus(spaceId, date, input));
+            setError(false);
+            setMessage("今日核心目標已確認");
+        } catch (reason) {
+            console.error("Focus save failed", reason);
+            setError(true);
+            setMessage("儲存失敗，請確認目標、成果與時間設定");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function refresh() {
+        if (spaceId === undefined) {
+            return;
+        }
+
+        try {
+            const current = await client.readFocus(spaceId, date);
+            applyFocus(current.focus);
+            setCheckIns(current.checkIns);
+            setChecking(false);
+            setError(false);
+            setMessage("進度已回報");
+        } catch (reason) {
+            console.error("Focus refresh failed", reason);
+            setError(true);
+            setMessage("回報已送出，重新讀取失敗。請重新整理頁面。");
+        }
+    }
+
+    const objective = goals.find(goal => goal.id === focus?.objectiveId);
+    const parent = goals.find(goal => goal.id === objective?.parentId);
+    const ownCheckIns = checkIns.filter(item => item.focusId === focus?.id);
+    const effort = ownCheckIns.reduce((total, item) => total + (item.effortMinutes ?? 0), 0);
+
+    return <section className="section focus-panel">
+        <div className="section-heading"><h2>今日核心目標</h2><label>空間 <select aria-label="核心目標空間" value={spaceId ?? ""} disabled={busy || checking} onChange={event => setSpaceId(Number(event.target.value))}>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label></div>
+        {message && <Notice error={error}>{message}</Notice>}
+        {loading && <p className="muted">載入每日安排…</p>}
+        {!loading && !goals.length && <p className="muted">先在「目標規劃」建立並正式儲存目標，即可選擇今天的核心成果。</p>}
+        {!loading && focus && !editing && <>
+            <p className="focus-summary">{objective?.title ?? "原規劃目標"} </p>
+            {parent && <p className="muted">上層目標：{parent.title}</p>}
+            <p>{focus.outcome}</p>
+            <div className="focus-stats">
+                <div><span className="muted">時間預算</span><strong>{focus.budgetMinutes === null ? "未設定" : focus.budgetMinutes / 60 + " 小時"}</strong></div>
+                <div><span className="muted">已記錄投入</span><strong>{effort} 分鐘</strong></div>
+                <div><span className="muted">下一次檢查</span><strong>{LocalClock.display(focus.checkpointAt).replace("T", " ") || "未安排"}</strong></div>
+            </div>
+            {focus.nextAction && <p>下一步：{focus.nextAction}</p>}
+            <div className="planning-actions"><button disabled={checking} onClick={() => setEditing(true)}>調整今日安排</button><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
+            {checking && spaceId !== undefined && <CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/>}
+        </>}
+        {!loading && editing && goals.length > 0 && <fieldset disabled={busy}>
+            <label className="field">核心目標<select value={goalId ?? ""} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇正式目標</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+            <TextField id="focus-outcome" label="今日預期成果" value={outcome} onChange={setOutcome} rows={2}/>
+            <div className="planning-form-grid">
+                <label className="field">時間預算（小時）<input type="number" min="0" max="24" step="0.25" value={budget} onChange={event => setBudget(event.target.value)}/></label>
+                <label className="field">下一次檢查（台北時間）<input type="datetime-local" value={checkpoint} onChange={event => setCheckpoint(event.target.value)}/></label>
+            </div>
+            <TextField id="focus-next-action" label="下一個動作（選填）" value={nextAction} onChange={setNextAction} rows={2}/>
+            {focus && <TextField id="focus-reason" label="調整原因（選填）" value={reason} onChange={setReason} rows={2}/>}
+            <div className="planning-actions">{focus && <button onClick={() => applyFocus(focus)}>取消</button>}<button className="primary" disabled={!goalId || !outcome.trim()} onClick={save}>確認今日安排</button></div>
+        </fieldset>}
+        {!loading && checkIns.length > 0 && <details className="planning-editor"><summary>今日回報紀錄（{checkIns.length}）</summary>{checkIns.map(item => <article className="goal-card" key={item.id}><p className="muted">{LocalClock.display(item.createdAt).replace("T", " ")} · {forecastLabels[item.forecast]}</p><p>{item.outcome}</p>{item.blocker && <p>卡點：{item.blocker}</p>}{item.nextAction && <p>下一步：{item.nextAction}</p>}</article>)}</details>}
+    </section>;
+}

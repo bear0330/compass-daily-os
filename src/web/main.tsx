@@ -4,6 +4,8 @@ import { HTTPClient } from "./HTTPClient.ts";
 import { Login } from "./Login.tsx";
 import { Workspace } from "./Workspace.tsx";
 import { Notice } from "./Fields.tsx";
+import "@fontsource-variable/noto-sans-tc";
+import "@fontsource-variable/noto-serif-tc";
 import "./style.css";
 import { ThemePreference } from "./Theme.tsx";
 

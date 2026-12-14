@@ -24,3 +24,10 @@
 .goal-actions input[type="color"] { width: 50px; }
 .planning-editor summary { cursor: pointer; font-weight: 700; }
 .planning-editor h3 { margin-top: 15px; }
+
+.focus-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
+.focus-stats > div { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 7px; }
+.focus-stats strong { font-size: 18px; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+    .focus-stats { grid-template-columns: 1fr; }
+}
