@@ -1,0 +1,45 @@
+import { DurableObject } from "cloudflare:workers";
+import { Migration } from "./infrastructure/Migration.ts";
+import { SQLiteWorkspaceRepository } from "./infrastructure/WorkspaceRepository.ts";
+import { WorkspaceService } from "./application/WorkspaceService.ts";
+import { OwnerAuth, type AuthEnvironment } from "./infrastructure/OwnerAuth.ts";
+import { WorkspaceAPI } from "./api/WorkspaceAPI.ts";
+
+interface Env extends AuthEnvironment {
+    WORKSPACE: DurableObjectNamespace<Workspace>;
+    ASSETS: Fetcher;
+}
+
+export class Workspace extends DurableObject<Env> {
+    private readonly api: WorkspaceAPI;
+
+    constructor(context: DurableObjectState, env: Env) {
+        super(context, env);
+        Migration.run(context.storage);
+        this.api = new WorkspaceAPI(new WorkspaceService(new SQLiteWorkspaceRepository(context.storage)), new OwnerAuth(context.storage, env));
+    }
+
+    async fetch(request: Request) {
+        return this.api.router.fetch(request);
+    }
+}
+
+export default {
+    async fetch(request: Request, env: Env): Promise<Response> {
+        const path = new URL(request.url).pathname;
+        if (path.startsWith("/api/")) {
+            const workspace = env.WORKSPACE.get(env.WORKSPACE.idFromName("owner"));
+            const response = await workspace.fetch(request);
+            const result = new Response(response.body, response);
+            result.headers.set("Cache-Control", "no-store");
+            return result;
+        }
+
+        const response = await env.ASSETS.fetch(request);
+        const result = new Response(response.body, response);
+        result.headers.set("X-Content-Type-Options", "nosniff");
+        result.headers.set("Referrer-Policy", "no-referrer");
+        result.headers.set("X-Frame-Options", "DENY");
+        return result;
+    },
+} satisfies ExportedHandler<Env>;

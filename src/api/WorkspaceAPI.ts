@@ -1,0 +1,50 @@
+import { Hono } from "hono";
+import { ZodError, z } from "zod";
+import { WorkspaceService } from "../application/WorkspaceService.ts";
+import { OwnerAuth } from "../infrastructure/OwnerAuth.ts";
+
+export class WorkspaceAPI {
+    readonly router = new Hono();
+
+    constructor(service: WorkspaceService, auth: OwnerAuth) {
+        this.router.use("*", async (context, next) => {
+            const request = context.req.raw;
+            if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+                request.headers.get("Origin") !== new URL(request.url).origin) {
+                return context.json({ message: "Origin rejected" }, 403);
+            }
+            await next();
+            context.header("Cache-Control", "no-store");
+        });
+        this.router.all("/api/auth/*", context => auth.handle(context.req.raw));
+        this.router.use("/api/v1/*", async (context, next) => {
+            if (!await auth.isAuthenticated(context.req.raw)) {
+                return context.json({ message: "Authentication required" }, 401);
+            }
+            await next();
+        });
+
+        this.router.get("/api/v1/compasses", context => context.json(service.listCompasses()));
+        this.router.put("/api/v1/compasses/:id", async context => context.json(
+            service.updateCompass(z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
+        this.router.get("/api/v1/daily-entries/:date", context => context.json(service.readDaily(context.req.param("date"))));
+        this.router.put("/api/v1/daily-entries/:date", async context => context.json(
+            service.saveDaily(context.req.param("date"), await context.req.json())));
+        this.router.get("/api/v1/daily-entries", context => {
+            const query = z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) })
+                .refine(value => value.from < value.to, { message: "Invalid date range" }).parse(context.req.query());
+            return context.json(service.listDaily(query.from, query.to, query.limit));
+        });
+
+        this.router.onError((error, context) => {
+            if (error instanceof ZodError || error instanceof SyntaxError) {
+                return context.json({ message: "Invalid input" }, 400);
+            }
+            if (error instanceof RangeError) {
+                return context.json({ message: "Resource not found" }, 404);
+            }
+            console.error("Workspace request failed", error.name);
+            return context.json({ message: "Internal error" }, 500);
+        });
+    }
+}
