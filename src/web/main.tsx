@@ -5,6 +5,9 @@ import { Login } from "./Login.tsx";
 import { Workspace } from "./Workspace.tsx";
 import { Notice } from "./Fields.tsx";
 import "./style.css";
+import { ThemePreference } from "./Theme.tsx";
+
+ThemePreference.apply(ThemePreference.read());
 
 const client = new HTTPClient();
 

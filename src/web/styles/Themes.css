@@ -1,0 +1,63 @@
+/* Theme tokens are the only palette and typography source. */
+:root, :root[data-theme="atlas"] {
+    color-scheme: light;
+    --paper: #e9eef1;
+    --surface: #ffffff;
+    --ink: #183042;
+    --muted: #526879;
+    --line: #c9d6df;
+    --accent: #176b68;
+    --accent-hover: #10524f;
+    --accent-soft: #dcefeb;
+    --focus: #197a85;
+    --error: #a12c3c;
+    --white: #ffffff;
+    --header: #163345;
+    --header-ink: #f0f8fa;
+    --header-muted: #b8d1db;
+    --hero: #d9e8e9;
+    --grid-line: #d1dce2;
+    --shadow: 0 5px 20px #1b394b12;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    --display-font: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+    --radius: 10px;
+    --max-width: 1320px;
+}
+:root[data-theme="paper"] {
+    --paper: #f2ebdf;
+    --surface: #fffaf1;
+    --ink: #3b3027;
+    --muted: #725f50;
+    --line: #dacbb5;
+    --accent: #956035;
+    --accent-hover: #734622;
+    --accent-soft: #f1e2c8;
+    --focus: #96663d;
+    --error: #a02f35;
+    --header: #4e3930;
+    --header-ink: #fff8eb;
+    --header-muted: #e4cdb4;
+    --hero: #e9dcc7;
+    --grid-line: #ded1bd;
+    --shadow: 0 5px 20px #57422a14;
+}
+:root[data-theme="night"] {
+    color-scheme: dark;
+    --paper: #101b27;
+    --surface: #1a2938;
+    --ink: #e1edf2;
+    --muted: #a9becd;
+    --line: #3a5061;
+    --accent: #8bd5c3;
+    --accent-hover: #a3e8d9;
+    --accent-soft: #234a4b;
+    --focus: #91dacd;
+    --error: #ffb2b8;
+    --white: #102c2c;
+    --header: #0b1520;
+    --header-ink: #e1edf2;
+    --header-muted: #a9becd;
+    --hero: #203a47;
+    --grid-line: #34495b;
+    --shadow: 0 6px 22px #00000030;
+}

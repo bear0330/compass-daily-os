@@ -1,0 +1,20 @@
+.planning-toolbar, .planning-actions, .goal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.planning-toolbar { justify-content: space-between; margin-bottom: 18px; }
+.planning-toolbar select { width: auto; }
+.planning-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px,1fr); gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: start; }
+.planning-column { min-height: 230px; padding: 11px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.planning-column h3 { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); font-family: var(--display-font); font-size: 19px; }
+.goal-card { background: var(--surface); margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 7px; box-shadow: var(--shadow); cursor: grab; }
+.goal-card h3 { font-family: var(--font); font-size: 15px; border: 0; padding: 0; overflow-wrap: anywhere; }
+.goal-actions { margin-top: 8px; }
+.goal-actions button { min-height: 36px; padding: 4px 9px; font-size: 12px; }
+.planning-column > button { width: 100%; border-style: dashed; background: transparent; }
+.planning-actions { margin-top: 12px; justify-content: flex-end; }
+.planning-editor { background: var(--paper); padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); margin: 14px 0; }
+.planning-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.focus-panel { border-left: 5px solid var(--accent); }
+.focus-summary { font-family: var(--display-font); font-size: 23px; font-weight: 700; margin-bottom: 10px; }
+@media (max-width: 720px) {
+    .planning-form-grid { grid-template-columns: 1fr; }
+    .planning-board { grid-auto-columns: minmax(210px,80%); }
+}

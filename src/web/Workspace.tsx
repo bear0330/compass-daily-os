@@ -4,6 +4,7 @@ import { HTTPClient } from "./HTTPClient.ts";
 import { CompassMark, Notice } from "./Fields.tsx";
 import { DailyEditor } from "./DailyEditor.tsx";
 import { CompassEditor } from "./CompassEditor.tsx";
+import { ThemePicker } from "./Theme.tsx";
 
 enum Page { Today = 1, Compass = 2, History = 3, Account = 4 }
 
@@ -154,6 +155,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             <div className="brand"><CompassMark/> Compass Daily OS</div>
             <nav aria-label="主選單">{Object.entries(pageLabels).map(([key, label]) =>
                 <button key={key} aria-current={Number(key) === page ? "page" : undefined} onClick={() => navigate(Number(key) as Page)}>{label}</button>)}</nav>
+            <ThemePicker/>
             <button className="plain" onClick={logout}>登出</button>
         </div></header>
         <main className="workspace">

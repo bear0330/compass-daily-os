@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+html { min-width: 320px; }
+body { margin: 0; font-family: var(--font); background: var(--paper); color: var(--ink); font-size: 15px; line-height: 1.65; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, input, select { min-height: 44px; }
+button { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 15px; cursor: pointer; }
+button:hover { background: var(--accent-soft); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+input, select, textarea { width: 100%; background: var(--surface); border: 1px solid var(--line); padding: 9px 11px; border-radius: 7px; }
+textarea { resize: vertical; min-height: 94px; }
+input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--accent); }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-family: var(--display-font); font-size: clamp(28px, 4vw, 43px); font-weight: 800; letter-spacing: .02em; line-height: 1.35; }
+h2 { font-size: 21px; font-weight: 750; margin-bottom: 16px; }
+h3 { font-size: 16px; font-weight: 700; }
+.muted { color: var(--muted); font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 650; min-width: 0; margin-bottom: 14px; }
+.field textarea, .field input, .field select { font-weight: 400; font-size: 15px; }
+.primary { color: var(--white); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.primary:hover { background: var(--accent-hover); }
+.plain { border-color: transparent; background: transparent; }
+.notice { border-left: 3px solid var(--accent); padding: 10px 14px; margin: 14px 0; background: var(--accent-soft); border-radius: 5px; }
+.notice.error { color: var(--error); border-left-color: var(--error); background: var(--surface); }
+.stack { display: grid; gap: 12px; max-width: 460px; margin-top: 24px; }
+.stack .field { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto; animation: none; transition: none; }
+}
