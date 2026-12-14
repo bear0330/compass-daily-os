@@ -8,26 +8,19 @@ Compass Daily OS 的資料庫保存日記、九宮格、目標、指標、執行
 erDiagram
   space ||--o{ compass : owns
   space ||--o{ daily_entry : owns
-  space ||--o{ metric : owns
   compass ||--o{ compass_item : contains
   compass_item ||--o{ compass_entry : categorizes
   daily_entry ||--o{ compass_entry : contains
   daily_entry ||--o{ success_entry : contains
   daily_entry ||--o{ pdca_entry : contains
   daily_entry o|--o{ action_item : groups
-  objective ||--o{ objective_metric : links
-  metric ||--o{ objective_metric : links
-  metric ||--o{ target : defines
-  metric ||--o{ metric_log : measures
   daily_entry ||--o{ daily_entry_objective : links
   objective ||--o{ daily_entry_objective : links
-  action_item ||--o{ action_objective : links
-  objective ||--o{ action_objective : links
   compass_entry ||--o{ compass_entry_objective : links
   objective ||--o{ compass_entry_objective : links
 ```
 
-上圖聚焦每日記錄與後續指標整合；目標規劃獨立關係見下方[目標規劃資料模型](#目標規劃資料模型)。記錄與目標的關聯是後續整合設計。
+上圖聚焦每日記錄；目標規劃及執行彙總分別見[目標規劃資料模型](#目標規劃資料模型)與[執行記錄資料模型](#執行記錄資料模型)。
 
 ## 資料表慣例
 
@@ -52,14 +45,9 @@ erDiagram
 | compass_entry | daily_entry_id、compass_item_id、文字 |
 | success_entry | daily_entry_id、成功事項、選填點數 |
 | pdca_entry | daily_entry_id、P/D/C/A 階段、內容、選填 ERRC |
-| action_item | 選填 daily_entry_id、標題、執行說明、狀態、選填完成日期 |
-| metric | space_id、名稱、單位、計算方式、有效狀態 |
-| target | metric_id、週期、起迄日、比較方式、目標值或範圍 |
-| metric_log | metric_id、記錄日期、實際值、選填說明 |
-| period_review | 週期類型、開始日、結束日、檢討文字 |
-| objective_metric | objective_id、metric_id |
+| action_item | 選填 daily_entry_id、計畫中的自由行動、狀態；實際執行事件依執行記錄模型保存 |
+| period_review | space_id、週期類型、開始日、結束日、檢討文字 |
 | daily_entry_objective | daily_entry_id、objective_id |
-| action_objective | action_item_id、objective_id |
 | compass_entry_objective | compass_entry_id、objective_id |
 | setting | 設定鍵（唯一）、值 |
 | schema_migration | migration 版本（唯一）、套用時間 |
@@ -82,8 +70,8 @@ erDiagram
   objective ||--o{ objective_state : identifies
   objective o|--o{ objective_state : parent
   dimension o|--o{ objective_state : categorizes
-  planning_draft ||--o{ objective_state : stages
-  plan_version ||--o{ objective_state : snapshots
+  planning_draft o|--o{ objective_state : stages
+  plan_version o|--o{ objective_state : snapshots
 ```
 
 | 表名 | 用途及主要欄位 |
@@ -94,7 +82,7 @@ erDiagram
 | planning_set | space_id、時間尺度、範圍識別鍵、latest_version_id；空間內尺度及範圍組合唯一 |
 | planning_draft | space_id（唯一）、基準版本資訊、修改時間 |
 | plan_version | planning_set_id、version_number、正式儲存時間；集合內版本號唯一 |
-| objective_state | objective_id、planning_set_id、選填 plan_version_id 或 planning_draft_id、標題、說明、選填 dimension_id、選填 parent_objective_id、配置類型、選填期間起迄、排序、選填達成條件；正式快照同時保存顯示所需的面向及父目標當時資訊 |
+| objective_state | objective_id、planning_set_id、選填 plan_version_id 或 planning_draft_id、標題、說明、選填 dimension_id、選填 parent_objective_id、配置類型、選填期間起迄、排序、選填文字達成條件；正式快照同時保存顯示所需的面向及父目標當時資訊 |
 | draft_plan_set | planning_draft_id、planning_set_id、選填 base_version_id；記錄草稿涉及的集合與起始正式版本 |
 
 上述各表均遵循[資料表慣例](#資料表慣例)。Objective 提供不隨安排變更的獨立 ID；Objective State 保存可修改的草稿狀態或不可變的正式版本內容。每筆狀態只能隸屬草稿或正式版本其中之一。正式規劃由各集合最新正式版本組成，草稿對受影響集合提供完整替代狀態；兩者共用相同資料結構與讀取服務。Draft Plan Set 即使集合被清空也保留其變更範圍。
@@ -114,12 +102,45 @@ erDiagram
 
 使用唯一 migration/seed 版本保證重複啟動安全；使用者重新命名、調整格位及封存的設定必須持續保留。目標、正式版本、草稿、指標、日記、執行紀錄和回顧從空集合開始。正式資料從私人工作空間建立。
 
-## 指標與週期計算
+## 執行記錄資料模型
 
-Metric 是量測定義，Target 是該量測在日期區間內的達成條件，Metric Log 是實際觀測值。每日值可供週、月、季、年共用；計算服務是統計規則的唯一來源。
+使用情境及計算語意以 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) 為準。本節定義支援自由記錄、執行頻率、可選量測及版本化達成條件的邏輯結構。
 
-第一階段指標引擎採 SUM（加總）、COUNT（有效紀錄次數）、AVG（平均）、LATEST（最新值）；其他類型如 RATIO（分子除以分母）與 RANGE（區間判斷）依實際使用情境補充。缺少實測資料與實測為 0 分開處理，平均值分母採實際有效紀錄數。週期按使用者時區計算，週從星期一開始。目標條件支援上下限及區間，達成率與比較語意須相符。
+```mermaid
+erDiagram
+  space ||--o{ execution_record : owns
+  space ||--o{ metric : owns
+  objective_state ||--o| execution_schedule : schedules
+  objective_state ||--o{ target : evaluates
+  metric o|--o{ target : source
+  execution_record ||--o{ execution_objective : links
+  objective ||--o{ execution_objective : links
+  execution_record ||--o{ metric_log : measures
+  metric ||--o{ metric_log : defines
+  compass_entry ||--o{ compass_execution : references
+  execution_record ||--o{ compass_execution : references
+  daily_entry o|--o{ execution_record : groups
+```
 
-目標值變更具有有效期間；保留過去的 target，使歷史回顧使用當時標準。相同指標與週期層級的有效區間需避免歧義。衍生統計由來源紀錄計算，避免重複保存造成不一致。
+| 表名 | 用途及主要欄位 |
+| --- | --- |
+| execution_schedule | objective_state_id（唯一）、重複規則、適用起迄日期、選填星期及指定日期設定；隨所屬規劃狀態保存 |
+| target | objective_state_id、選填 metric_id、來源類型、評估期間類型及選填日期範圍、彙總方法、比較方式、選填目標值或範圍；隨所屬規劃狀態保存 |
+| execution_record | space_id、選填 daily_entry_id、實際日期、選填執行時間、記錄時間、更新時間、標題、內容、選填完成狀態 |
+| execution_objective | execution_record_id、objective_id；組合唯一 |
+| metric | space_id、名稱、量測單位、有效狀態 |
+| metric_log | execution_record_id、metric_id、數值、選填說明；每個實測值獨立 ID，日期沿用來源執行記錄 |
+| compass_execution | compass_entry_id、execution_record_id；組合唯一，同一執行事件可在不同視圖引用 |
+
+全部表遵循[資料表慣例](#資料表慣例)。自由記錄可沒有目標或實測值；完成及事件計數可使用直接目標關聯；量化評估透過共用 metric_log 取得數值。目標與指標的量測關聯由 target 定義，作為同一份維護來源。單位語意改變時建立新指標，保留原指標實測值的解讀方式。
+
+### 版本與資料一致性
+
+- execution_schedule 及 target 隸屬 objective_state，草稿可編輯，正式快照不可變。正式發行與跨集合移動使用[目標規劃資料模型](#目標規劃資料模型)定義的交易，保存相應設定。
+- execution_record、execution_objective 與 metric_log 獨立於規劃版本；以穩定目標與指標 ID 關聯。所有關聯及量測須符合空間邊界；選填日記關聯須符合空間及業務日期。
+- 執行與實測值的保存及修改使用交易；同一筆實際事件在九宮格、工作台及目標頁共享 ID。純思考與目標關聯可使用 compass_entry_objective，實際執行則透過 compass_execution，兩者語意分離。
+- 評估以正式版本的 target、execution_schedule 及實際資料計算；彙總服務集中處理期間、去重、單位、缺少資料與比較規則。正式規劃快照保存規則及指標顯示資訊。規劃升版獨立於執行資料變更。
+- 指標來源以同空間的 metric_log ID 去重，直接事件來源以 execution_record ID 去重；有效記錄與期間依產品規格篩選。計算結果為衍生資料，原始資料及正式條件為唯一來源。
+- 以 space_id、日期、objective_id、metric_id 及關聯組合建立查詢索引；外部來源識別及轉換版本在後續整合專項確立。
 
 資料存取分層及 API 見 [ARCHITECTURE.md](ARCHITECTURE.md)。
