@@ -1,0 +1,27 @@
+name: Focused prototype scenario
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tests/e2e/CoreFlow.spec.ts
+permissions:
+  contents: read
+jobs:
+  scenario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: timeout --kill-after=5s 120s npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-scenario-report
+          path: test-results/

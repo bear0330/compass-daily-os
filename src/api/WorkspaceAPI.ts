@@ -34,7 +34,7 @@ export class WorkspaceAPI {
         this.router.put(spacePath + "/compasses/:id", async context => context.json(
             service.updateCompass(spaceIdSchema.parse(context.req.param("spaceId")), z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
         this.router.get(spacePath + "/daily-entries/:date", context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
-        this.router.put("/api/v1/daily-entries/:date", async context => context.json(
+        this.router.put(spacePath + "/daily-entries/:date", async context => context.json(
             service.saveDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
         this.router.get(spacePath + "/daily-entries", context => {
             const query = z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) })

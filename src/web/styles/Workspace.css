@@ -49,3 +49,5 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pdca-grid { grid-template-columns: minmax(0,1fr); }
     .login { margin: 6vh 12px; padding: 24px; }
 }
+
+.workspace-eyebrow { color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: .12em; margin-bottom: 5px; }

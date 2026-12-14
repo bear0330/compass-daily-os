@@ -205,7 +205,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         </div></header>
         <main className="workspace">
             <div className="page-heading">
-                <div><h1>{page === Page.Today ? "今日工作台" : pageLabels[page]}</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
+                <div><p className="workspace-eyebrow">{selectedSpace?.name ?? "Compass"} · 工作空間</p><h1>{page === Page.Today ? "今日工作台" : pageLabels[page]}</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
                 {page === Page.Today && <label className="field date-field">日期<input id="entry-date" type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>}
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}

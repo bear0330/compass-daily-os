@@ -56,7 +56,7 @@ export class HTTPClient {
     }
 
     saveDaily(spaceId: number, date: string, value: DailyInput) {
-        return this.request<DailyEntry>("/api/v1/daily-entries/" + date, "PUT", value);
+        return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date), "PUT", value);
     }
 
     listDaily(spaceId: number, from: string, to: string) {
