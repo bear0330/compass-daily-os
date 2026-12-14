@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { phaseLabels, type Compass, type DailyEntry, type DailyInput } from "../shared/Contracts.ts";
 import { TextField } from "./Fields.tsx";
+import { HTTPClient } from "./HTTPClient.ts";
+import { CompassExecution, DailyExecutionList, useDailyExecution } from "./CompassExecution.tsx";
 
-export function DailyEditor({ value, compasses, onChange }: {
+export function DailyEditor({ client, spaceId, value, compasses, onChange }: {
+    client: HTTPClient; spaceId: number;
     value: DailyEntry; compasses: Compass[]; onChange: (value: DailyEntry) => void;
 }) {
+    const data = useDailyExecution(client, spaceId, value.date);
     const [compassId, setCompassId] = useState(compasses[0]?.id);
     const compass = compasses.find(item => item.id === compassId);
 
@@ -38,9 +42,11 @@ export function DailyEditor({ value, compasses, onChange }: {
             {compass && <div className="compass-grid">
                 {compass.items.map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
                     <TextField id={"reflection-" + item.id} label={item.label} rows={3} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                    <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} data={data}/>
                 </div>)}
             </div>}
         </section>
+        <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data}/>
         <section className="section">
             <h2>成功日記</h2>
             <TextField id="success" label="值得肯定的事情" value={value.success} onChange={text => update("success", text)}/>

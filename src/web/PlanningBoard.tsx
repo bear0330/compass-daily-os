@@ -175,7 +175,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                     {!history && <button onClick={() => create(period)}>＋ 新增目標</button>}
                 </div>)}
             </div>
-            {!history && editor && <GoalEditor key={editor.id} goal={editor} goals={goals} dimensions={state.dimensions} labels={state.labels} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
+            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} goals={goals} dimensions={state.dimensions} labels={state.labels} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
                 if (goals.some(goal => goal.parentId === editor.id)) {
                     setError(true);
                     setMessage("請先移除或重新配置子目標關聯");

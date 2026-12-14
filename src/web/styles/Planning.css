@@ -31,3 +31,9 @@
 @media (max-width: 720px) {
     .focus-stats { grid-template-columns: 1fr; }
 }
+
+.compass-execution { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.compass-execution .goal-card { cursor: default; padding: 8px; overflow-wrap: anywhere; }
+.compass-execution .goal-actions { gap: 4px; }
+.execution-editor { padding: 10px; margin-top: 8px; border: 1px solid var(--line); border-radius: 7px; }
+.execution-editor select[multiple] { min-height: 70px; }

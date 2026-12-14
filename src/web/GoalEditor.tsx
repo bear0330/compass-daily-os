@@ -2,8 +2,12 @@ import { useState } from "react";
 import { Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { TextField } from "./Fields.tsx";
+import { GoalTrackingEditor } from "./GoalTrackingEditor.tsx";
+import { HTTPClient } from "./HTTPClient.ts";
+import { goalSchema } from "../shared/PlanningContracts.ts";
 
-export function GoalEditor({ goal, goals, dimensions, labels, onSave, onCancel, onRemove }: {
+export function GoalEditor({ client, spaceId, goal, goals, dimensions, labels, onSave, onCancel, onRemove }: {
+    client: HTTPClient; spaceId: number;
     goal: Goal; goals: Goal[]; dimensions: Dimension[]; labels: Label[];
     onSave: (value: Goal) => void; onCancel: () => void; onRemove: () => void;
 }) {
@@ -35,7 +39,12 @@ export function GoalEditor({ goal, goals, dimensions, labels, onSave, onCancel, 
             setError("請輸入目標名稱及有效日期");
             return;
         }
-        onSave({ ...value, title: value.title.trim(), period });
+        const result = goalSchema.safeParse({ ...value, title: value.title.trim(), period });
+        if (!result.success) {
+            setError("請確認執行頻率及達成條件設定");
+            return;
+        }
+        onSave(result.data);
     }
 
     return <div className="planning-editor">
@@ -56,6 +65,7 @@ export function GoalEditor({ goal, goals, dimensions, labels, onSave, onCancel, 
             <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => update("deadline", event.target.value || null)}/></label>
         </div>
         <div className="goal-actions">{labels.map(label => <label className="check-field" key={label.id}><input type="checkbox" checked={value.labelIds.includes(label.id)} onChange={event => update("labelIds", event.target.checked ? [...value.labelIds, label.id] : value.labelIds.filter(id => id !== label.id))}/>{label.name}</label>)}</div>
+        <GoalTrackingEditor client={client} spaceId={spaceId} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
         {error && <p role="alert" className="notice error">{error}</p>}
         <div className="planning-actions"><button onClick={onRemove}>移除目標</button><button onClick={onCancel}>取消</button><button className="primary" onClick={save}>確認修改</button></div>
     </div>;

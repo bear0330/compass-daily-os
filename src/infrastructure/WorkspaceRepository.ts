@@ -44,7 +44,8 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
         const pdca = this.sql.exec<DailyInput["pdca"][number]>("SELECT phase,content FROM pdca_entry WHERE daily_entry_id=? ORDER BY phase", row.id).toArray();
         return {
             ...DailyEntry.createEmpty(date), ...row, exercise: Boolean(row.exercise),
-            success: success?.content ?? "", points: success?.points ?? null, reflections, pdca,
+            success: success?.content ?? "", points: success?.points ?? null, reflections,
+            pdca: DailyEntry.createEmpty(date).pdca.map(item => pdca.find(saved => saved.phase === item.phase) ?? item),
         };
     }
 
