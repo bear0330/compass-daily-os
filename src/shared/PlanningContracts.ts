@@ -30,6 +30,8 @@ export type Space = { id: number; name: string; sourceDimensionId: number | null
 export type Dimension = { id: number; name: string };
 export type Label = Dimension & { color: string };
 
+export enum DeadlineKind { Adjustable = 1, Fixed = 2 }
+
 export const goalSchema = z.object({
     id: idSchema,
     title: nameSchema,
@@ -39,11 +41,17 @@ export const goalSchema = z.object({
     scale: z.enum(Scale),
     period: z.iso.date().nullable(),
     deadline: z.iso.date().nullable(),
+    deadlineAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    deadlineKind: z.enum(DeadlineKind).optional(),
     labelIds: z.array(idSchema).max(100),
     position: z.number().int().min(0),
     schedule: scheduleSchema.nullable().optional(),
     targets: z.array(targetSchema).max(30).optional(),
     customFields: assignmentsSchema.optional(),
+}).superRefine((value, context) => {
+    if (value.deadlineAt && (!value.deadline || new Date(new Date(value.deadlineAt).getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10) !== value.deadline)) {
+        context.addIssue({ code: "custom", message: "Deadline time must match the Taipei business date" });
+    }
 });
 
 export type Goal = z.infer<typeof goalSchema>;
@@ -108,4 +116,5 @@ export const checkInSchema = z.object({
     checkpointAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export type CheckInInput = z.infer<typeof checkInSchema>;
-export type CheckIn = CheckInInput & { id: number; createdAt: string };
+export type CheckIn = CheckInInput & { id: number; objectiveId: number; executionId: number; createdAt: string };
+export type DailyFocusState = { focus: Focus | null; history: Focus[]; checkIns: CheckIn[] };

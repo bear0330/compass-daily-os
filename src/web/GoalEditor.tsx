@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
+import { DeadlineKind, Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
+import { LocalClock } from "./LocalClock.ts";
 import { TextField } from "./Fields.tsx";
 import { AssignmentEditor } from "./CustomFieldEditor.tsx";
 import type { FieldSet } from "../shared/CustomFieldContracts.ts";
@@ -64,7 +65,8 @@ export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensio
                 {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>
             {value.scale >= Scale.Year && <label className="field">配置日期<input type="date" value={value.period ?? ""} onChange={event => update("period", event.target.value || null)}/></label>}
-            <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => update("deadline", event.target.value || null)}/></label>
+            <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => setValue(previous => ({ ...previous, deadline: event.target.value || null, deadlineAt: null }))}/></label>
+            {value.deadline && <><label className="field">期限時刻（選填）<input type="time" value={LocalClock.display(value.deadlineAt ?? null).slice(11)} onChange={event => update("deadlineAt", LocalClock.instant(event.target.value ? value.deadline + "T" + event.target.value : ""))}/></label><label className="field">期限類型<select value={value.deadlineKind ?? DeadlineKind.Adjustable} onChange={event => update("deadlineKind", Number(event.target.value) as DeadlineKind)}><option value={DeadlineKind.Adjustable}>可調整</option><option value={DeadlineKind.Fixed}>固定承諾</option></select></label></>}
         </div>
         <div className="goal-actions">{labels.map(label => <label className="check-field" key={label.id}><input type="checkbox" checked={value.labelIds.includes(label.id)} onChange={event => update("labelIds", event.target.checked ? [...value.labelIds, label.id] : value.labelIds.filter(id => id !== label.id))}/>{label.name}</label>)}</div>
         <GoalTrackingEditor client={client} spaceId={spaceId} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>

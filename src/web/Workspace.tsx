@@ -34,6 +34,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [reload, setReload] = useState(0);
+    const [executionRevision, setExecutionRevision] = useState(0);
 
     useEffect(() => {
         client.listSpaces().then(items => {
@@ -211,10 +212,10 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
-            {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date}/>}
+            {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date} onExecutionChanged={() => setExecutionRevision(value => value + 1)}/>}
             {!loading && page === Page.Today && entry && spaceId !== undefined && <form onSubmit={event => { event.preventDefault(); void save(); }}>
                 <fieldset disabled={busy}>
-                    <DailyEditor client={client} spaceId={spaceId} value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>
+                    <DailyEditor client={client} spaceId={spaceId} executionRevision={executionRevision} value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>
                 </fieldset>
                 <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
             </form>}

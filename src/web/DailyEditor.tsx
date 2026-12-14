@@ -4,11 +4,11 @@ import { TextField } from "./Fields.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassExecution, DailyExecutionList, useDailyExecution } from "./CompassExecution.tsx";
 
-export function DailyEditor({ client, spaceId, value, compasses, onChange }: {
-    client: HTTPClient; spaceId: number;
+export function DailyEditor({ client, spaceId, executionRevision, value, compasses, onChange }: {
+    client: HTTPClient; spaceId: number; executionRevision: number;
     value: DailyEntry; compasses: Compass[]; onChange: (value: DailyEntry) => void;
 }) {
-    const data = useDailyExecution(client, spaceId, value.date);
+    const data = useDailyExecution(client, spaceId, value.date, executionRevision);
     const [compassId, setCompassId] = useState(compasses[0]?.id);
     const compass = compasses.find(item => item.id === compassId);
 

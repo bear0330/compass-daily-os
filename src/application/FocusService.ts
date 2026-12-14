@@ -1,10 +1,10 @@
-import { focusSchema, checkInSchema, type FocusInput, type CheckInInput, type Focus, type CheckIn } from "../shared/PlanningContracts.ts";
+import { focusSchema, checkInSchema, type FocusInput, type CheckInInput, type Focus, type CheckIn, type DailyFocusState } from "../shared/PlanningContracts.ts";
 import { dateSchema } from "../shared/Contracts.ts";
 
 import { resumeInputSchema, type ResumeInput, type ResumePoint, type Checkpoint } from "../shared/FocusContracts.ts";
 
 export interface FocusRepository {
-    read(spaceId: number, date: string): { focus: Focus | null; checkIns: CheckIn[] };
+    read(spaceId: number, date: string): DailyFocusState;
     save(spaceId: number, date: string, input: FocusInput): Focus;
     checkIn(spaceId: number, input: CheckInInput): CheckIn;
     listCheckpoints(spaceId: number, from: string, to: string): Checkpoint[];

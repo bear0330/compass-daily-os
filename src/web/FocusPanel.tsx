@@ -7,7 +7,7 @@ import { CheckInEditor } from "./CheckInEditor.tsx";
 
 import { LocalClock } from "./LocalClock.ts";
 
-export function FocusPanel({ client, spaceId, date }: { client: HTTPClient; spaceId: number; date: string }) {
+export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { client: HTTPClient; spaceId: number; date: string; onExecutionChanged: () => void }) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
     const [focus, setFocus] = useState<Focus | null>(null);
     const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
@@ -84,10 +84,7 @@ export function FocusPanel({ client, spaceId, date }: { client: HTTPClient; spac
     }
 
     async function refresh() {
-        if (spaceId === undefined) {
-            return;
-        }
-
+        onExecutionChanged();
         try {
             const current = await client.readFocus(spaceId, date);
             applyFocus(current.focus);
@@ -104,8 +101,9 @@ export function FocusPanel({ client, spaceId, date }: { client: HTTPClient; spac
 
     const objective = goals.find(goal => goal.id === focus?.objectiveId);
     const parent = goals.find(goal => goal.id === objective?.parentId);
-    const ownCheckIns = checkIns.filter(item => item.focusId === focus?.id);
-    const effort = ownCheckIns.reduce((total, item) => total + (item.effortMinutes ?? 0), 0);
+    const ownCheckIns = checkIns.filter(item => item.objectiveId === focus?.objectiveId);
+    const recordedEffort = ownCheckIns.filter(item => item.effortMinutes !== null);
+    const effort = recordedEffort.length ? recordedEffort.reduce((total, item) => total + item.effortMinutes!, 0) : null;
 
     return <section className="section focus-panel">
         <div className="section-heading"><h2>今日核心目標</h2><span className="muted">當前空間</span></div>
@@ -118,7 +116,7 @@ export function FocusPanel({ client, spaceId, date }: { client: HTTPClient; spac
             <p>{focus.outcome}</p>
             <div className="focus-stats">
                 <div><span className="muted">時間預算</span><strong>{focus.budgetMinutes === null ? "未設定" : focus.budgetMinutes / 60 + " 小時"}</strong></div>
-                <div><span className="muted">已記錄投入</span><strong>{effort} 分鐘</strong></div>
+                <div><span className="muted">已記錄投入</span><strong>{effort === null ? "未記錄" : effort + " 分鐘"}</strong></div>
                 <div><span className="muted">下一次檢查</span><strong>{LocalClock.display(focus.checkpointAt).replace("T", " ") || "未安排"}</strong></div>
             </div>
             {focus.nextAction && <p>下一步：{focus.nextAction}</p>}

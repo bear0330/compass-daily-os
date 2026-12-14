@@ -5,7 +5,7 @@ import { HTTPClient } from "./HTTPClient.ts";
 import { ExecutionEditor } from "./ExecutionEditor.tsx";
 import { Notice } from "./Fields.tsx";
 
-export function useDailyExecution(client: HTTPClient, spaceId: number, date: string) {
+export function useDailyExecution(client: HTTPClient, spaceId: number, date: string, externalRevision: number) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
     const [metrics, setMetrics] = useState<Metric[]>([]);
     const [links, setLinks] = useState<CompassGoal[]>([]);
@@ -33,13 +33,13 @@ export function useDailyExecution(client: HTTPClient, spaceId: number, date: str
             }
         });
         return () => { active = false; };
-    }, [client, spaceId, date, revision]);
+    }, [client, spaceId, date, revision, externalRevision]);
 
     function refresh() {
         setRevision(previous => previous + 1);
     }
 
-    return { goals, metrics, links, records, schedule, error, revision, refresh };
+    return { goals, metrics, links, records, schedule, error, revision: revision + externalRevision, refresh };
 }
 
 export function GoalProgress({ client, spaceId, goal, date, revision }: {

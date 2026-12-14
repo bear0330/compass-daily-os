@@ -2,7 +2,7 @@ import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../sh
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
 
-import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
+import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput, DailyFocusState } from "../shared/PlanningContracts.ts";
 
 import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
 
@@ -108,7 +108,7 @@ export class HTTPClient {
         return "/api/v1/spaces/" + spaceId + "/" + resource;
     }
     readFocus(spaceId: number, date: string) {
-        return this.request<{ focus: Focus | null; checkIns: CheckIn[] }>(this.spacePath(spaceId, "daily-focus/" + date));
+        return this.request<DailyFocusState>(this.spacePath(spaceId, "daily-focus/" + date));
     }
 
     saveFocus(spaceId: number, date: string, input: FocusInput) {
