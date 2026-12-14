@@ -117,4 +117,4 @@ tests/              # Scenario-based browser, API and selective unit tests
 docs/               # Project design and standards
 ```
 
-開發及測試標準見 [DEVELOPMENT.md](DEVELOPMENT.md)。
+介面主題與 CSS 責任見 [UI_THEMES.md](UI_THEMES.md)。開發及測試標準見 [DEVELOPMENT.md](DEVELOPMENT.md)。
