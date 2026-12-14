@@ -32,7 +32,7 @@ flowchart TD
 | API integration | HTTP 路由、驗證、回應及持久化結果 |
 | Unit | 核心計算、複雜邏輯及不適合用 E2E 窮舉的邊界 |
 
-E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流程。以 TESTING.md 的 Selenium 真實瀏覽器要求為基準，Workers 測試環境使用持久化、隔離的 SQLite Durable Object 測試儲存。Django 專用的 test runner、測試 Client 與 Python 目錄慣例對應至本專案的 TypeScript/Workers 工具鏈；不直接依賴 Django。完整測試命令、測試依賴、CI 報告與執行方式在測試基礎建立時記錄於本文件。
+E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流程。以 TESTING.md 的真實瀏覽器要求為基準，TypeScript 專案使用 Playwright 驅動 Chromium，Workers 測試環境使用持久化、隔離的 SQLite Durable Object 測試儲存。Django 專用的 test runner、測試 Client 與 Python 目錄慣例對應至本專案的 TypeScript/Workers 工具鏈；不直接依賴 Django。核心瀏覽器測試以獨立 test mode 啟動 Worker、使用本地 SQLite Durable Object，測試資料與正式資料隔離。CI 由 GitHub Actions 執行。
 
 測試使用真實系統優先；外部有副作用的服務在具備測試憑證時使用真實測試環境，其餘依 TESTING.md 採隔離替代。至少一個流程驗證真實認證路徑。測試不得存取正式資料；憑證透過環境變數提供。共享瀏覽器管理、登入、資料準備、頁面物件及驗證 helper，避免冗餘測試與重複基礎設施。UI 透過穩定 id/name 與條件等待操作，驗證頁面結果和資料庫狀態。
 
@@ -48,6 +48,17 @@ E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流�
 | 權限 | 未授權的網頁、API 與替代入口無法存取個人資料 |
 
 第一個核心瀏覽器測試在最早可執行的垂直功能完成時建立，涵蓋登入、空白工作空間、輸入及重開確認。後續功能加入獨有情境；每個測試必須提供獨立的驗證價值。API 回應與資料庫結果共同驗證。MCP 階段追加以 MCP client 呼叫已驗證 API 的整合情境。
+
+## 測試命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm test` | 核心資料契約與領域邏輯測試 |
+| `npm run test:e2e` | Core Flow 真實 Chromium 操作與 API 持久化驗證 |
+| `npm run test:all` | 完整測試 |
+| `npm run build` | Worker 與前端建置 |
+
+初次準備測試環境執行 `npm install`、`npx playwright install chromium`。瀏覽器測試建立短期測試設定，使用不持久化的獨立本地資料庫，完成後清除測試設定。CI 產生 JUnit 報告。正式部署設定見 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ## 文件寫作
 

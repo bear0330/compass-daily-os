@@ -71,16 +71,16 @@ MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協
 
 - 個人 Cloudflare 帳戶部署 Workers、Static Assets 與 SQLite-backed Durable Object。
 - GitHub Public Repository 儲存可公開原始碼與通用文件；私人目標、實際資料、密鑰、備份與內部規範放在經授權的私人位置。
-- Cloudflare Access 保護私人網頁及 API，Worker 驗證有效身分及授權；關閉未受保護的替代入口。瀏覽器寫入需同源及 CSRF 防護。MCP 的機器身分使用獨立、可撤銷且有範圍的憑證。
+- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。所有業務 API 驗證擁有者 Session，寫入檢查同源。未來 MCP 使用獨立、可撤銷且有範圍的憑證。
 - 私人 API 回應使用適當的禁止快取標頭，敏感文字與憑證不進入一般日誌。
 - 開發、測試與正式環境使用獨立物件及資料。
 - 個人時區預設 Asia/Taipei，可由設定管理；資料日期規則見 [DATA_MODEL.md](DATA_MODEL.md)。
 
-參考：[Cloudflare SQLite-backed Durable Object Storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)、[Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)、[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/index.md)。
+參考：[Cloudflare SQLite-backed Durable Object Storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)、[Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)、[Better Auth](https://www.better-auth.com/docs/introduction)。
 
 ## 建議技術與目錄
 
-以 TypeScript 為主，前端採 React、Vite；HTTP routing 採 Hono；Workers Static Assets 與 Durable Objects 為部署與儲存基礎。版本、建置及測試工具在實作時確認並鎖定。目錄依責任與功能組織，依需求建立。
+以 TypeScript 為主，前端採 React、Vite；HTTP routing 採 Hono；認證採 Better Auth 搭配 Drizzle ORM 的 Durable SQLite adapter；Workers Static Assets 與 Durable Objects 為部署與儲存基礎。版本、建置及測試工具在實作時確認並鎖定。目錄依責任與功能組織，依需求建立。
 
 ```text
 src/

@@ -25,6 +25,7 @@ flowchart TD
 | [PRODUCT.md](PRODUCT.md) | 產品定位、使用情境、初始資料與功能範圍 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分層架構、HTTP API、未來 MCP、部署及安全邊界 |
 | [DATA_MODEL.md](DATA_MODEL.md) | 資料表、ID、關聯、初始化及資料一致性 |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | 本地設定、私人帳號初始化及部署 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 開發規範、測試策略、交付流程與文件寫作規則 |
 
 各文件引用相關規格；同一項規則由其責任文件維護。實作入口見根目錄 [AGENTS.md](../AGENTS.md)。

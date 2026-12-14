@@ -7,9 +7,10 @@
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
-    "test": "node --test --experimental-strip-types tests/*Test.ts",
-    "test:e2e": "playwright test",
-    "test:all": "npm test && npm run test:e2e"
+    "test": "node --test --experimental-transform-types tests/*Test.ts",
+    "test:e2e": "node tests/RunBrowserTests.mjs",
+    "test:all": "npm test && npm run test:e2e",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.0",

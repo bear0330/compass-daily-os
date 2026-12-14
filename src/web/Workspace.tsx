@@ -31,6 +31,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     useEffect(() => {
         let active = true;
         setLoading(true);
+        setEntry(undefined);
         setNotice("");
 
         Promise.all([client.listCompasses(), client.readDaily(date)]).then(([items, value]) => {
@@ -67,8 +68,12 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }
 
     async function navigate(next: Page) {
-        if (next === page || !canLeave()) {
+        if (busy || next === page || !canLeave()) {
             return;
+        }
+        if (dirty) {
+            setDirty(false);
+            setReload(value => value + 1);
         }
         setPage(next);
         setNotice("");
@@ -87,7 +92,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }
 
     function changeDate(next: string) {
-        if (!next || !canLeave()) {
+        if (busy || !next || !canLeave()) {
             return;
         }
         setDate(next);
@@ -117,7 +122,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }
 
     async function logout() {
-        if (!canLeave()) {
+        if (busy || !canLeave()) {
             return;
         }
         try {

@@ -23,7 +23,7 @@ export function Login({ client, onLogin }: { client: HTTPClient; onLogin: () => 
             }
             onLogin();
         } catch (error) {
-            console.error("Authentication request failed");
+            console.error("Authentication request failed", error instanceof Error ? error.name : "UnknownError");
             setError("登入或初始化失敗。請確認資料、設定與網路連線。");
         } finally {
             setBusy(false);

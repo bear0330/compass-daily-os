@@ -8,7 +8,11 @@ export default defineConfig({
         compatibilityDate: "2026-12-13",
         compatibilityFlags: ["nodejs_compat"],
         env: {
-            WORKSPACE: bindings.durableObject("Workspace"),
+            WORKSPACE: bindings.durableObject({ worker: "compass-daily-os", exportName: "Workspace" }),
+            BETTER_AUTH_SECRET: bindings.secret(),
+            BETTER_AUTH_URL: bindings.secret(),
+            OWNER_EMAIL: bindings.secret(),
+            OWNER_SETUP_TOKEN: bindings.secret(),
             ASSETS: bindings.assets(),
         },
         exports: {
