@@ -11,6 +11,33 @@ export class PlanningCalendar {
         return value.toISOString().slice(0, 10);
     }
 
+    static weekStart(date: string) {
+        const day = new Date(date + "T00:00:00Z").getUTCDay();
+        return this.addDays(date, -((day + 6) % 7));
+    }
+
+    static goalBounds(goal: Pick<Goal, "scale" | "period">): [string, string] | null {
+        const { scale, period } = goal;
+        if (period === null) {
+            return null;
+        }
+
+        const year = Number(period.slice(0, 4));
+        const month = Number(period.slice(5, 7));
+        switch (scale) {
+            case Scale.Year:
+                return [period, this.date(year, 12, 31)];
+            case Scale.Month:
+                return [period, this.addDays(this.date(year, month + 1), -1)];
+            case Scale.Week:
+                return [period, this.addDays(period, 6)];
+            case Scale.Day:
+                return [period, period];
+            default:
+                return null;
+        }
+    }
+
     static weekYear(date: string) {
         return Number(this.addDays(date, 3).slice(0, 4));
     }

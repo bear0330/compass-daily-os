@@ -1,7 +1,8 @@
-import { executionInputSchema, metricInputSchema, compassGoalInputSchema } from "../shared/ExecutionContracts.ts";
+import { executionInputSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema } from "../shared/ExecutionContracts.ts";
 import { AchievementEvaluator } from "../domain/AchievementEvaluator.ts";
 import { ExecutionRepository } from "../infrastructure/ExecutionRepository.ts";
 import { PlanningService } from "./PlanningService.ts";
+import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { Scale } from "../shared/PlanningContracts.ts";
 
 export class ExecutionService {
@@ -28,6 +29,19 @@ export class ExecutionService {
         return { id };
     }
 
+    linkCompassExecution(spaceId: number, input: unknown) {
+        const value = compassExecutionSchema.parse(input);
+        return this.repository.linkCompassExecution(spaceId, value.itemId, value.executionId);
+    }
+
+    unlinkCompassExecution(spaceId: number, itemId: number, executionId: number) {
+        return this.repository.unlinkCompassExecution(spaceId, itemId, executionId);
+    }
+
+    deleteExecution(spaceId: number, id: number) {
+        return this.repository.deleteExecution(spaceId, id);
+    }
+
     list(spaceId: number, from: string, to: string, objectiveId?: number) {
         return this.repository.list(spaceId, from, to, objectiveId);
     }
@@ -37,8 +51,18 @@ export class ExecutionService {
     }
 
     schedule(spaceId: number, date: string) {
-        return this.planning.read(spaceId, false).goals.filter(goal =>
-            (goal.scale === Scale.Day && goal.period === date) || (goal.schedule && AchievementEvaluator.isScheduled(goal.schedule, date)));
+        return this.planning.read(spaceId, false).goals.filter(goal => {
+            if (goal.scale === Scale.Day && goal.period === date) {
+                return true;
+            }
+            if (!goal.schedule) {
+                return false;
+            }
+
+            const bounds = PlanningCalendar.goalBounds(goal);
+            const schedule = { ...goal.schedule, from: goal.schedule.from ?? bounds?.[0] ?? null, to: goal.schedule.to ?? bounds?.[1] ?? null };
+            return AchievementEvaluator.isScheduled(schedule, date);
+        });
     }
 
     achievement(spaceId: number, objectiveId: number, date: string, versionId?: number) {

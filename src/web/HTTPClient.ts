@@ -137,6 +137,18 @@ export class HTTPClient {
         return this.request(this.spacePath(spaceId, "compass-goals/" + id), "DELETE");
     }
 
+    linkCompassExecution(spaceId: number, itemId: number, executionId: number) {
+        return this.request(this.spacePath(spaceId, "compass-executions"), "POST", { itemId, executionId });
+    }
+
+    unlinkCompassExecution(spaceId: number, itemId: number, executionId: number) {
+        return this.request(this.spacePath(spaceId, "compass-executions/" + itemId + "/" + executionId), "DELETE");
+    }
+
+    deleteExecution(spaceId: number, id: number) {
+        return this.request(this.spacePath(spaceId, "execution-records/" + id), "DELETE");
+    }
+
     listExecutions(spaceId: number, from: string, to: string, objectiveId?: number) {
         const query = new URLSearchParams({ from, to });
         if (objectiveId !== undefined) {

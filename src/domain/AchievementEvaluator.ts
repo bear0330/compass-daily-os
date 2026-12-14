@@ -9,8 +9,7 @@ export class AchievementEvaluator {
             case EvaluationPeriod.Day:
                 return [date, date];
             case EvaluationPeriod.Week: {
-                const day = new Date(date + "T00:00:00Z").getUTCDay();
-                const start = PlanningCalendar.addDays(date, -((day + 6) % 7));
+                const start = PlanningCalendar.weekStart(date);
                 return [start, PlanningCalendar.addDays(start, 6)];
             }
             case EvaluationPeriod.Month:

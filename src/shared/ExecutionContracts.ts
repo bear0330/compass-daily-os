@@ -47,7 +47,8 @@ export const executionInputSchema = z.object({
     compassItemIds: z.array(id).max(100),
 }).refine(value => Boolean(value.title.trim() || value.content.trim() || value.completion !== null || value.measurements.length), "Record an actual event");
 export type ExecutionInput = z.infer<typeof executionInputSchema>;
-export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null };
+export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean };
 export const compassGoalInputSchema = z.object({ date: z.iso.date(), itemId: id, objectiveId: id });
+export const compassExecutionSchema = z.object({ itemId: id, executionId: id });
 export type CompassGoal = z.infer<typeof compassGoalInputSchema> & { id: number };
 export type Achievement = { target: Target; actual: number | null; count: number; from: string; to: string; unit: string; status: AchievementStatus };

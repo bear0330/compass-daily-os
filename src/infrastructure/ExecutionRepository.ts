@@ -53,16 +53,49 @@ export class ExecutionRepository {
         this.sql.exec("DELETE FROM compass_entry_objective WHERE id=? AND compass_entry_id IN (SELECT c.id FROM compass_entry c JOIN daily_entry d ON d.id=c.daily_entry_id WHERE d.space_id=?)", id, spaceId);
     }
 
-    private hydrate(row: Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds">): ExecutionRecord {
+    linkCompassExecution(spaceId: number, itemId: number, executionId: number) {
+        return this.storage.transactionSync(() => {
+            const record = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=?", executionId, spaceId).toArray()[0];
+            if (!record) {
+                throw new RangeError("Execution not found");
+            }
+
+            const entryId = this.ensureCompassEntry(spaceId, record.date, itemId);
+            const id = this.sql.exec<{ id: number }>("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?) ON CONFLICT(compass_entry_id,execution_record_id) DO UPDATE SET execution_record_id=excluded.execution_record_id RETURNING id", entryId, executionId).one().id;
+            return { id };
+        });
+    }
+
+    unlinkCompassExecution(spaceId: number, itemId: number, executionId: number) {
+        this.sql.exec("DELETE FROM compass_execution WHERE execution_record_id=? AND compass_entry_id IN (SELECT c.id FROM compass_entry c JOIN daily_entry d ON d.id=c.daily_entry_id WHERE d.space_id=? AND c.compass_item_id=?)", executionId, spaceId, itemId);
+        return { itemId, executionId };
+    }
+
+    deleteExecution(spaceId: number, id: number) {
+        return this.storage.transactionSync(() => {
+            const record = this.sql.exec<{ id: number }>("SELECT id FROM execution_record WHERE id=? AND space_id=? AND NOT EXISTS(SELECT 1 FROM check_in WHERE execution_record_id=execution_record.id)", id, spaceId).toArray()[0];
+            if (!record) {
+                throw new RangeError("Editable execution not found");
+            }
+
+            for (const table of ["execution_objective", "metric_log", "compass_execution"]) {
+                this.sql.exec("DELETE FROM " + table + " WHERE execution_record_id=?", id);
+            }
+            this.sql.exec("DELETE FROM execution_record WHERE id=?", id);
+            return { id };
+        });
+    }
+
+    private hydrate(row: Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds" | "isCheckIn"> & { isCheckIn: number }): ExecutionRecord {
         const objectiveIds = this.sql.exec<{ id: number }>("SELECT objective_id AS id FROM execution_objective WHERE execution_record_id=? ORDER BY id", row.id).toArray().map(item => item.id);
         const measurements = this.sql.exec<{ metricId: number; value: number }>("SELECT metric_id AS metricId,value FROM metric_log WHERE execution_record_id=? ORDER BY id", row.id).toArray();
         const compassItemIds = this.sql.exec<{ id: number }>("SELECT c.compass_item_id AS id FROM compass_execution x JOIN compass_entry c ON c.id=x.compass_entry_id WHERE x.execution_record_id=? ORDER BY x.id", row.id).toArray().map(item => item.id);
-        return { ...row, objectiveIds, measurements, compassItemIds };
+        return { ...row, isCheckIn: Boolean(row.isCheckIn), objectiveIds, measurements, compassItemIds };
     }
 
     list(spaceId: number, from: string, to: string, objectiveId?: number) {
-        const rows = this.sql.exec<Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds">>(
-            "SELECT e.id,e.business_date AS date,e.title,e.content,e.completion,e.created_at AS createdAt,e.human_effort_minutes AS effortMinutes FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND (? IS NULL OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)) ORDER BY e.business_date,e.id", spaceId, from, to, objectiveId ?? null, objectiveId ?? null).toArray();
+        const rows = this.sql.exec<Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds" | "isCheckIn"> & { isCheckIn: number }>(
+            "SELECT e.id,e.business_date AS date,e.title,e.content,e.completion,e.created_at AS createdAt,e.human_effort_minutes AS effortMinutes,EXISTS(SELECT 1 FROM check_in c WHERE c.execution_record_id=e.id) AS isCheckIn FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND (? IS NULL OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)) ORDER BY e.business_date,e.id", spaceId, from, to, objectiveId ?? null, objectiveId ?? null).toArray();
         return rows.map(row => this.hydrate(row));
     }
 
