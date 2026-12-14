@@ -4,10 +4,14 @@ import { Scale, scaleLabels, type Goal, type GoalSnapshot, type PlanningState, t
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
 import { GoalEditor } from "./GoalEditor.tsx";
+import { AssignmentEditor, CustomFieldSettings } from "./CustomFieldEditor.tsx";
+import type { FieldSet, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import { SpaceSettings } from "./SpaceSettings.tsx";
 
 export function PlanningBoard({ client, space, date }: { client: HTTPClient; space: Space; date: string }) {
     const [state, setState] = useState<PlanningState>();
+    const [definitions, setDefinitions] = useState<FieldSet[]>([]);
+    const [collectionFields, setCollectionFields] = useState<Record<string, FieldAssignment[]>>({});
     const [goals, setGoals] = useState<Goal[]>([]);
     const [scale, setScale] = useState(Scale.Year);
     const [year, setYear] = useState(Number(date.slice(0, 4)));
@@ -22,10 +26,12 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
 
     useEffect(() => {
         let active = true;
-        client.readPlanning(space.id).then(value => {
+        Promise.all([client.readPlanning(space.id), client.listFieldSets()]).then(([value, sets]) => {
             if (active) {
                 setState(value);
                 setGoals(value.goals);
+                setDefinitions(sets);
+                setCollectionFields(value.collectionFields);
             }
         }).catch(reason => {
             console.error("Planning load failed", reason);
@@ -97,9 +103,10 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
             return;
         }
         await run(async () => {
-            const value = await client.savePlanning(space.id, { revision: state.revision, goals }, publish);
+            const value = await client.savePlanning(space.id, { revision: state.revision, goals, collectionFields }, publish);
             setState(value);
             setGoals(value.goals);
+            setCollectionFields(value.collectionFields);
             setDirty(false);
             setMessage(publish ? "正式版本已儲存" : "草稿已儲存");
         });
@@ -153,6 +160,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                 </select>
             </div>
             {history && <Notice>正在檢視不可變的正式版本。切換回目前規劃即可繼續編輯。</Notice>}
+            {!history && <details className="planning-editor"><summary>此規劃集合的自訂欄位</summary><AssignmentEditor definitions={definitions} value={collectionFields[key] ?? []} onChange={value => { setCollectionFields(previous => ({ ...previous, [key]: value })); setDirty(true); }}/></details>}
             <div className="planning-board">
                 {periods.map(({ period, title }) => <div className="planning-column" key={period ?? title} onDragOver={event => { if (!history) { event.preventDefault(); } }} onDrop={event => {
                     event.preventDefault();
@@ -175,7 +183,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                     {!history && <button onClick={() => create(period)}>＋ 新增目標</button>}
                 </div>)}
             </div>
-            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} goals={goals} dimensions={state.dimensions} labels={state.labels} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
+            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} definitions={definitions} goals={goals} dimensions={state.dimensions} labels={state.labels} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
                 if (goals.some(goal => goal.parentId === editor.id)) {
                     setError(true);
                     setMessage("請先移除或重新配置子目標關聯");
@@ -192,6 +200,7 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                 <button disabled={Boolean(editor || history) || !dirty} onClick={() => save(false)}>儲存草稿</button>
                 <button className="primary" disabled={Boolean(editor || history) || (!dirty && !state.hasDraft)} onClick={() => save(true)}>正式儲存</button>
             </div>
+            <CustomFieldSettings client={client} spaceId={space.id} definitions={definitions} onDefinitions={setDefinitions}/>
             <SpaceSettings client={client} space={space} state={state} onChange={setState}/>
         </fieldset>
     </section>;

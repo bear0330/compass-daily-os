@@ -1,3 +1,4 @@
+import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
 
 import type { Space, PlanningState, DraftInput, GoalSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
@@ -161,5 +162,32 @@ export class HTTPClient {
 
     resume(spaceId: number, id: number) {
         return this.request(this.spacePath(spaceId, "resume-points/" + id + "/resumption"), "PUT", {});
+    }
+    listFieldSets() {
+        return this.request<FieldSet[]>("/api/v1/custom-field-sets");
+    }
+
+    saveFieldSet(input: FieldSetInput, id?: number) {
+        return this.request<FieldSet>("/api/v1/custom-field-sets" + (id === undefined ? "" : "/" + id), id === undefined ? "POST" : "PUT", input);
+    }
+
+    archiveFieldSet(id: number) {
+        return this.request("/api/v1/custom-field-sets/" + id, "DELETE");
+    }
+
+    saveField(setId: number, input: FieldInput, id?: number) {
+        return this.request<FieldSet>("/api/v1/custom-field-sets/" + setId + "/fields" + (id === undefined ? "" : "/" + id), id === undefined ? "POST" : "PUT", input);
+    }
+
+    archiveField(setId: number, id: number) {
+        return this.request("/api/v1/custom-field-sets/" + setId + "/fields/" + id, "DELETE");
+    }
+
+    readSpaceFields(spaceId: number) {
+        return this.request<FieldAssignment[]>(this.spacePath(spaceId, "custom-fields"));
+    }
+
+    saveSpaceFields(spaceId: number, input: FieldAssignment[]) {
+        return this.request<FieldAssignment[]>(this.spacePath(spaceId, "custom-fields"), "PUT", input);
     }
 }
