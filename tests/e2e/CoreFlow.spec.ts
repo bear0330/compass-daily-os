@@ -35,7 +35,11 @@ test("Owner plans an outcome, records focus progress and keeps daily entries iso
     expect(current.ok()).toBe(true);
     const data = await current.json();
     expect(data.focus.budgetMinutes).toBe(180);
-    expect(data.checkIns[0].outcome).toBe("Outline completed");
+    expect(data.checkIns[0].outcome, "Check-in outcome persists").toBe("Outline completed");
+    const events = await page.request.get("/api/v1/spaces/" + businessId + "/execution-records?from=" + date + "&to=" + date);
+    expect(events.ok(), "Shared execution API is readable after check-in").toBe(true);
+    const records = await events.json();
+    expect(records.filter((record: { id: number }) => record.id === data.checkIns[0].executionId), "Check-in creates exactly one shared execution event").toHaveLength(1);
 
     const personal = await page.request.get("/api/v1/spaces/" + personalId + "/daily-entries/" + date);
     expect((await personal.json()).journal).toBe("Personal reflection");
