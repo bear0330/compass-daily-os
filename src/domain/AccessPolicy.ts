@@ -26,6 +26,9 @@ export class AccessPolicy {
         if (resource === "period-reviews" && ![AccessScope.Planning, AccessScope.Execution, AccessScope.Review].every(scope => scopes.includes(scope))) {
             return false;
         }
+        if (/^daily-comparison\/\d{4}-\d{2}-\d{2}$/.test(resource)) {
+            return scopes.includes(AccessScope.Focus) && scopes.includes(AccessScope.Execution);
+        }
         if (resource === "execution-schedule" && !scopes.includes(AccessScope.Planning)) {
             return false;
         }

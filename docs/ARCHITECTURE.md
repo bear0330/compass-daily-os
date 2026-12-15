@@ -63,6 +63,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | objectives/{id}/achievement | GET 達成情況；date、選填 version_id |
 | execution-schedule | GET 指定日期的預期執行清單 |
 | time-blocks/{date}、time-blocks/{date}/{id} | GET/POST 當日時間配置、PUT/DELETE 個別區塊；見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) |
+| daily-comparison/{date} | GET [PDCA D 執行對照](DAILY_TIME_PLAN.md#d事實與執行落差) |
 | daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報 |
 | checkpoints | GET 日期區間檢查點 |
 | check-ins | POST 進度回報 |

@@ -1,3 +1,4 @@
+import { DailyComparisonService } from "./application/DailyComparisonService.ts";
 import { TimeBlockMigration } from "./infrastructure/TimeBlockMigration.ts";
 import { TimeBlockRepository } from "./infrastructure/TimeBlockRepository.ts";
 import { TimeBlockService } from "./application/TimeBlockService.ts";
@@ -60,8 +61,9 @@ export class Workspace extends DurableObject<Env> {
         const timeBlocks = new TimeBlockService(new TimeBlockRepository(context.storage));
         const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks);
 
+        const comparison = new DailyComparisonService(timeBlocks, execution, focus);
         const access = new AccessService(new AccessRepository(context.storage));
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks);
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison);
     }
 
     async fetch(request: Request) {

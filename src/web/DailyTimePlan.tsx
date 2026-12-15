@@ -9,9 +9,9 @@ import { TimeBlockEditor, type TimeBlockSource } from "./TimeBlockEditor.tsx";
 import { TimeBlockTimeline, writeTimeBlockDrag, type TimeBlockDrag } from "./TimeBlockTimeline.tsx";
 import { TimeBlockLayout } from "./TimeBlockLayout.ts";
 
-export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, onNotes }: {
+export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, onNotes, onPlanChanged }: {
     client: HTTPClient; spaceId: number; date: string; data: ReturnType<typeof useDailyExecution>; compasses: Compass[];
-    notes: string; onNotes: (value: string) => void;
+    notes: string; onNotes: (value: string) => void; onPlanChanged: () => void;
 }) {
     const [blocks, setBlocks] = useState<TimeBlock[]>([]);
     const [open, setOpen] = useState(false);
@@ -56,6 +56,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
             setBlocks(previous => [...previous.filter(item => item.id !== block.id), block]);
             setEditor(undefined);
             setSelected(undefined);
+            onPlanChanged();
         } catch (reason) {
             console.error("Time plan save failed", reason);
             setError("行程未儲存，請確認時間及關聯後重試。");
@@ -71,6 +72,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
             await client.deleteTimeBlock(spaceId, date, id);
             setBlocks(previous => previous.filter(block => block.id !== id));
             setEditor(undefined);
+            onPlanChanged();
         } catch (reason) {
             console.error("Time block removal failed", reason);
             setError("行程未能移除");

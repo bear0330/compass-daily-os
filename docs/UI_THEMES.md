@@ -35,6 +35,7 @@ Design Tokens（設計變數）是集中管理的 CSS custom properties，例如
 | src/web/styles/Workspace.css | 導覽、工作台、九宮格、日記與響應式版面 |
 | src/web/styles/Planning.css | 日期看板、目標卡片及執行控制區塊 |
 | src/web/styles/DailyStatus.css | 每日狀態圖示及選取狀態 |
+| src/web/styles/DailyComparison.css | P 與 D 執行對照及自由補充版面 |
 | src/web/styles/TimePlan.css | [每日時間表](DAILY_TIME_PLAN.md) 的刻度、時間區塊與拖曳配置 |
 | src/web/styles/Modal.css | 共用對話框及選擇頁籤 |
 | src/web/styles/Settings.css | 設定頁導覽、清單及表單配置 |

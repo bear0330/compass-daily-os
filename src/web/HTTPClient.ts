@@ -1,3 +1,4 @@
+import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
@@ -122,6 +123,10 @@ export class HTTPClient {
     spacePath(spaceId: number, resource: string) {
         return "/api/v1/spaces/" + spaceId + "/" + resource;
     }
+    readDailyComparison(spaceId: number, date: string) {
+        return this.request<DailyComparison>(this.spacePath(spaceId, "daily-comparison/" + date));
+    }
+
     listTimeBlocks(spaceId: number, date: string) {
         return this.request<TimeBlock[]>(this.spacePath(spaceId, "time-blocks/" + date));
     }

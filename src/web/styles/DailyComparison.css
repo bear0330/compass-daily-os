@@ -1,0 +1,18 @@
+.daily-comparison { margin: 26px 0 32px; }
+.daily-comparison h3 { font-family: var(--display-font); font-size: 19px; }
+.comparison-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); column-gap: 20px; row-gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.comparison-plan { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.comparison-plan small, .comparison-times small { color: var(--muted); font-size: 12px; }
+.comparison-times { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-content: start; gap: 8px; font-variant-numeric: tabular-nums; }
+.comparison-times span { display: flex; flex-direction: column; min-width: 0; }
+.comparison-times p, .comparison-row details { grid-column: 1 / -1; }
+.comparison-row summary, .comparison-extra summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.comparison-evidence { list-style: none; padding: 0 0 0 12px; border-left: 1px solid var(--line); margin: 10px 0; }
+.comparison-evidence li { padding: 6px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.comparison-evidence small { margin-left: 10px; color: var(--muted); }
+.comparison-extra { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.daily-comparison > .field { margin-top: 20px; }
+.pdca-reflection-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 720px) {
+    .comparison-row, .pdca-reflection-grid { grid-template-columns: minmax(0,1fr); }
+}

@@ -44,6 +44,8 @@ export class CompassTools {
             ({ date }) => this.read("daily-focus/" + date));
         server.registerTool("compass_time_blocks", { description: "Read planned PDCA P time blocks for a date, expressed in Taipei local minutes after midnight. Plans do not imply actual execution.", inputSchema: dateInput, annotations },
             ({ date }) => this.read("time-blocks/" + date));
+        server.registerTool("compass_daily_comparison", { description: "Read PDCA D: planned time blocks versus recorded daily effort, completion, check-ins and unmatched work. Requires focus and execution scopes.", inputSchema: dateInput, annotations },
+            ({ date }) => this.read("daily-comparison/" + date));
         server.registerTool("compass_checkpoints", { description: "Read checkpoints in an inclusive business date range, including status and due times.", inputSchema: range, annotations },
             input => this.read("checkpoints", input));
         server.registerTool("compass_work_states", { description: "Read current parallel work states, or state history for one objective ID.", inputSchema: z.object({ objectiveId: id.optional() }), annotations },
