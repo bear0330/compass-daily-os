@@ -39,16 +39,15 @@ export function SpaceCreation({ client, space, onCreated }: { client: HTTPClient
     }
 
     return <section className="section space-creation">
-            <strong>{space.name}空間</strong>
-            <button onClick={() => setCreating(value => !value)}>＋ 新增空間</button>
-            {creating && <fieldset disabled={busy} className="goal-actions">
-                <input aria-label="空間名稱" value={name} onChange={event => setName(event.target.value)} placeholder="新空間名稱"/>
-                <select aria-label="展開來源" value={source ?? ""} onChange={event => setSource(event.target.value ? Number(event.target.value) : undefined)}>
-                    <option value="">獨立空間</option>
-                    {dimensions.map(item => <option key={item.id} value={item.id}>展開：{item.name}</option>)}
-                </select>
-                <button disabled={!name.trim()} onClick={create}>建立</button>
-            </fieldset>}
-            {error && <Notice error>{error}</Notice>}
-        </section>;
+        <button onClick={() => setCreating(value => !value)}>＋ 新增空間</button>
+        {creating && <fieldset disabled={busy} className="goal-actions">
+            <input aria-label="空間名稱" value={name} onChange={event => setName(event.target.value)} placeholder="新空間名稱"/>
+            <select aria-label="展開來源" value={source ?? ""} onChange={event => setSource(event.target.value ? Number(event.target.value) : undefined)}>
+                <option value="">獨立空間</option>
+                {dimensions.map(item => <option key={item.id} value={item.id}>展開：{item.name}</option>)}
+            </select>
+            <button disabled={!name.trim()} onClick={create}>建立</button>
+        </fieldset>}
+        {error && <Notice error>{error}</Notice>}
+    </section>;
 }

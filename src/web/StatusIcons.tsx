@@ -47,7 +47,7 @@ export function DailyStatus({ value, onChange, disabled }: {
         <div className="status-group" role="group" aria-label="飲水杯數">
             <span className="status-label">飲水</span>
             <button type="button" className="status-step" aria-label="減少一杯" disabled={value.water === 0} onClick={() => update("water", value.water - 1)}>−</button>
-            <button type="button" className="status-icon water-icon" aria-label="增加一杯水" title="增加一杯水" disabled={value.water === 7} onClick={() => update("water", value.water + 1)}><span aria-hidden="true">🥛</span></button>
+            <button type="button" className="status-icon water-icon" aria-label="增加一杯水" title="增加一杯水" disabled={value.water === 7} onClick={() => update("water", value.water + 1)}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"><path d="M5 3h14l-2 18H7z"/><path d="M6 11c2-1.5 4 1.5 6 0s4 1.5 6 0l-1 10H7z" fill="currentColor" fillOpacity=".35"/></svg></button>
             <span className="water-count" aria-live="polite">{value.water}/7</span>
         </div>
         <div className="status-group" role="group" aria-label="運動">

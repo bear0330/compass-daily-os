@@ -33,6 +33,7 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pdca-grid textarea { background: transparent; border-color: transparent; min-height: 180px; padding-inline: 0; }
 .compact, .date-field { max-width: 230px; }
 .date-field { margin: 0; }
+.day-actions { display: flex; align-items: flex-end; gap: 10px; }
 .savebar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; background: var(--paper); border-top: 1px solid var(--line); }
 .login { max-width: 470px; margin: 10vh auto 0; padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 .login h1 { margin-top: 30px; }

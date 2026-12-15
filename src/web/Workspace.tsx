@@ -29,6 +29,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     const [entry, setEntry] = useState<DailyEntry>();
     const [history, setHistory] = useState<{ id: number; date: string }[]>([]);
     const [dirty, setDirty] = useState(false);
+    const [planningDirty, setPlanningDirty] = useState(false);
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState("");
@@ -88,14 +89,11 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }, [dirty]);
 
     function canLeave() {
-        return !dirty || window.confirm("目前有尚未儲存的紀錄，確定離開？");
+        return !(dirty || planningDirty) || window.confirm("目前有尚未儲存的變更，確定離開？");
     }
 
     async function navigate(next: Page) {
         if (busy || next === page || !canLeave()) {
-            return;
-        }
-        if (page === Page.Planning && !window.confirm("離開規劃頁？請先確認草稿已儲存。")) {
             return;
         }
         if (dirty) {
@@ -166,9 +164,6 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         if (busy || !canLeave()) {
             return;
         }
-        if (page === Page.Planning && !window.confirm("請先確認草稿已儲存，再切換空間。")) {
-            return;
-        }
 
         setEntry(undefined);
         setCompasses([]);
@@ -193,7 +188,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         <main className="workspace">
             <div className="page-heading">
                 <div><p className="workspace-eyebrow">{selectedSpace?.name ?? "Compass"} · 工作空間</p><h1>{page === Page.Today ? "今日工作台" : pageLabels[page]}</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
-                {page === Page.Today && <label className="field date-field">日期<input id="entry-date" type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>}
+                {page === Page.Today && <div className="day-actions"><label className="field date-field">日期<input id="entry-date" type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>{entry && <button type="button" className="primary" disabled={busy || !dirty} onClick={save}>{busy ? "儲存中…" : "儲存"}</button>}</div>}
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
@@ -206,7 +201,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                 <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
             </form>}
             {!loading && page === Page.Today && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
-            {page === Page.Planning && selectedSpace && <PlanningBoard key={selectedSpace.id} client={client} space={selectedSpace} date={date}/>}
+            {page === Page.Planning && selectedSpace && <PlanningBoard key={selectedSpace.id} client={client} space={selectedSpace} date={date} onDirtyChange={setPlanningDirty}/>}
             {page === Page.Settings && selectedSpace && !loading && <SettingsPage key={selectedSpace.id} client={client} spaces={spaces} space={selectedSpace} compasses={compasses} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }} onCompassSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))} onLogout={logout}/>}
             {page === Page.Review && spaceId !== undefined && <ReviewPanel key={spaceId} client={client} spaceId={spaceId} initialDate={date}/>}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>

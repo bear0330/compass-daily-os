@@ -8,7 +8,7 @@ import { GoalEditor } from "./GoalEditor.tsx";
 import { AssignmentEditor } from "./CustomFieldEditor.tsx";
 import type { FieldSet, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 
-export function PlanningBoard({ client, space, date }: { client: HTTPClient; space: Space; date: string }) {
+export function PlanningBoard({ client, space, date, onDirtyChange }: { client: HTTPClient; space: Space; date: string; onDirtyChange: (value: boolean) => void }) {
     const [state, setState] = useState<PlanningState>();
     const [definitions, setDefinitions] = useState<FieldSet[]>([]);
     const [collectionFields, setCollectionFields] = useState<Record<string, FieldAssignment[]>>({});
@@ -42,6 +42,11 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
         });
         return () => { active = false; };
     }, [client, space.id]);
+
+    useEffect(() => {
+        onDirtyChange(dirty || Boolean(editor));
+        return () => { onDirtyChange(false); };
+    }, [dirty, editor, onDirtyChange]);
 
     useEffect(() => {
         const guard = (event: BeforeUnloadEvent) => {

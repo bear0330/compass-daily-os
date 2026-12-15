@@ -59,4 +59,16 @@ jobs:
           BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
         run: |
           set -eu
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "${BETTER_AUTH_URL%/}/api/openapi.json" | node --input-type=module -e 'import { readFileSync } from "node:fs"; const spec = JSON.parse(readFileSync(0, "utf8")); if (spec.openapi !== "3.1.0" || !spec.paths["/api/v1/spaces/{spaceId}/daily-focus/{date}"]?.get || !spec.paths["/api/v1/spaces/{spaceId}/execution-records"]?.post || !spec.components?.securitySchemes?.assistantToken) throw new Error("Incomplete OpenAPI contract"); console.log("OpenAPI contract available:", Object.keys(spec.paths).length, "paths");'
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "${BETTER_AUTH_URL%/}/api/openapi.json" -o "$RUNNER_TEMP/compass-openapi.json"
+          python3 - "$RUNNER_TEMP/compass-openapi.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as source:
+              spec = json.load(source)
+          assert spec["openapi"] == "3.1.0"
+          assert "get" in spec["paths"]["/api/v1/spaces/{spaceId}/daily-focus/{date}"]
+          assert "post" in spec["paths"]["/api/v1/spaces/{spaceId}/execution-records"]
+          assert "assistantToken" in spec["components"]["securitySchemes"]
+          print("OpenAPI contract available:", len(spec["paths"]), "paths")
+          PY
