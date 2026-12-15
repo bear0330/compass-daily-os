@@ -85,6 +85,8 @@ export type PlanningState = {
 export const focusSchema = z.object({
     objectiveId: idSchema,
     outcome: z.string().trim().min(1).max(20000),
+    minimumOutcome: z.string().max(20000).optional(),
+    workEstimateMinutes: z.number().int().min(0).max(1000000).nullable().optional(),
     budgetMinutes: z.number().int().min(0).max(1440).nullable(),
     checkpointAt: z.iso.datetime({ offset: true }).nullable(),
     nextAction: z.string().max(20000),
@@ -117,4 +119,4 @@ export const checkInSchema = z.object({
 });
 export type CheckInInput = z.infer<typeof checkInSchema>;
 export type CheckIn = CheckInInput & { id: number; objectiveId: number; executionId: number; createdAt: string };
-export type DailyFocusState = { focus: Focus | null; history: Focus[]; checkIns: CheckIn[] };
+export type DailyFocusState = { focus: Focus | null; history: Focus[]; checkIns: CheckIn[]; effortMinutes: number | null };

@@ -168,7 +168,7 @@ erDiagram
 
 | 表名 | 用途及主要欄位 |
 | --- | --- |
-| daily_focus | space_id、business_date、objective_id、objective_state_id（承諾當時的正式狀態）、預期成果、選填最低成果與下一步、選填 budget_minutes、狀態、建立與更新時間、選填變更原因及前次安排 ID |
+| daily_focus | space_id、business_date、objective_id、objective_state_id（承諾當時的正式狀態）、預期成果、選填最低成果與下一步、選填 budget_minutes、minimum_outcome、work_estimate_minutes、狀態、建立與更新時間、選填變更原因及前次安排 ID |
 | checkpoint | daily_focus_id、due_at、狀態、建立時間、選填完成或取消時間 |
 | check_in | daily_focus_id、選填 checkpoint_id、execution_record_id（唯一）、卡點、下一步、可行性、選填完成比例；實際成果與時間由 execution_record 保存 |
 | resume_point | objective_id、選填 daily_focus_id、目前狀態、卡點、下一個動作、選填背景參照、等待原因、預計恢復時間、建立時間、選填恢復時間 |

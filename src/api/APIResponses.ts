@@ -29,7 +29,7 @@ export class APIResponses {
     static readonly achievement = z.object({ target: targetSchema, actual: z.number().nullable(), count: z.number().int().nonnegative(), from: this.date, to: this.date, unit: z.string(), status: z.enum(AchievementStatus) });
     static readonly focus = focusSchema.extend({ id: this.id, date: this.date, createdAt: this.timestamp });
     static readonly checkIn = checkInSchema.extend({ id: this.id, objectiveId: this.id, executionId: this.id, createdAt: this.timestamp });
-    static readonly focusState = z.object({ focus: this.focus.nullable(), history: z.array(this.focus), checkIns: z.array(this.checkIn) });
+    static readonly focusState = z.object({ focus: this.focus.nullable(), history: z.array(this.focus), checkIns: z.array(this.checkIn), effortMinutes: z.number().nullable() });
     static readonly checkpoint = z.object({ id: this.id, focusId: this.id, objectiveId: this.id, date: this.date, dueAt: this.timestamp, status: z.number().int(), createdAt: this.timestamp });
     static readonly resumePoint = resumeInputSchema.extend({ id: this.id, createdAt: this.timestamp, resumedAt: this.timestamp.nullable() });
     static readonly resumption = z.object({ id: this.id, resumedAt: this.timestamp });

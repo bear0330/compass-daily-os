@@ -5,14 +5,19 @@ import { Notice, TextField } from "./Fields.tsx";
 import { ResumePanel } from "./ResumePanel.tsx";
 import { CheckInEditor } from "./CheckInEditor.tsx";
 
+import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { LocalClock } from "./LocalClock.ts";
 
-export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { client: HTTPClient; spaceId: number; date: string; onExecutionChanged: () => void }) {
+export function FocusPanel({ client, spaceId, date, onExecutionChanged, executionRevision }: { client: HTTPClient; spaceId: number; date: string; onExecutionChanged: () => void; executionRevision: number }) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
     const [focus, setFocus] = useState<Focus | null>(null);
     const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
     const [goalId, setGoalId] = useState<number>();
     const [outcome, setOutcome] = useState("");
+    const [minimumOutcome, setMinimumOutcome] = useState("");
+    const [estimate, setEstimate] = useState("");
+    const [previous, setPrevious] = useState<Focus | null>(null);
+    const [effort, setEffort] = useState<number | null>(null);
     const [budget, setBudget] = useState("");
     const [checkpoint, setCheckpoint] = useState("");
     const [nextAction, setNextAction] = useState("");
@@ -28,6 +33,8 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
         setFocus(value);
         setGoalId(value?.objectiveId);
         setOutcome(value?.outcome ?? "");
+        setMinimumOutcome(value?.minimumOutcome ?? "");
+        setEstimate(value?.workEstimateMinutes == null ? "" : String(value.workEstimateMinutes / 60));
         setBudget(value?.budgetMinutes === null || value?.budgetMinutes === undefined ? "" : String(value.budgetMinutes / 60));
         setCheckpoint(LocalClock.display(value?.checkpointAt ?? null));
         setNextAction(value?.nextAction ?? "");
@@ -41,11 +48,13 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
         setChecking(false);
         setMessage("");
 
-        Promise.all([client.readPlanning(spaceId, false), client.readFocus(spaceId, date)]).then(([plan, current]) => {
+        Promise.all([client.readPlanning(spaceId, false), client.readFocus(spaceId, date), client.readFocus(spaceId, PlanningCalendar.addDays(date, -1))]).then(([plan, current, yesterday]) => {
             if (active) {
                 setGoals(plan.goals);
                 applyFocus(current.focus);
                 setCheckIns(current.checkIns);
+                setEffort(current.effortMinutes);
+                setPrevious(yesterday.focus && plan.goals.some(goal => goal.id === yesterday.focus?.objectiveId) ? yesterday.focus : null);
                 setLoading(false);
             }
         }).catch(reason => {
@@ -59,6 +68,30 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
         return () => { active = false; };
     }, [client, spaceId, date]);
 
+    useEffect(() => {
+        let active = true;
+        client.readFocus(spaceId, date).then(current => {
+            if (active) {
+                setEffort(current.effortMinutes);
+            }
+        }).catch(reason => console.error("Focus effort read failed", reason));
+
+        return () => { active = false; };
+    }, [client, spaceId, date, executionRevision]);
+
+    function continuePrevious() {
+        if (!previous) {
+            return;
+        }
+        setGoalId(previous.objectiveId);
+        setOutcome(previous.outcome);
+        setMinimumOutcome(previous.minimumOutcome ?? "");
+        setEstimate(previous.workEstimateMinutes == null ? "" : String(previous.workEstimateMinutes / 60));
+        setNextAction(previous.nextAction);
+        setBudget("");
+        setCheckpoint("");
+    }
+
     async function save() {
         if (goalId === undefined) {
             return;
@@ -68,10 +101,11 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
         setMessage("");
         try {
             const input: FocusInput = {
-                objectiveId: goalId, outcome, budgetMinutes: budget === "" ? null : Math.round(Number(budget) * 60),
+                objectiveId: goalId, outcome, minimumOutcome, workEstimateMinutes: estimate === "" ? null : Math.round(Number(estimate) * 60), budgetMinutes: budget === "" ? null : Math.round(Number(budget) * 60),
                 checkpointAt: LocalClock.instant(checkpoint), nextAction, reason,
             };
             applyFocus(await client.saveFocus(spaceId, date, input));
+            setEffort((await client.readFocus(spaceId, date)).effortMinutes);
             setError(false);
             setMessage("今日核心目標已確認");
         } catch (reason) {
@@ -89,6 +123,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
             const current = await client.readFocus(spaceId, date);
             applyFocus(current.focus);
             setCheckIns(current.checkIns);
+            setEffort(current.effortMinutes);
             setChecking(false);
             setError(false);
             setMessage("進度已回報");
@@ -101,9 +136,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
 
     const objective = goals.find(goal => goal.id === focus?.objectiveId);
     const parent = goals.find(goal => goal.id === objective?.parentId);
-    const ownCheckIns = checkIns.filter(item => item.objectiveId === focus?.objectiveId);
-    const recordedEffort = ownCheckIns.filter(item => item.effortMinutes !== null);
-    const effort = recordedEffort.length ? recordedEffort.reduce((total, item) => total + item.effortMinutes!, 0) : null;
+
 
     return <section className="section focus-panel">
         <div className="section-heading"><h2>今日核心目標</h2><span className="muted">當前空間</span></div>
@@ -114,6 +147,8 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
             <p className="focus-summary">{objective?.title ?? "原規劃目標"} </p>
             {parent && <p className="muted">上層目標：{parent.title}</p>}
             <p>{focus.outcome}</p>
+            {focus.minimumOutcome && <p>最低可接受成果：{focus.minimumOutcome}</p>}
+            {focus.workEstimateMinutes != null && <p>預估工作量：{focus.workEstimateMinutes / 60} 小時</p>}
             <div className="focus-stats">
                 <div><span className="muted">時間預算</span><strong>{focus.budgetMinutes === null ? "未設定" : focus.budgetMinutes / 60 + " 小時"}</strong></div>
                 <div><span className="muted">已記錄投入</span><strong>{effort === null ? "未記錄" : effort + " 分鐘"}</strong></div>
@@ -124,9 +159,12 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged }: { clie
             {checking && <CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/>}
         </>}
         {!loading && editing && goals.length > 0 && <fieldset disabled={busy}>
+            {!focus && previous && <button type="button" onClick={continuePrevious}>延續昨日核心目標</button>}
             <label className="field" htmlFor="focus-objective">核心目標<select id="focus-objective" value={goalId ?? ""} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇正式目標</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
             <TextField id="focus-outcome" label="今日預期成果" value={outcome} onChange={setOutcome} rows={2}/>
+            <TextField id="focus-minimum" label="最低可接受成果（選填）" value={minimumOutcome} onChange={setMinimumOutcome} rows={2}/>
             <div className="planning-form-grid">
+                <label className="field">預估工作量（小時，選填）<input type="number" min="0" step="0.25" value={estimate} onChange={event => setEstimate(event.target.value)}/></label>
                 <label className="field">時間預算（小時）<input type="number" min="0" max="24" step="0.25" value={budget} onChange={event => setBudget(event.target.value)}/></label>
                 <label className="field">下一次檢查（台北時間）<input type="datetime-local" value={checkpoint} onChange={event => setCheckpoint(event.target.value)}/></label>
             </div>

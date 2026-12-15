@@ -213,7 +213,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
-            {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date} onExecutionChanged={() => setExecutionRevision(value => value + 1)}/>}
+            {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date} executionRevision={executionRevision} onExecutionChanged={() => setExecutionRevision(value => value + 1)}/>}
             {!loading && page === Page.Today && entry && spaceId !== undefined && <form onSubmit={event => { event.preventDefault(); void save(); }}>
                 <fieldset disabled={busy}>
                     <DailyEditor client={client} spaceId={spaceId} executionRevision={executionRevision} value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>

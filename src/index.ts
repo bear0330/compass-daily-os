@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { FocusDetailMigration } from "./infrastructure/FocusDetailMigration.ts";
 import { AccessMigration } from "./infrastructure/AccessMigration.ts";
 import { AccessRepository } from "./infrastructure/AccessRepository.ts";
 import { AccessService } from "./application/AccessService.ts";
@@ -42,6 +43,7 @@ export class Workspace extends DurableObject<Env> {
         ReviewMigration.run(context.storage);
         MetadataMigration.run(context.storage);
         AccessMigration.run(context.storage);
+        FocusDetailMigration.run(context.storage);
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const focus = new FocusService(new SQLiteFocusRepository(context.storage));

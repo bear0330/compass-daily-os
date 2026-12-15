@@ -18,7 +18,7 @@ export class SQLiteFocusRepository implements FocusRepository {
 
     private readFocusHistory(spaceId: number, date: string) {
         return this.sql.exec<Focus & { active: number }>(
-            "SELECT f.id,f.active,f.business_date AS date,f.objective_id AS objectiveId,f.outcome,f.budget_minutes AS budgetMinutes,f.next_action AS nextAction,f.reason,f.created_at AS createdAt,(SELECT due_at FROM checkpoint WHERE daily_focus_id=f.id AND status=? ORDER BY id DESC LIMIT 1) AS checkpointAt FROM daily_focus f WHERE f.space_id=? AND f.business_date=? ORDER BY f.id DESC", CheckpointStatus.Pending, spaceId, date).toArray();
+            "SELECT f.id,f.active,f.business_date AS date,f.objective_id AS objectiveId,f.outcome,f.minimum_outcome AS minimumOutcome,f.work_estimate_minutes AS workEstimateMinutes,f.budget_minutes AS budgetMinutes,f.next_action AS nextAction,f.reason,f.created_at AS createdAt,(SELECT due_at FROM checkpoint WHERE daily_focus_id=f.id AND status=? ORDER BY id DESC LIMIT 1) AS checkpointAt FROM daily_focus f WHERE f.space_id=? AND f.business_date=? ORDER BY f.id DESC", CheckpointStatus.Pending, spaceId, date).toArray();
     }
 
     private readFocus(spaceId: number, date: string) {
@@ -45,7 +45,9 @@ export class SQLiteFocusRepository implements FocusRepository {
     }
 
     read(spaceId: number, date: string) {
-        return { focus: this.readFocus(spaceId, date), history: this.readFocusHistory(spaceId, date).map(({ active, ...focus }) => focus), checkIns: this.readCheckIns(spaceId, date) };
+        const focus = this.readFocus(spaceId, date);
+        const effortMinutes = focus === null ? null : this.sql.exec<{ total: number | null }>("SELECT SUM(e.human_effort_minutes) AS total FROM execution_record e WHERE e.space_id=? AND e.business_date=? AND EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)", spaceId, date, focus.objectiveId).one().total;
+        return { focus, history: this.readFocusHistory(spaceId, date).map(({ active, ...item }) => item), checkIns: this.readCheckIns(spaceId, date), effortMinutes };
     }
 
     save(spaceId: number, date: string, input: FocusInput) {
@@ -64,8 +66,8 @@ export class SQLiteFocusRepository implements FocusRepository {
             }
 
             const id = this.sql.exec<{ id: number }>(
-                "INSERT INTO daily_focus(space_id,business_date,objective_id,objective_state_id,outcome,budget_minutes,next_action,reason,active,created_at) VALUES (?,?,?,?,?,?,?,?,1,?) RETURNING id",
-                spaceId, date, input.objectiveId, objective.id, input.outcome, input.budgetMinutes, input.nextAction, input.reason, now).one().id;
+                "INSERT INTO daily_focus(space_id,business_date,objective_id,objective_state_id,outcome,minimum_outcome,work_estimate_minutes,budget_minutes,next_action,reason,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id",
+                spaceId, date, input.objectiveId, objective.id, input.outcome, input.minimumOutcome ?? "", input.workEstimateMinutes ?? null, input.budgetMinutes, input.nextAction, input.reason, now).one().id;
             this.addCheckpoint(id, input.checkpointAt, now);
 
             return { ...input, id, date, createdAt: now };
