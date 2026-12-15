@@ -1,3 +1,4 @@
+import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
 import { compassSchema, dailySchema } from "../shared/Contracts.ts";
@@ -60,9 +61,8 @@ export class WorkspaceAPI {
         routes.get(spacePath + "/daily-entries/:date", { summary: "Read daily entry", response: R.daily }, context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
         routes.put(spacePath + "/daily-entries/:date", { summary: "Save daily entry", response: R.daily, body: dailySchema }, async context => context.json(
             service.saveDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
-        routes.get(spacePath + "/daily-entries", { summary: "List daily entries (exclusive end date)", response: z.array(R.dailyIndex), query: z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) }) }, context => {
-            const query = z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) })
-                .refine(value => value.from < value.to, { message: "Invalid date range" }).parse(context.req.query());
+        routes.get(spacePath + "/daily-entries", { summary: "List daily entries (exclusive end date)", response: z.array(R.dailyIndex), query: APIQueries.daily }, context => {
+            const query = APIQueries.daily.parse(context.req.query());
             return context.json(service.listDaily(spaceIdSchema.parse(context.req.param("spaceId")), query.from, query.to, query.limit));
         });
 

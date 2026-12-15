@@ -1,3 +1,4 @@
+import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
 import { focusSchema, checkInSchema } from "../shared/PlanningContracts.ts";
@@ -7,13 +8,13 @@ import { FocusService } from "../application/FocusService.ts";
 
 export class FocusAPI {
     static register(router: APIRoutes, service: FocusService) {
-        const id = z.coerce.number().int().positive();
+        const id = APIQueries.id;
         const root = "/api/v1/spaces/:spaceId";
 
         router.get(root + "/daily-focus/:date", { summary: "Read daily focus and check-ins", response: R.focusState }, context => context.json(service.read(id.parse(context.req.param("spaceId")), context.req.param("date"))));
         router.put(root + "/daily-focus/:date", { summary: "Save daily focus", response: R.focus, body: focusSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
-        router.get(root + "/checkpoints", { summary: "List checkpoints (inclusive dates)", response: z.array(R.checkpoint), query: z.object({ from: z.iso.date(), to: z.iso.date() }) }, context => {
-            const query = z.object({ from: z.iso.date(), to: z.iso.date() }).refine(value => value.from <= value.to).parse(context.req.query());
+        router.get(root + "/checkpoints", { summary: "List checkpoints (inclusive dates)", response: z.array(R.checkpoint), query: APIQueries.range }, context => {
+            const query = APIQueries.range.parse(context.req.query());
             return context.json(service.listCheckpoints(id.parse(context.req.param("spaceId")), query.from, query.to));
         });
         router.get(root + "/resume-points", { summary: "List resume points", response: z.array(R.resumePoint) }, context => context.json(service.listResumePoints(id.parse(context.req.param("spaceId")))));

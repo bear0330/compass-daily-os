@@ -54,3 +54,9 @@ jobs:
             echo "::error::Expected anonymous API status 401, received $status"
             exit 1
           fi
+      - name: Verify published API contract
+        env:
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+        run: |
+          set -eu
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "${BETTER_AUTH_URL%/}/api/openapi.json" | node --input-type=module -e 'import { readFileSync } from "node:fs"; const spec = JSON.parse(readFileSync(0, "utf8")); if (spec.openapi !== "3.1.0" || !spec.paths["/api/v1/spaces/{spaceId}/daily-focus/{date}"]?.get || !spec.paths["/api/v1/spaces/{spaceId}/execution-records"]?.post || !spec.components?.securitySchemes?.assistantToken) throw new Error("Incomplete OpenAPI contract"); console.log("OpenAPI contract available:", Object.keys(spec.paths).length, "paths");'

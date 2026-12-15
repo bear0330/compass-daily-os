@@ -25,8 +25,8 @@ export class APIRoutes {
 
     constructor(private readonly router: Hono) {}
 
-    private static schema(value: z.ZodType) {
-        const { $schema, ...schema } = z.toJSONSchema(value);
+    private static schema(value: z.ZodType, input = false) {
+        const { $schema, ...schema } = z.toJSONSchema(value, { io: input ? "input" : "output" });
         return schema;
     }
 
@@ -36,7 +36,7 @@ export class APIRoutes {
             schema: this.schema(match[1] === "date" ? APIResponses.date : APIResponses.id),
         }));
         if (query) {
-            for (const [name, field] of Object.entries(query.shape)) {
+            for (const [name, field] of Object.entries(query.shape as Record<string, z.ZodType>)) {
                 parameters.push({ name, in: "query", required: !field.isOptional(), schema: this.schema(field) });
             }
         }
@@ -60,7 +60,7 @@ export class APIRoutes {
         return {
             summary: contract.summary, security: APIRoutes.security(method, path),
             parameters: APIRoutes.parameters(path, contract.query),
-            ...(contract.body ? { requestBody: { required: true, content: { "application/json": { schema: APIRoutes.schema(contract.body) } } } } : {}),
+            ...(contract.body ? { requestBody: { required: true, content: { "application/json": { schema: APIRoutes.schema(contract.body, true) } } } } : {}),
             responses: { ...errors, [String(contract.status ?? 200)]: { description: "Success", content: { "application/json": { schema: APIRoutes.schema(contract.response) } } } },
         };
     }
