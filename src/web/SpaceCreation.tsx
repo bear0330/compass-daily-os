@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Space, Dimension } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
-import { PlanningBoard } from "./PlanningBoard.tsx";
 import { Notice } from "./Fields.tsx";
 
-export function SpacePlanning({ client, space, date, onCreated }: { client: HTTPClient; space: Space; date: string; onCreated: (space: Space) => void }) {
+export function SpaceCreation({ client, space, onCreated }: { client: HTTPClient; space: Space; onCreated: (space: Space) => void }) {
     const [error, setError] = useState("");
     const [creating, setCreating] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -39,8 +38,7 @@ export function SpacePlanning({ client, space, date, onCreated }: { client: HTTP
         }
     }
 
-    return <>
-        <section className="section planning-toolbar">
+    return <section className="section space-creation">
             <strong>{space.name}空間</strong>
             <button onClick={() => setCreating(value => !value)}>＋ 新增空間</button>
             {creating && <fieldset disabled={busy} className="goal-actions">
@@ -52,7 +50,5 @@ export function SpacePlanning({ client, space, date, onCreated }: { client: HTTP
                 <button disabled={!name.trim()} onClick={create}>建立</button>
             </fieldset>}
             {error && <Notice error>{error}</Notice>}
-        </section>
-        <PlanningBoard client={client} space={space} date={date}/>
-    </>;
+        </section>;
 }

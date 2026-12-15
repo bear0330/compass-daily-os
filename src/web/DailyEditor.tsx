@@ -21,26 +21,13 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
     }
 
     return <>
-        <section className="section">
-            <div className="section-heading"><h2>今日狀態</h2><span className="muted">為今天留下脈絡</span></div>
-            <div className="status-grid">
-                <label className="field">天氣<select id="weather" value={value.weather} onChange={event => update("weather", event.target.value)}>
-                    {["", "晴朗", "多雲", "陰天", "下雨", "雷雨"].map(item => <option key={item} value={item}>{item || "未記錄"}</option>)}
-                </select></label>
-                <label className="field">心情<select id="mood" value={value.mood} onChange={event => update("mood", event.target.value)}>
-                    {["", "很好", "好", "普通", "低落", "疲憊"].map(item => <option key={item} value={item}>{item || "未記錄"}</option>)}
-                </select></label>
-                <label className="field">飲水（杯）<input id="water" type="number" min={0} max={7} value={value.water} onChange={event => update("water", Number(event.target.value))}/></label>
-                <label className="check-field"><input type="checkbox" checked={value.exercise} onChange={event => update("exercise", event.target.checked)}/> 今日運動</label>
-            </div>
-        </section>
-        <section className="section">
+        <section className="section compass-section">
             <div className="section-heading"><h2>方向羅盤</h2><span className="muted">依需要填寫任意一格</span></div>
             <div className="tabs" aria-label="羅盤">
                 {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassId(item.id)}>{item.name}</button>)}
             </div>
             {compass && <div className="compass-grid">
-                {compass.items.map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
+                {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
                     <TextField id={"reflection-" + item.id} label={item.label} rows={3} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
                     <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} data={data}/>
                 </div>)}

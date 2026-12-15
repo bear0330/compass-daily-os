@@ -77,6 +77,7 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
 export function CompassExecution({ client, spaceId, date, itemId, data }: {
     client: HTTPClient; spaceId: number; date: string; itemId: number; data: ReturnType<typeof useDailyExecution>;
 }) {
+    const [expanded, setExpanded] = useState(false);
     const [selected, setSelected] = useState("");
     const [selectedRecord, setSelectedRecord] = useState("");
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
@@ -139,14 +140,15 @@ export function CompassExecution({ client, spaceId, date, itemId, data }: {
             {record.measurements.map((log, index) => <p key={index}>{data.metrics.find(metric => metric.id === log.metricId)?.name}：{log.value} {data.metrics.find(metric => metric.id === log.metricId)?.unit}</p>)}
             <div className="goal-actions">{!record.isCheckIn && <button type="button" disabled={!!editing} onClick={() => setEditing({ record })}>編輯記錄</button>}<button type="button" disabled={busy} onClick={() => changeRecordLink(record.id, false)}>移除此格引用</button></div>
         </article>)}
-        {editing ? <ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/> : <>
+        {!editing && <button type="button" className="compass-add" aria-expanded={expanded} onClick={() => setExpanded(previous => !previous)}>{expanded ? "− 收合" : "＋ 目標／記錄"}</button>}
+        {editing ? <ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/> : expanded && <div className="compass-add-panel">
             <label className="field">關聯目標<select value={selected} onChange={event => setSelected(event.target.value)}>
                 <option value="">選擇正式目標</option>
                 {data.goals.filter(goal => !links.some(link => link.objectiveId === goal.id)).map(goal => <option value={goal.id} key={goal.id}>{goal.title}</option>)}
             </select></label>
             <div className="goal-actions"><button type="button" disabled={!selected || busy} onClick={() => changeLink()}>加入目標</button><button type="button" onClick={() => setEditing({})}>＋ 自由記錄</button></div>
             {data.records.some(record => !record.compassItemIds.includes(itemId)) && <><label className="field">引用已有執行記錄<select value={selectedRecord} onChange={event => setSelectedRecord(event.target.value)}><option value="">選擇今日記錄</option>{data.records.filter(record => !record.compassItemIds.includes(itemId)).map(record => <option key={record.id} value={record.id}>{record.title || record.content.slice(0, 60) || "記錄 #" + record.id}</option>)}</select></label><button type="button" disabled={!selectedRecord || busy} onClick={() => changeRecordLink(Number(selectedRecord), true)}>引用記錄</button></>}
-        </>}
+        </div>}
         {error && <Notice error>{error}</Notice>}
     </div>;
 }

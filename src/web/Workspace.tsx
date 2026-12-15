@@ -4,16 +4,16 @@ import type { Compass, DailyEntry } from "../shared/Contracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassMark, Notice } from "./Fields.tsx";
 import { DailyEditor } from "./DailyEditor.tsx";
-import { CompassEditor } from "./CompassEditor.tsx";
-import { ThemePicker } from "./Theme.tsx";
-import { SpacePlanning } from "./SpacePlanning.tsx";
-import { AccessPanel } from "./AccessPanel.tsx";
+import { PlanningBoard } from "./PlanningBoard.tsx";
+import { SettingsPage } from "./SettingsPage.tsx";
+import { DailyStatus, SettingsIcon } from "./StatusIcons.tsx";
 import { ReviewPanel } from "./ReviewPanel.tsx";
 import { FocusPanel } from "./FocusPanel.tsx";
 
-enum Page { Today = 1, Compass = 2, History = 3, Account = 4, Planning = 5, Review = 6 }
+enum Page { Today = 1, Settings = 2, History = 3, Planning = 5, Review = 6 }
 
-const pageLabels = { [Page.Today]: "今日", [Page.Planning]: "目標規劃", [Page.Compass]: "羅盤設定", [Page.History]: "歷史紀錄", [Page.Review]: "週期回顧", [Page.Account]: "帳號" };
+const pageLabels = { [Page.Today]: "今日", [Page.Planning]: "目標規劃", [Page.History]: "歷史紀錄", [Page.Review]: "週期回顧", [Page.Settings]: "設定" };
+const primaryPages = [Page.Today, Page.Planning, Page.Review, Page.History];
 
 function today() {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -32,8 +32,6 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState("");
     const [error, setError] = useState(false);
-    const [currentPassword, setCurrentPassword] = useState("");
-    const [newPassword, setNewPassword] = useState("");
     const [reload, setReload] = useState(0);
     const [executionRevision, setExecutionRevision] = useState(0);
 
@@ -163,20 +161,6 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         }
     }
 
-    async function changePassword() {
-        try {
-            await client.changePassword(currentPassword, newPassword);
-            setCurrentPassword("");
-            setNewPassword("");
-            setError(false);
-            setNotice("密碼已更新");
-        } catch (error) {
-            console.error("Password update failed");
-            setError(true);
-            setNotice("密碼未更新，請確認原密碼及新密碼長度。");
-        }
-    }
-
     function selectSpace(next: number) {
         if (busy || !canLeave()) {
             return;
@@ -201,10 +185,9 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         <header className="topbar"><div className="topbar-inner">
             <div className="brand"><CompassMark/> Compass Daily OS</div>
             <label className="theme-picker">空間 <select aria-label="管理空間" value={spaceId ?? ""} onChange={event => selectSpace(Number(event.target.value))}>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
-            <nav aria-label="主選單">{Object.entries(pageLabels).map(([key, label]) =>
-                <button key={key} aria-current={Number(key) === page ? "page" : undefined} onClick={() => navigate(Number(key) as Page)}>{label}</button>)}</nav>
-            <ThemePicker/>
-            <button className="plain" onClick={logout}>登出</button>
+            <nav className="primary-nav" aria-label="主選單">{primaryPages.map(item =>
+                <button key={item} aria-current={item === page ? "page" : undefined} onClick={() => navigate(item)}>{pageLabels[item]}</button>)}</nav>
+            <button type="button" className="settings-trigger" aria-label="設定" title="設定" aria-current={page === Page.Settings ? "page" : undefined} onClick={() => navigate(Page.Settings)}><SettingsIcon/></button>
         </div></header>
         <main className="workspace">
             <div className="page-heading">
@@ -213,6 +196,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             </div>
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
+            {!loading && page === Page.Today && entry && <DailyStatus value={entry} disabled={busy} onChange={value => { setEntry({ ...entry, ...value }); setDirty(true); setNotice(""); }}/>}
             {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date} executionRevision={executionRevision} onExecutionChanged={() => setExecutionRevision(value => value + 1)}/>}
             {!loading && page === Page.Today && entry && spaceId !== undefined && <form onSubmit={event => { event.preventDefault(); void save(); }}>
                 <fieldset disabled={busy}>
@@ -220,20 +204,14 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                 </fieldset>
                 <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
             </form>}
-            {!loading && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
-            {page === Page.Planning && selectedSpace && <SpacePlanning key={selectedSpace.id} client={client} space={selectedSpace} date={date} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }}/>}
-            {page === Page.Compass && spaceId !== undefined && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} client={client} spaceId={spaceId} onSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))}/>)}
+            {!loading && page === Page.Today && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
+            {page === Page.Planning && selectedSpace && <PlanningBoard key={selectedSpace.id} client={client} space={selectedSpace} date={date}/>}
+            {page === Page.Settings && selectedSpace && !loading && <SettingsPage key={selectedSpace.id} client={client} spaces={spaces} space={selectedSpace} compasses={compasses} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }} onCompassSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))} onLogout={logout}/>}
             {page === Page.Review && spaceId !== undefined && <ReviewPanel key={spaceId} client={client} spaceId={spaceId} initialDate={date}/>}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>
                 {history.length ? <ul className="history-list">{history.map(item => <li key={item.id}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}
             </section>}
-            {page === Page.Account && <AccessPanel client={client} spaces={spaces}/>}
-            {page === Page.Account && <section className="section"><h2>修改密碼</h2><form className="stack" onSubmit={event => { event.preventDefault(); void changePassword(); }}>
-                <label className="field">原密碼<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required/></label>
-                <label className="field">新密碼<input type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={event => setNewPassword(event.target.value)} required/></label>
-                <button className="primary">更新密碼</button>
-            </form></section>}
         </main>
     </>;
 }

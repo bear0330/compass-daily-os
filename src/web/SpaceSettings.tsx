@@ -23,8 +23,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
         }
     }
 
-    return <details className="planning-editor">
-        <summary>面向與標籤設定</summary>
+    return <section className="section settings-form">
         <fieldset disabled={busy}>
             <h3>面向</h3>
             {state.dimensions.filter(item => !item.archived).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <div className="goal-actions" key={item.id}>
@@ -69,5 +68,5 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
             })}>新增標籤</button></div>
             {error && <Notice error>{error}</Notice>}
         </fieldset>
-    </details>;
+    </section>;
 }

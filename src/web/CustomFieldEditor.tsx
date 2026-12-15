@@ -124,8 +124,7 @@ export function CustomFieldSettings({ client, spaceId, definitions, onDefinition
         setField(previous => ({ ...previous, [key]: value }));
     }
 
-    return <details className="planning-editor">
-        <summary>自訂欄位集合</summary>
+    return <section className="section settings-form">
         <fieldset disabled={busy}>
             <div className="goal-actions"><input aria-label="集合名稱" value={name} onChange={event => setName(event.target.value)}/><button disabled={!name.trim()} onClick={() => run(async () => {
                 const saved = await client.saveFieldSet({ name, description: "" });
@@ -167,5 +166,5 @@ export function CustomFieldSettings({ client, spaceId, definitions, onDefinition
             {loaded && <><AssignmentEditor definitions={definitions} value={assignments} onChange={setAssignments}/><button className="primary" onClick={() => run(async () => { setAssignments(await client.saveSpaceFields(spaceId, assignments)); })}>儲存空間欄位</button></>}
             {error && <Notice error>{error}</Notice>}
         </fieldset>
-    </details>;
+    </section>;
 }

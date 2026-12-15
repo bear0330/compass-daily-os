@@ -21,10 +21,7 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
     onTargets: (targets: Target[]) => void; onSchedule: (schedule: Schedule | null) => void;
 }) {
     const [metrics, setMetrics] = useState<Metric[]>([]);
-    const [name, setName] = useState("");
-    const [unit, setUnit] = useState("");
     const [error, setError] = useState("");
-    const [busy, setBusy] = useState(false);
 
     useEffect(() => {
         client.listMetrics(spaceId).then(setMetrics).catch(reason => {
@@ -32,22 +29,6 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
             setError("無法讀取指標");
         });
     }, [client, spaceId]);
-
-    async function createMetric() {
-        setBusy(true);
-        setError("");
-        try {
-            const metric = await client.createMetric(spaceId, name, unit);
-            setMetrics(previous => [...previous, metric]);
-            setName("");
-            setUnit("");
-        } catch (reason) {
-            console.error("Metric create failed", reason);
-            setError("指標未建立");
-        } finally {
-            setBusy(false);
-        }
-    }
 
     function update(index: number, patch: Partial<Target>) {
         onTargets(targets.map((target, position) => position === index ? { ...target, ...patch } : target));
@@ -65,9 +46,8 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
             <label className="field">額外指定日期<input type="date" value="" onChange={event => { if (event.target.value && !schedule.dates.includes(event.target.value)) { onSchedule({ ...schedule, dates: [...schedule.dates, event.target.value] }); } }}/></label>
             {schedule.dates.map(date => <button type="button" key={date} onClick={() => onSchedule({ ...schedule, dates: schedule.dates.filter(value => value !== date) })}>{date} ×</button>)}
         </>}
-        <h3>共用指標</h3>
-        <div className="goal-actions"><input placeholder="例如睡眠時數" aria-label="指標名稱" value={name} onChange={event => setName(event.target.value)}/><input placeholder="例如小時" aria-label="指標單位" value={unit} onChange={event => setUnit(event.target.value)}/><button disabled={busy || !name.trim() || !unit.trim()} onClick={createMetric}>新增指標</button></div>
         <h3>達成條件</h3>
+        <p className="muted">共用指標可在設定中建立，再於達成條件選用。</p>
         {targets.map((target, index) => <div className="goal-card" key={index}>
             <div className="planning-form-grid">
                 <label className="field">彙總方式<select value={target.aggregate} onChange={event => {

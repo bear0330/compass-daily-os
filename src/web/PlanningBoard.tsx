@@ -5,9 +5,8 @@ import { HTTPClient } from "./HTTPClient.ts";
 import { LocalClock } from "./LocalClock.ts";
 import { Notice } from "./Fields.tsx";
 import { GoalEditor } from "./GoalEditor.tsx";
-import { AssignmentEditor, CustomFieldSettings } from "./CustomFieldEditor.tsx";
+import { AssignmentEditor } from "./CustomFieldEditor.tsx";
 import type { FieldSet, FieldAssignment } from "../shared/CustomFieldContracts.ts";
-import { SpaceSettings } from "./SpaceSettings.tsx";
 
 export function PlanningBoard({ client, space, date }: { client: HTTPClient; space: Space; date: string }) {
     const [state, setState] = useState<PlanningState>();
@@ -219,8 +218,6 @@ export function PlanningBoard({ client, space, date }: { client: HTTPClient; spa
                 <button disabled={Boolean(editor || history) || !dirty} onClick={() => save(false)}>儲存草稿</button>
                 <button className="primary" disabled={Boolean(editor || history) || (!dirty && !state.hasDraft)} onClick={() => save(true)}>正式儲存</button>
             </div>
-            <CustomFieldSettings client={client} spaceId={space.id} definitions={definitions} onDefinitions={setDefinitions}/>
-            <SpaceSettings client={client} space={space} state={state} onChange={setState}/>
         </fieldset>
     </section>;
 }
