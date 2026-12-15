@@ -2,7 +2,7 @@ import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
 import { focusSchema, checkInSchema } from "../shared/PlanningContracts.ts";
-import { resumeInputSchema } from "../shared/FocusContracts.ts";
+import { resumeInputSchema, workStateInputSchema, workStateSchema } from "../shared/FocusContracts.ts";
 import { z } from "zod";
 import { FocusService } from "../application/FocusService.ts";
 
@@ -17,6 +17,8 @@ export class FocusAPI {
             const query = APIQueries.range.parse(context.req.query());
             return context.json(service.listCheckpoints(id.parse(context.req.param("spaceId")), query.from, query.to));
         });
+        router.get(root + "/work-states", { summary: "Read current objective work states or history", response: z.array(workStateSchema), query: z.object({ objective_id: id.optional() }) }, context => context.json(service.listWorkStates(id.parse(context.req.param("spaceId")), id.optional().parse(context.req.query("objective_id")))));
+        router.put(root + "/objectives/:id/work-state", { summary: "Set objective work state", response: workStateSchema, body: workStateInputSchema }, async context => context.json(service.saveWorkState(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
         router.get(root + "/resume-points", { summary: "List resume points", response: z.array(R.resumePoint) }, context => context.json(service.listResumePoints(id.parse(context.req.param("spaceId")))));
         router.post(root + "/resume-points", { summary: "Create resume point", response: R.resumePoint, body: resumeInputSchema, status: 201 }, async context => context.json(service.createResumePoint(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
         router.put(root + "/resume-points/:id/resumption", { summary: "Resume work", response: R.resumption }, context => context.json(service.resume(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));

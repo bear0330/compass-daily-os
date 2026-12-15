@@ -7,7 +7,7 @@ import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, D
 
 import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
 
-import type { ResumeInput, ResumePoint } from "../shared/FocusContracts.ts";
+import type { ResumeInput, ResumePoint, WorkState, WorkStateInput } from "../shared/FocusContracts.ts";
 
 export class HTTPError extends Error {
     constructor(readonly status: number, message: string) {
@@ -178,6 +178,15 @@ export class HTTPClient {
     readSchedule(spaceId: number, date: string) {
         return this.request<GoalSnapshot[]>(this.spacePath(spaceId, "execution-schedule") + "?" + new URLSearchParams({ date }));
     }
+    listWorkStates(spaceId: number, objectiveId?: number) {
+        const query = objectiveId === undefined ? "" : "?" + new URLSearchParams({ objective_id: String(objectiveId) });
+        return this.request<WorkState[]>(this.spacePath(spaceId, "work-states") + query);
+    }
+
+    saveWorkState(spaceId: number, objectiveId: number, input: WorkStateInput) {
+        return this.request<WorkState>(this.spacePath(spaceId, "objectives/" + objectiveId + "/work-state"), "PUT", input);
+    }
+
     listResumePoints(spaceId: number) {
         return this.request<ResumePoint[]>(this.spacePath(spaceId, "resume-points"));
     }

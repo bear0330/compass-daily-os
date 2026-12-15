@@ -4,7 +4,7 @@ export class AccessPolicy {
     private static readonly paths: Record<AccessScope, RegExp[]> = {
         [AccessScope.Planning]: [/^objectives$/, /^plan-versions\/\d+$/],
         [AccessScope.Execution]: [/^metrics$/, /^execution-records$/, /^execution-schedule$/, /^objectives\/\d+\/achievement$/],
-        [AccessScope.Focus]: [/^daily-focus\/\d{4}-\d{2}-\d{2}$/, /^checkpoints$/, /^resume-points$/],
+        [AccessScope.Focus]: [/^daily-focus\/\d{4}-\d{2}-\d{2}$/, /^checkpoints$/, /^resume-points$/, /^work-states$/],
         [AccessScope.Journal]: [/^compasses$/, /^daily-entries(?:\/\d{4}-\d{2}-\d{2})?$/, /^compass-goals$/],
         [AccessScope.Review]: [/^period-reviews$/],
         [AccessScope.CustomFields]: [/^custom-fields$/],

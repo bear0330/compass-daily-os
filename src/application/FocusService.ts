@@ -1,13 +1,15 @@
 import { focusSchema, checkInSchema, type FocusInput, type CheckInInput, type Focus, type CheckIn, type DailyFocusState } from "../shared/PlanningContracts.ts";
 import { dateSchema } from "../shared/Contracts.ts";
 
-import { resumeInputSchema, type ResumeInput, type ResumePoint, type Checkpoint } from "../shared/FocusContracts.ts";
+import { resumeInputSchema, workStateInputSchema, type ResumeInput, type ResumePoint, type Checkpoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
 
 export interface FocusRepository {
     read(spaceId: number, date: string): DailyFocusState;
     save(spaceId: number, date: string, input: FocusInput): Focus;
     checkIn(spaceId: number, input: CheckInInput): CheckIn;
     listCheckpoints(spaceId: number, from: string, to: string): Checkpoint[];
+    listWorkStates(spaceId: number, objectiveId?: number): WorkState[];
+    saveWorkState(spaceId: number, objectiveId: number, value: WorkStateInput): WorkState;
     listResumePoints(spaceId: number): ResumePoint[];
     createResumePoint(spaceId: number, value: ResumeInput): ResumePoint;
     resume(spaceId: number, id: number): { id: number; resumedAt: string };
@@ -29,6 +31,14 @@ export class FocusService {
     }
     listCheckpoints(spaceId: number, from: string, to: string) {
         return this.repository.listCheckpoints(spaceId, dateSchema.parse(from), dateSchema.parse(to));
+    }
+
+    listWorkStates(spaceId: number, objectiveId?: number) {
+        return this.repository.listWorkStates(spaceId, objectiveId);
+    }
+
+    saveWorkState(spaceId: number, objectiveId: number, input: unknown) {
+        return this.repository.saveWorkState(spaceId, objectiveId, workStateInputSchema.parse(input));
     }
 
     listResumePoints(spaceId: number) {

@@ -1,7 +1,7 @@
 import type { FocusRepository } from "../application/FocusService.ts";
 import type { Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 
-import type { Checkpoint, ResumeInput, ResumePoint } from "../shared/FocusContracts.ts";
+import type { Checkpoint, ResumeInput, ResumePoint, WorkStateInput, WorkState } from "../shared/FocusContracts.ts";
 
 enum CheckpointStatus {
     Pending = 1,
@@ -103,6 +103,33 @@ export class SQLiteFocusRepository implements FocusRepository {
     }
     listCheckpoints(spaceId: number, from: string, to: string) {
         return this.sql.exec<Checkpoint>("SELECT c.id,c.daily_focus_id AS focusId,f.objective_id AS objectiveId,f.business_date AS date,c.due_at AS dueAt,c.status,c.created_at AS createdAt FROM checkpoint c JOIN daily_focus f ON f.id=c.daily_focus_id WHERE f.space_id=? AND f.business_date BETWEEN ? AND ? ORDER BY c.due_at,c.id", spaceId, from, to).toArray();
+    }
+
+    listWorkStates(spaceId: number, objectiveId?: number) {
+        const columns = "w.id,w.objective_id AS objectiveId,w.status,w.note,w.created_at AS createdAt";
+        const source = " FROM objective_work_state w JOIN objective o ON o.id=w.objective_id WHERE o.space_id=?";
+        if (objectiveId !== undefined) {
+            return this.sql.exec<WorkState>("SELECT " + columns + source + " AND w.objective_id=? ORDER BY w.id DESC", spaceId, objectiveId).toArray();
+        }
+
+        return this.sql.exec<WorkState>("SELECT " + columns + source + " AND w.id=(SELECT MAX(v.id) FROM objective_work_state v WHERE v.objective_id=w.objective_id) ORDER BY w.id DESC", spaceId).toArray();
+    }
+
+    saveWorkState(spaceId: number, objectiveId: number, value: WorkStateInput) {
+        return this.storage.transactionSync(() => {
+            const objective = this.sql.exec<{ id: number }>("SELECT o.id FROM objective o WHERE o.id=? AND o.space_id=? AND EXISTS(SELECT 1 FROM objective_state os JOIN plan_version v ON v.id=os.plan_version_id JOIN planning_set s ON s.id=v.planning_set_id WHERE os.objective_id=o.id AND v.version=(SELECT MAX(v2.version) FROM plan_version v2 WHERE v2.planning_set_id=s.id))", objectiveId, spaceId).toArray()[0];
+            if (!objective) {
+                throw new RangeError("Published objective not found");
+            }
+
+            const latest = this.listWorkStates(spaceId, objectiveId)[0];
+            if (latest && latest.status === value.status && latest.note === value.note) {
+                return latest;
+            }
+
+            const createdAt = new Date().toISOString();
+            return this.sql.exec<WorkState>("INSERT INTO objective_work_state(objective_id,status,note,created_at) VALUES (?,?,?,?) RETURNING id,objective_id AS objectiveId,status,note,created_at AS createdAt", objectiveId, value.status, value.note, createdAt).one();
+        });
     }
 
     listResumePoints(spaceId: number) {
