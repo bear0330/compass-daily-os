@@ -47,4 +47,4 @@ Workflow 使用 Cloudflare CLI 的 `cf deploy --secrets-file` 將私人執行環
 
 投入個人資料前，人工確認真實登入、未授權 API、持久化及登出。正式測試階段的自動化驗收依 [DEVELOPMENT.md](DEVELOPMENT.md) 執行。
 
-公開 OpenAPI 規格端點 /api/openapi.json 提供機器可讀介面，部署流程確認規格可讀及匿名業務 API 回應 401。外部助理轉接程式的獨立安裝與驗證見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。
+公開 OpenAPI 規格端點 /api/openapi.json 提供機器可讀介面，部署流程確認規格可讀及匿名業務 API 回應 401。遠端 MCP 連線與驗證見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。

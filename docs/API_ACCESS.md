@@ -8,7 +8,7 @@ Compass Daily OS 是保存私人目標、執行記錄及每日工作安排的管
 flowchart LR
     U[擁有者登入] --> T[建立指定空間的唯讀憑證]
     T --> M[Worker 遠端 MCP 入口]
-    M -->|HTTPS Authorization Bearer| A[Compass HTTP API]
+    M -->|Internal HTTP + Bearer| A[Compass HTTP API]
     A --> V[憑證驗證、權限與空間檢查]
     V --> S[共用業務服務]
     S --> D[(私人 SQLite)]
@@ -19,7 +19,7 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 
 ## 建立及管理
 
-登入後進入帳號頁的「外部助理唯讀 API 憑證」。設定名稱、單一空間、需要的權限及 1–90 天有效期限。建立後只顯示一次完整憑證，將其保存於外部助理的秘密管理機制。憑證以 HTTPS Authorization: Bearer 標頭傳送。資料庫只保存隨機憑證的 SHA-256 雜湊及授權設定；擁有者可隨時撤銷。到期或撤銷後，憑證無法繼續讀取資料。
+登入後進入設定 → 外部助理。設定名稱、單一空間、需要的權限及 1–90 天有效期限。建立後只顯示一次完整憑證，將其保存於外部助理的秘密管理機制。憑證以 HTTPS Authorization: Bearer 標頭傳送。資料庫只保存隨機憑證的 SHA-256 雜湊及授權設定；擁有者可隨時撤銷。到期或撤銷後，憑證無法繼續讀取資料。
 
 ## 權限範圍
 
@@ -45,4 +45,3 @@ curl -H "Authorization: Bearer $COMPASS_API_TOKEN" \
 
 Worker 遠端 MCP 連線設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。未來寫入能力另行授權及定義操作稽核。
 
-遠端 MCP 入口 `/mcp` 沿用上述 Bearer Token。空間 ID 由憑證決定，工具清單依授權範圍產生。連線操作見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。

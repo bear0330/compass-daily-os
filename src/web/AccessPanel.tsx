@@ -45,8 +45,8 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
         <p className="muted">使用 Streamable HTTP，將憑證作為 Authorization: Bearer 標頭。空間由憑證決定。</p>
         <p className="muted">選擇單一空間、必要權限及有效期限。憑證完整內容只在建立時顯示，可隨時撤銷。</p>
         <fieldset disabled={busy}>
-            <label className="field">憑證名稱<input value={name} onChange={event => setName(event.target.value)}/></label>
-            <label className="field">授權空間<select value={spaceId} onChange={event => setSpaceId(event.target.value)}><option value="">選擇空間</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
+            <label className="field" htmlFor="assistant-name">憑證名稱<input id="assistant-name" value={name} onChange={event => setName(event.target.value)}/></label>
+            <label className="field" htmlFor="assistant-space">授權空間<select id="assistant-space" value={spaceId} onChange={event => setSpaceId(event.target.value)}><option value="">選擇空間</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
             {Object.entries(accessScopeLabels).map(([id, label]) => <label key={id} className="check-field"><input type="checkbox" checked={scopes.includes(Number(id) as AccessScope)} onChange={event => setScopes(previous => event.target.checked ? [...previous, Number(id) as AccessScope] : previous.filter(scope => scope !== Number(id)))}/>{label}</label>)}
             <p className="muted">週期回顧需要正式規劃與執行記錄權限，自訂欄位需額外勾選並授權正式規劃。</p>
             <label className="field">有效天數（1–90）<input type="number" min={1} max={90} value={validDays} onChange={event => setValidDays(Number(event.target.value))}/></label>
@@ -57,7 +57,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
                 setTokens(previous => [info, ...previous]);
                 setName("");
             })}>建立唯讀憑證</button>
-            {issued && <div className="planning-editor"><label className="field">請保存這次產生的憑證<input readOnly value={issued}/></label><button onClick={() => setIssued("")}>隱藏憑證</button></div>}
+            {issued && <div className="planning-editor"><label className="field" htmlFor="assistant-token">請保存這次產生的憑證<input id="assistant-token" readOnly value={issued}/></label><button onClick={() => setIssued("")}>隱藏憑證</button></div>}
             {tokens.map(token => <div className="goal-card" key={token.id}><strong>{token.name}</strong><p>{spaces.find(space => space.id === token.spaceId)?.name} · {token.scopes.map(scope => accessScopeLabels[scope]).join("、")}</p><p className="muted">到期：{token.expiresAt} {token.revokedAt ? "已撤銷" : ""}</p>{!token.revokedAt && <button onClick={() => run(async () => {
                 const updated = await client.revokeAccessToken(token.id);
                 setTokens(previous => previous.map(item => item.id === updated.id ? updated : item));

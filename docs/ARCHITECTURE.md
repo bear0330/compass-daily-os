@@ -7,7 +7,7 @@ Compass Daily OS 以 Cloudflare Workers 提供私人網頁與 HTTP API，使用 
 ```mermaid
 flowchart TD
   UI[Web UI] --> API[HTTP API v1]
-  AI[AI Assistant - future] --> MCP[MCP Server - future]
+  AI[AI Assistant] --> MCP[Worker remote MCP]
   MCP --> API
   subgraph Worker[Cloudflare Worker]
     API --> AUTH[Authentication and authorization]

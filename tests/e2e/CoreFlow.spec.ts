@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage } from "./BrowserPages.ts";
 import { RemoteMCPClient } from "./RemoteMCPClient.ts";
 
-test("Owner plans an outcome, records focus progress and keeps daily entries isolated by space", async ({ page, request, baseURL }) => {
+test("Owner publishes an outcome, records progress and grants and revokes remote assistant access", async ({ page, request, baseURL }) => {
     expect((await request.get("/api/v1/spaces")).status(), "Private API must reject unauthenticated requests").toBe(401);
 
     const login = new LoginPage(page);
@@ -53,7 +53,7 @@ test("Owner plans an outcome, records focus progress and keeps daily entries iso
 
     expect((await request.post(endpoint.href, { headers: { ...headers, Authorization: "Bearer compass_" + "0".repeat(64) }, data: init })).status(), "Invalid MCP credentials must be rejected").toBe(401);
     const internal = await request.get("/internal/assistant-identity", { headers: { Authorization: "Bearer " + token } });
-    expect(internal.headers()["content-type"], "Internal identity endpoint must not expose JSON through public Worker").not.toContain("application/json");
+    expect(internal.headers()["content-type"] ?? "", "Internal identity endpoint must not expose JSON through public Worker").not.toContain("application/json");
 
     const assistant = new RemoteMCPClient(endpoint, token);
     try {
