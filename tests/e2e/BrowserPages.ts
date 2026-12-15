@@ -60,11 +60,14 @@ export class FocusPage {
     constructor(private readonly page: Page) {}
 
     async commit(outcome: string) {
-        await this.page.locator("#focus-objective").selectOption({ label: "Publish service introduction" });
+        await this.page.getByRole("button", { name: "☆ 選擇核心目標" }).click();
+        await this.page.getByLabel("正式目標", { exact: true }).selectOption({ label: "Publish service introduction" });
+        await this.page.getByRole("button", { name: "設為核心目標", exact: true }).click();
+        await this.page.getByRole("button", { name: "調整今日安排" }).click();
         await this.page.locator("#focus-outcome").fill(outcome);
         await this.page.getByLabel("時間預算（小時）").fill("3");
         await this.page.getByRole("button", { name: "確認今日安排" }).click();
-        await expect(this.page.getByText("今日核心目標已確認")).toBeVisible();
+        await expect(this.page.getByText(outcome, { exact: true })).toBeVisible();
     }
 
     async recordProgress(outcome: string) {
@@ -72,6 +75,33 @@ export class FocusPage {
         await this.page.locator("#check-in-outcome").fill(outcome);
         await this.page.getByLabel("本段投入（分鐘）").fill("25");
         await this.page.getByRole("button", { name: "儲存回報" }).click();
-        await expect(this.page.getByText("進度已回報")).toBeVisible();
+        await expect(this.page.getByText(outcome, { exact: true }).first()).toBeVisible();
+    }
+}
+
+export class SettingsPage {
+    constructor(private readonly page: Page) {}
+
+    async open(section: string) {
+        await this.page.getByRole("button", { name: "設定", exact: true }).click();
+        await this.page.getByRole("button", { name: section, exact: true }).click();
+    }
+
+    async issueAssistantToken(name: string, space: string) {
+        await this.open("外部助理");
+        await this.page.getByLabel("憑證名稱").fill(name);
+        await this.page.getByLabel("授權空間").selectOption({ label: space });
+        await this.page.getByRole("button", { name: "建立唯讀憑證" }).click();
+        const field = this.page.getByLabel("請保存這次產生的憑證");
+        await expect(field, "Owner should receive a new assistant credential").toBeVisible();
+        const token = await field.inputValue();
+        await this.page.getByRole("button", { name: "隱藏憑證" }).click();
+        return token;
+    }
+
+    async revokeAssistantToken(name: string) {
+        const card = this.page.locator(".goal-card").filter({ hasText: name });
+        await card.getByRole("button", { name: "撤銷", exact: true }).click();
+        await expect(card.getByText("已撤銷", { exact: false }), "Revocation should be visible to owner").toBeVisible();
     }
 }

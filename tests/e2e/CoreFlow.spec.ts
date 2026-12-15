@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { DailyPage, LoginPage, PlanningPage, FocusPage } from "./BrowserPages.ts";
+import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage } from "./BrowserPages.ts";
+import { RemoteMCPClient } from "./RemoteMCPClient.ts";
 
-test("Owner plans an outcome, records focus progress and keeps daily entries isolated by space", async ({ page, request }) => {
+test("Owner plans an outcome, records focus progress and keeps daily entries isolated by space", async ({ page, request, baseURL }) => {
     expect((await request.get("/api/v1/spaces")).status(), "Private API must reject unauthenticated requests").toBe(401);
 
     const login = new LoginPage(page);
@@ -43,6 +44,33 @@ test("Owner plans an outcome, records focus progress and keeps daily entries iso
 
     const personal = await page.request.get("/api/v1/spaces/" + personalId + "/daily-entries/" + date);
     expect((await personal.json()).journal).toBe("Personal reflection");
+    const settings = new SettingsPage(page);
+    const token = await settings.issueAssistantToken("Scenario assistant", "企業");
+    const endpoint = new URL("/mcp", baseURL);
+    const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "anonymous", version: "1" } } };
+    const headers = { Accept: "application/json, text/event-stream" };
+    expect((await request.post(endpoint.href, { headers, data: init })).status(), "MCP must reject anonymous initialization").toBe(401);
+
+    const assistant = new RemoteMCPClient(endpoint, token);
+    try {
+        await assistant.connect();
+        const tools = await assistant.tools();
+        expect(tools, "Planning and execution tools should be discoverable").toContain("compass_daily_focus");
+        expect(tools, "Unapproved journal tools must not be exposed").not.toContain("compass_daily_entry");
+        expect((await assistant.read("compass_objectives")).goals.map((goal: { title: string }) => goal.title), "Remote assistant sees published business goals").toContain("Publish service introduction");
+        const remoteFocus = await assistant.read("compass_daily_focus", { date });
+        expect(remoteFocus.checkIns[0].outcome, "MCP reads the persisted browser check-in").toBe("Outline completed");
+
+        const unauthorized = await request.get("/api/v1/spaces/" + personalId + "/objectives", { headers: { Authorization: "Bearer " + token } });
+        expect(unauthorized.status(), "Assistant cannot read another space").toBe(401);
+        await settings.revokeAssistantToken("Scenario assistant");
+        const revoked = await request.post(endpoint.href, { headers: { ...headers, Authorization: "Bearer " + token }, data: init });
+        expect(revoked.status(), "Revocation prevents further MCP requests").toBe(401);
+    } finally {
+        await assistant.close();
+    }
+
+    await settings.open("外觀與主題");
     await page.getByLabel("主題").selectOption("3");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
@@ -50,6 +78,7 @@ test("Owner plans an outcome, records focus progress and keeps daily entries iso
     await daily.verify("Business reflection", "Draft started");
     await expect(page.getByText("Complete an article draft", { exact: true })).toBeVisible();
 
+    await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();
     await expect(page.locator("#sign-in")).toBeVisible();
     expect((await page.request.get("/api/v1/spaces/" + businessId + "/daily-entries/" + date)).status()).toBe(401);

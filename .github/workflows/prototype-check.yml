@@ -4,7 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - tests/e2e/CoreFlow.spec.ts
+      - tests/e2e/**
+      - src/mcp/**
+      - src/application/AccessService.ts
+      - src/domain/AccessPolicy.ts
+      - .github/workflows/prototype-check.yml
 permissions:
   contents: read
 jobs:
