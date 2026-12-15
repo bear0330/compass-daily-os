@@ -97,7 +97,7 @@ MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協
 
 - 個人 Cloudflare 帳戶部署 Workers、Static Assets 與 SQLite-backed Durable Object。
 - GitHub Public Repository 儲存可公開原始碼與通用文件；私人目標、實際資料、密鑰、備份與內部規範放在經授權的私人位置。
-- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。業務 API 驗證擁有者 Session 或符合範圍的唯讀機器憑證，寫入檢查同源。外部助理使用獨立、可撤銷且有範圍的唯讀憑證，管理及授權規則見 [API_ACCESS.md](API_ACCESS.md)。
+- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。業務 API 驗證擁有者 Session 或符合範圍的機器憑證。Session 寫入檢查同源；明確授權的 Bearer Token 只允許專用檢查點寫入入口。外部助理使用獨立、可撤銷且有範圍的授權憑證，管理及授權規則見 [API_ACCESS.md](API_ACCESS.md)。
 - 私人 API 回應使用適當的禁止快取標頭，敏感文字與憑證不進入一般日誌。
 - 開發、測試與正式環境使用獨立物件及資料。
 - 個人時區預設 Asia/Taipei，可由設定管理；資料日期規則見 [DATA_MODEL.md](DATA_MODEL.md)。

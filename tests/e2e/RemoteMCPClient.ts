@@ -27,9 +27,10 @@ export class RemoteMCPClient {
         return JSON.parse(content.text);
     }
 
-    async expectRejected(name: string, args: Record<string, unknown>) {
+    async expectRejected(name: string, args: Record<string, unknown>, message: string) {
         const result = await this.client.callTool({ name, arguments: args });
-        expect(result.isError, "Stale checkpoint update must be rejected").toBe(true);
+        expect(result.isError, "MCP operation must be rejected").toBe(true);
+        expect(result.content?.find(item => item.type === "text"), "MCP must report the expected rejection reason").toMatchObject({ type: "text", text: message });
     }
 
     async close() {
