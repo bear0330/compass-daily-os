@@ -9,7 +9,6 @@ import { SettingsPage } from "./SettingsPage.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
 import { SettingsIcon } from "./SettingsIcon.tsx";
 import { ReviewPanel } from "./ReviewPanel.tsx";
-import { FocusPanel } from "./FocusPanel.tsx";
 
 enum Page { Today = 1, Settings = 2, History = 3, Planning = 5, Review = 6 }
 
@@ -193,13 +192,12 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             {notice && <Notice error={error}>{notice}</Notice>}
             {loading && <Notice>正在讀取工作台…</Notice>}
             {!loading && page === Page.Today && entry && <DailyStatus value={entry} disabled={busy} onChange={value => { setEntry({ ...entry, ...value }); setDirty(true); setNotice(""); }}/>}
-            {page === Page.Today && selectedSpace && <FocusPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} date={date} executionRevision={executionRevision} onExecutionChanged={() => setExecutionRevision(value => value + 1)}/>}
-            {!loading && page === Page.Today && entry && spaceId !== undefined && <form onSubmit={event => { event.preventDefault(); void save(); }}>
+            {!loading && page === Page.Today && entry && spaceId !== undefined && <div className="daily-entry">
                 <fieldset disabled={busy}>
-                    <DailyEditor client={client} spaceId={spaceId} executionRevision={executionRevision} value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>
+                    <DailyEditor client={client} spaceId={spaceId} onExecutionChanged={() => setExecutionRevision(value => value + 1)} executionRevision={executionRevision} value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>
                 </fieldset>
-                <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
-            </form>}
+                <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" type="button" onClick={save} disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
+            </div>}
             {!loading && page === Page.Today && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
             {page === Page.Planning && selectedSpace && <PlanningBoard key={selectedSpace.id} client={client} space={selectedSpace} date={date} onDirtyChange={setPlanningDirty}/>}
             {page === Page.Settings && selectedSpace && !loading && <SettingsPage key={selectedSpace.id} client={client} spaces={spaces} space={selectedSpace} compasses={compasses} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }} onCompassSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))} onLogout={logout}/>}

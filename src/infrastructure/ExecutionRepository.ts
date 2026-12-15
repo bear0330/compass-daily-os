@@ -101,7 +101,12 @@ export class ExecutionRepository {
 
     save(spaceId: number, value: ExecutionInput, id?: number) {
         return this.storage.transactionSync(() => {
-            for (const objectiveId of new Set(value.objectiveIds)) {
+            const linkedGoal = id === undefined ? undefined : this.sql.exec<{ goalId: number | null }>("SELECT daily_objective_id AS goalId FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0]?.goalId;
+            const objectiveIds = new Set(value.objectiveIds);
+            if (linkedGoal != null) {
+                objectiveIds.add(linkedGoal);
+            }
+            for (const objectiveId of objectiveIds) {
                 this.requireObjective(spaceId, objectiveId);
             }
             const metrics = new Set(this.listMetrics(spaceId).map(metric => metric.id));
@@ -124,7 +129,7 @@ export class ExecutionRepository {
                 recordId = this.sql.exec<{ id: number }>("INSERT INTO execution_record(space_id,business_date,title,content,completion,checklist,human_effort_minutes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id", spaceId, value.date, value.title, value.content, value.completion, Number(value.checklist ?? false), value.effortMinutes ?? null, now, now).one().id;
             }
 
-            for (const objectiveId of new Set(value.objectiveIds)) {
+            for (const objectiveId of objectiveIds) {
                 this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?)", recordId, objectiveId);
             }
             for (const log of value.measurements) {

@@ -1,16 +1,54 @@
 import { useState } from "react";
 import { phaseLabels, type Compass, type DailyEntry, type DailyInput } from "../shared/Contracts.ts";
 import { TextField } from "./Fields.tsx";
+import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
+import { FocusPanel } from "./FocusPanel.tsx";
+import { Modal } from "./Modal.tsx";
+import { Notice } from "./Fields.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassExecution, DailyExecutionList, useDailyExecution } from "./CompassExecution.tsx";
 
-export function DailyEditor({ client, spaceId, executionRevision, value, compasses, onChange }: {
+export function DailyEditor({ client, spaceId, executionRevision, value, compasses, onChange, onExecutionChanged }: {
     client: HTTPClient; spaceId: number; executionRevision: number;
-    value: DailyEntry; compasses: Compass[]; onChange: (value: DailyEntry) => void;
+    value: DailyEntry; compasses: Compass[]; onChange: (value: DailyEntry) => void; onExecutionChanged: () => void;
 }) {
     const data = useDailyExecution(client, spaceId, value.date, executionRevision);
+    const [choosing, setChoosing] = useState(false);
+    const [coreId, setCoreId] = useState<number>();
+    const [coreError, setCoreError] = useState("");
+    const [coreBusy, setCoreBusy] = useState(false);
     const [compassId, setCompassId] = useState(compasses[0]?.id);
     const compass = compasses.find(item => item.id === compassId);
+
+    async function chooseCore(goal: GoalSnapshot) {
+        if (data.focus?.objectiveId === goal.id) {
+            return;
+        }
+        if (data.focus && !window.confirm("將今日核心目標改為「" + goal.title + "」？")) {
+            return;
+        }
+        await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
+        data.refresh();
+        onExecutionChanged();
+    }
+
+    async function selectCore() {
+        const goal = data.goals.find(item => item.id === coreId);
+        if (!goal) {
+            return;
+        }
+        setCoreBusy(true);
+        setCoreError("");
+        try {
+            await chooseCore(goal);
+            setChoosing(false);
+        } catch (reason) {
+            console.error("Core choice failed", reason);
+            setCoreError("核心目標未儲存");
+        } finally {
+            setCoreBusy(false);
+        }
+    }
 
     function update<K extends keyof DailyInput>(key: K, next: DailyInput[K]) {
         onChange({ ...value, [key]: next });
@@ -22,17 +60,23 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
 
     return <>
         <section className="section compass-section">
-            <div className="section-heading"><h2>方向羅盤</h2><span className="muted">依需要填寫任意一格</span></div>
+            <div className="section-heading"><h2>方向羅盤</h2><button className="plain core-picker" type="button" onClick={() => { setCoreId(data.focus?.objectiveId); setChoosing(true); }}>☆ 選擇核心目標</button></div>
             <div className="tabs" aria-label="羅盤">
                 {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassId(item.id)}>{item.name}</button>)}
             </div>
             {compass && <div className="compass-grid">
                 {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
                     <TextField id={"reflection-" + item.id} label={item.label} rows={3} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
-                    <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} data={data}/>
+                    <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} data={data} onCore={chooseCore}/>
                 </div>)}
             </div>}
         </section>
+        {choosing && <Modal title="選擇今日核心目標" onClose={() => { if (!coreBusy) { setChoosing(false); } }}>
+            <fieldset disabled={coreBusy}><label className="field">正式目標<select value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+            {coreError && <Notice error>{coreError}</Notice>}
+            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>設為核心目標</button></div></fieldset>
+        </Modal>}
+        <FocusPanel key={data.focus?.id ?? "empty"} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
         <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data}/>
         <section className="section">
             <h2>成功日記</h2>

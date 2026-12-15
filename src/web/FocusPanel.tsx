@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type FocusInput } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
+import { Modal } from "./Modal.tsx";
 import { Notice, TextField } from "./Fields.tsx";
 import { WorkStatePanel } from "./WorkStatePanel.tsx";
 import { ResumePanel } from "./ResumePanel.tsx";
@@ -40,7 +41,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
         setCheckpoint(LocalClock.display(value?.checkpointAt ?? null));
         setNextAction(value?.nextAction ?? "");
         setReason("");
-        setEditing(!value);
+        setEditing(false);
     }
 
     useEffect(() => {
@@ -80,17 +81,24 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
         return () => { active = false; };
     }, [client, spaceId, date, executionRevision]);
 
-    function continuePrevious() {
+    async function continuePrevious() {
         if (!previous) {
             return;
         }
-        setGoalId(previous.objectiveId);
-        setOutcome(previous.outcome);
-        setMinimumOutcome(previous.minimumOutcome ?? "");
-        setEstimate(previous.workEstimateMinutes == null ? "" : String(previous.workEstimateMinutes / 60));
-        setNextAction(previous.nextAction);
-        setBudget("");
-        setCheckpoint("");
+        setBusy(true);
+        try {
+            applyFocus(await client.saveFocus(spaceId, date, {
+                objectiveId: previous.objectiveId, outcome: previous.outcome, minimumOutcome: previous.minimumOutcome,
+                workEstimateMinutes: previous.workEstimateMinutes, budgetMinutes: null, checkpointAt: null, nextAction: previous.nextAction, reason: "",
+            }));
+            onExecutionChanged();
+        } catch (reason) {
+            console.error("Continue previous focus failed", reason);
+            setError(true);
+            setMessage("未能延續昨日目標");
+        } finally {
+            setBusy(false);
+        }
     }
 
     async function save() {
@@ -109,6 +117,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             setEffort((await client.readFocus(spaceId, date)).effortMinutes);
             setError(false);
             setMessage("今日核心目標已確認");
+            onExecutionChanged();
         } catch (reason) {
             console.error("Focus save failed", reason);
             setError(true);
@@ -139,11 +148,11 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
     const parent = goals.find(goal => goal.id === objective?.parentId);
 
 
-    return <section className="section focus-panel">
-        <div className="section-heading"><h2>今日核心目標</h2><span className="muted">當前空間</span></div>
+    return <section className={focus ? "section focus-panel" : "section focus-tools"}>
+        {focus && <div className="section-heading"><h2>★ 今日核心目標</h2><span className="muted">由九宮格選定</span></div>}
         {message && <Notice error={error}>{message}</Notice>}
         {loading && <p className="muted">載入每日安排…</p>}
-        {!loading && !goals.length && <p className="muted">先在「目標規劃」建立並正式儲存目標，即可選擇今天的核心成果。</p>}
+        {!loading && !focus && previous && <button type="button" className="plain" disabled={busy} onClick={continuePrevious}>延續昨日核心目標</button>}
         {!loading && focus && !editing && <>
             <p className="focus-summary">{objective?.title ?? "原規劃目標"} </p>
             {parent && <p className="muted">上層目標：{parent.title}</p>}
@@ -157,11 +166,9 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             </div>
             {focus.nextAction && <p>下一步：{focus.nextAction}</p>}
             <div className="planning-actions"><button disabled={checking} onClick={() => setEditing(true)}>調整今日安排</button><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
-            {checking && <CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/>}
+            {checking && <Modal title="回報進度" onClose={() => setChecking(false)}><CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/></Modal>}
         </>}
-        {!loading && editing && goals.length > 0 && <fieldset disabled={busy}>
-            {!focus && previous && <button type="button" onClick={continuePrevious}>延續昨日核心目標</button>}
-            <label className="field" htmlFor="focus-objective">核心目標<select id="focus-objective" value={goalId ?? ""} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇正式目標</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+        {!loading && editing && focus && <Modal title="調整核心目標安排" onClose={() => { if (!busy) { applyFocus(focus); } }}><fieldset disabled={busy}>
             <TextField id="focus-outcome" label="今日預期成果" value={outcome} onChange={setOutcome} rows={2}/>
             <TextField id="focus-minimum" label="最低可接受成果（選填）" value={minimumOutcome} onChange={setMinimumOutcome} rows={2}/>
             <div className="planning-form-grid">
@@ -172,7 +179,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             <TextField id="focus-next-action" label="下一個動作（選填）" value={nextAction} onChange={setNextAction} rows={2}/>
             {focus && <TextField id="focus-reason" label="調整原因（選填）" value={reason} onChange={setReason} rows={2}/>}
             <div className="planning-actions">{focus && <button onClick={() => applyFocus(focus)}>取消</button>}<button className="primary" disabled={!goalId || !outcome.trim()} onClick={save}>確認今日安排</button></div>
-        </fieldset>}
+        </fieldset></Modal>}
         {!loading && checkIns.length > 0 && <details className="planning-editor"><summary>今日回報紀錄（{checkIns.length}）</summary>{checkIns.map(item => <article className="goal-card" key={item.id}><p className="muted">{LocalClock.display(item.createdAt).replace("T", " ")} · {forecastLabels[item.forecast]}</p><p>{item.outcome}</p>{item.blocker && <p>卡點：{item.blocker}</p>}{item.nextAction && <p>下一步：{item.nextAction}</p>}</article>)}</details>}
         {!loading && <details className="quiet-disclosure">
             <summary>平行工作與恢復點</summary>

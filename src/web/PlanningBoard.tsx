@@ -183,7 +183,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             </div>
             {history && <><Notice>正在檢視不可變的正式版本。</Notice><button disabled={dirty || !!editor} onClick={restoreHistory}>還原為草稿</button>{history.customFields.map(assignment => <div key={assignment.definition.id}><h3>{assignment.definition.name}</h3>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</div>)}</>}
             {!history && <details className="planning-editor"><summary>此規劃集合的自訂欄位</summary><AssignmentEditor definitions={definitions} value={collectionFields[key] ?? []} onChange={value => { setCollectionFields(previous => ({ ...previous, [key]: value })); setDirty(true); }}/></details>}
-            <div className="planning-board">
+            <div className="planning-board" data-scale={scale}>
                 {periods.map(({ period, title }) => <div className="planning-column" key={period ?? title} onDragOver={event => { if (!history) { event.preventDefault(); } }} onDrop={event => {
                     event.preventDefault();
                     if (!history) {

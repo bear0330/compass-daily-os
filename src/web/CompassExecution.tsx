@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Completion, AchievementStatus, type Achievement, type CompassGoal, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
-import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
+import type { GoalSnapshot, Dimension, Focus } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { ExecutionEditor } from "./ExecutionEditor.tsx";
 import { Notice } from "./Fields.tsx";
+import { Modal } from "./Modal.tsx";
+import { CompassActionDialog } from "./CompassActionDialog.tsx";
 
 export function useDailyExecution(client: HTTPClient, spaceId: number, date: string, externalRevision: number) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
+    const [dimensions, setDimensions] = useState<Dimension[]>([]);
+    const [focus, setFocus] = useState<Focus | null>(null);
     const [metrics, setMetrics] = useState<Metric[]>([]);
     const [links, setLinks] = useState<CompassGoal[]>([]);
     const [records, setRecords] = useState<ExecutionRecord[]>([]);
@@ -16,11 +20,13 @@ export function useDailyExecution(client: HTTPClient, spaceId: number, date: str
 
     useEffect(() => {
         let active = true;
-        Promise.all([client.readPlanning(spaceId, false), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date), client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date)]).then(([plan, measures, references, events, planned]) => {
+        Promise.all([client.readPlanning(spaceId, false), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date), client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date)]).then(([plan, measures, references, events, planned, current]) => {
             if (!active) {
                 return;
             }
             setGoals(plan.goals);
+            setDimensions(plan.dimensions);
+            setFocus(current.focus);
             setMetrics(measures);
             setLinks(references);
             setRecords(events);
@@ -39,7 +45,7 @@ export function useDailyExecution(client: HTTPClient, spaceId: number, date: str
         setRevision(previous => previous + 1);
     }
 
-    return { goals, metrics, links, records, schedule, error, revision: revision + externalRevision, refresh };
+    return { goals, dimensions, focus, metrics, links, records, schedule, error, revision: revision + externalRevision, refresh };
 }
 
 export function GoalProgress({ client, spaceId, goal, date, revision }: {
@@ -74,81 +80,85 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
     </p>)}</>;
 }
 
-export function CompassExecution({ client, spaceId, date, itemId, data }: {
-    client: HTTPClient; spaceId: number; date: string; itemId: number; data: ReturnType<typeof useDailyExecution>;
+export function CompassExecution({ client, spaceId, date, itemId, itemLabel, data, onCore }: {
+    client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string;
+    data: ReturnType<typeof useDailyExecution>; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
-    const [expanded, setExpanded] = useState(false);
-    const [selected, setSelected] = useState("");
-    const [selectedRecord, setSelectedRecord] = useState("");
+    const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const links = data.links.filter(link => link.itemId === itemId);
     const records = data.records.filter(record => record.compassItemIds.includes(itemId));
 
-    async function changeLink(id?: number) {
+    async function run(operation: () => Promise<unknown>) {
         setBusy(true);
         setError("");
         try {
-            if (id === undefined) {
-                await client.linkCompassGoal(spaceId, { date, itemId, objectiveId: Number(selected) });
-                setSelected("");
-            } else {
-                await client.unlinkCompassGoal(spaceId, id);
-            }
+            await operation();
             data.refresh();
         } catch (reason) {
-            console.error("Compass link failed", reason);
-            setError("目標關聯未儲存");
+            console.error("Compass operation failed", reason);
+            setError("操作未完成，請重試。");
         } finally {
             setBusy(false);
         }
     }
 
-    async function changeRecordLink(executionId: number, attach: boolean) {
-        setBusy(true);
-        setError("");
-        try {
-            if (attach) {
-                await client.linkCompassExecution(spaceId, itemId, executionId);
-                setSelectedRecord("");
-            } else {
-                await client.unlinkCompassExecution(spaceId, itemId, executionId);
-            }
-            data.refresh();
-        } catch (reason) {
-            console.error("Execution reference failed", reason);
-            setError("執行記錄關聯未儲存");
-        } finally {
-            setBusy(false);
-        }
+    async function toggle(record: ExecutionRecord) {
+        await run(() => client.saveExecution(spaceId, { ...record, completion: record.completion === Completion.Done ? null : Completion.Done }, record.id));
+    }
+
+    async function pin(record: ExecutionRecord) {
+        await run(async () => {
+            const current = data.goals.find(goal => goal.id === record.dailyObjectiveId);
+            const parent = data.goals.find(goal => goal.id === record.objectiveIds[0]);
+            const goal = current ?? await client.createDailyGoal(spaceId, {
+                date, title: record.title || "今日行動", parentId: parent?.id ?? null,
+                dimensionId: parent?.dimensionId ?? null, executionId: record.id,
+            });
+            await onCore(goal);
+        });
     }
 
     return <div className="compass-execution">
         {links.map(link => {
             const goal = data.goals.find(item => item.id === link.objectiveId);
-            return <article className="goal-card" key={link.id}>
-                <strong>{goal?.title ?? "歷史目標 #" + link.objectiveId}</strong>
-                {goal && <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>}
-                <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => setEditing({ objectiveId: link.objectiveId })}>記錄執行</button><button type="button" disabled={busy} onClick={() => changeLink(link.id)}>解除關聯</button></div>
-            </article>;
+            const isCore = data.focus?.objectiveId === link.objectiveId;
+            const matching = records.find(record => record.checklist && record.objectiveIds.includes(link.objectiveId) && record.title === goal?.title);
+            return <div className="compass-task" key={link.id} data-core={isCore}>
+                <input type="checkbox" aria-label={"完成 " + (goal?.title ?? "目標")} checked={matching?.completion === Completion.Done} disabled={busy || !goal} onChange={() => {
+                    if (matching) {
+                        void toggle(matching);
+                    } else if (goal) {
+                        void run(() => client.saveExecution(spaceId, { date, title: goal.title, content: "", checklist: true, completion: Completion.Done, objectiveIds: [goal.id], measurements: [], compassItemIds: [itemId] }));
+                    }
+                }}/>
+                <div className="compass-task-body"><strong>{goal?.title ?? "歷史目標 #" + link.objectiveId}</strong>{goal && <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>}</div>
+                {goal && <button type="button" className="task-star" aria-label={"設為核心目標：" + goal.title} aria-pressed={isCore} disabled={busy || isCore} title="設為今日核心目標" onClick={() => run(() => onCore(goal))}>{isCore ? "★" : "☆"}</button>}
+                <button type="button" className="icon-button task-detail" title="記錄詳細內容" aria-label="記錄詳細內容" onClick={() => setEditing(matching ? { record: matching } : { objectiveId: link.objectiveId })}>···</button>
+                <button type="button" className="icon-button task-detail" title="解除目標關聯" aria-label="解除目標關聯" disabled={busy} onClick={() => run(() => client.unlinkCompassGoal(spaceId, link.id))}>×</button>
+            </div>;
         })}
-        {records.map(record => <article className="goal-card" key={record.id}>
-            <strong>{record.title || "執行記錄"}</strong>
-            <p>{record.content}</p>
-            <p className="muted">{record.completion === Completion.Done ? "已完成" : record.completion === Completion.NotDone ? "未完成" : "自由記錄"}</p>
-            {record.measurements.map((log, index) => <p key={index}>{data.metrics.find(metric => metric.id === log.metricId)?.name}：{log.value} {data.metrics.find(metric => metric.id === log.metricId)?.unit}</p>)}
-            <div className="goal-actions">{!record.isCheckIn && <button type="button" disabled={!!editing} onClick={() => setEditing({ record })}>編輯記錄</button>}<button type="button" disabled={busy} onClick={() => changeRecordLink(record.id, false)}>移除此格引用</button></div>
-        </article>)}
-        {!editing && <button type="button" className="compass-add" aria-expanded={expanded} onClick={() => setExpanded(previous => !previous)}>{expanded ? "− 收合" : "＋ 目標／記錄"}</button>}
-        {editing ? <ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/> : expanded && <div className="compass-add-panel">
-            <label className="field">關聯目標<select value={selected} onChange={event => setSelected(event.target.value)}>
-                <option value="">選擇正式目標</option>
-                {data.goals.filter(goal => !links.some(link => link.objectiveId === goal.id)).map(goal => <option value={goal.id} key={goal.id}>{goal.title}</option>)}
-            </select></label>
-            <div className="goal-actions"><button type="button" disabled={!selected || busy} onClick={() => changeLink()}>加入目標</button><button type="button" onClick={() => setEditing({})}>＋ 自由記錄</button></div>
-            {data.records.some(record => !record.compassItemIds.includes(itemId)) && <><label className="field">引用已有執行記錄<select value={selectedRecord} onChange={event => setSelectedRecord(event.target.value)}><option value="">選擇今日記錄</option>{data.records.filter(record => !record.compassItemIds.includes(itemId)).map(record => <option key={record.id} value={record.id}>{record.title || record.content.slice(0, 60) || "記錄 #" + record.id}</option>)}</select></label><button type="button" disabled={!selectedRecord || busy} onClick={() => changeRecordLink(Number(selectedRecord), true)}>引用記錄</button></>}
-        </div>}
+        {records.filter(record => !record.checklist || !links.some(link => record.objectiveIds.includes(link.objectiveId) && record.title === data.goals.find(goal => goal.id === link.objectiveId)?.title)).map(record => {
+            const isCore = record.dailyObjectiveId !== null && data.focus?.objectiveId === record.dailyObjectiveId;
+            const parents = record.objectiveIds.filter(id => id !== record.dailyObjectiveId).map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean);
+            return <div className="compass-task" key={record.id} data-core={isCore}>
+                {record.checklist && <input type="checkbox" aria-label={"完成 " + record.title} checked={record.completion === Completion.Done} disabled={busy} onChange={() => toggle(record)}/>}
+                <div className="compass-task-body" data-done={record.checklist && record.completion === Completion.Done}>
+                    <span>{record.title || "執行記錄"}</span>
+                    {parents.length > 0 && <small className="task-parent">{parents.join("、")}</small>}
+                    {record.content && <p className="muted">{record.content}</p>}
+                    {record.measurements.map((log, index) => <p className="muted" key={index}>{data.metrics.find(metric => metric.id === log.metricId)?.name}：{log.value} {data.metrics.find(metric => metric.id === log.metricId)?.unit}</p>)}
+                </div>
+                {record.checklist && <button type="button" className="task-star" aria-pressed={isCore} aria-label={"設為核心目標：" + record.title} title="設為今日核心目標" disabled={busy || isCore} onClick={() => pin(record)}>{isCore ? "★" : "☆"}</button>}
+                {!record.isCheckIn && <button type="button" className="icon-button task-detail" title="編輯記錄" aria-label={"編輯 " + record.title} onClick={() => setEditing({ record })}>···</button>}
+                <button type="button" className="icon-button task-detail" title="移除此格引用" aria-label="移除此格引用" disabled={busy} onClick={() => run(() => client.unlinkCompassExecution(spaceId, itemId, record.id))}>×</button>
+            </div>;
+        })}
+        <button type="button" className="compass-add" onClick={() => setAdding(true)}>＋ 新增目標／行動</button>
+        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} goals={data.goals} dimensions={data.dimensions} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
+        {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {error && <Notice error>{error}</Notice>}
     </div>;
 }

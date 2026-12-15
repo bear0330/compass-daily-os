@@ -36,19 +36,19 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, go
     return <fieldset disabled={busy} className="execution-editor">
         <label className="field">行動名稱<input value={value.title} onChange={event => update("title", event.target.value)}/></label>
         <label className="field">執行結果／備註<textarea value={value.content} rows={2} onChange={event => update("content", event.target.value)}/></label>
-        <label className="field">完成狀態<select value={value.completion ?? ""} onChange={event => update("completion", event.target.value ? Number(event.target.value) as Completion : null)}>
+        {value.checklist ? <label className="check-field"><input type="checkbox" checked={value.completion === Completion.Done} onChange={event => update("completion", event.target.checked ? Completion.Done : null)}/>已完成</label> : <label className="field">完成狀態<select value={value.completion ?? ""} onChange={event => update("completion", event.target.value ? Number(event.target.value) as Completion : null)}>
             <option value="">未設定</option><option value={Completion.Done}>已完成</option><option value={Completion.NotDone}>未完成</option>
-        </select></label>
+        </select></label>}
         <label className="field">人類實際投入（分鐘，選填）<input type="number" min={0} max={1440} step={1} value={value.effortMinutes ?? ""} onChange={event => update("effortMinutes", event.target.value === "" ? null : Number(event.target.value))}/></label>
         <label className="field">關聯目標（可多選）<select multiple value={value.objectiveIds.map(String)} onChange={event => update("objectiveIds", Array.from(event.target.selectedOptions, option => Number(option.value)))}>
             {goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
         </select></label>
-        {metrics.map(metric => <label className="field" key={metric.id}>{metric.name}（{metric.unit}）
+        {metrics.length > 0 && <details><summary>量測數值（選填）</summary>{metrics.map(metric => <label className="field" key={metric.id}>{metric.name}（{metric.unit}）
             <input type="number" step="any" value={value.measurements.find(log => log.metricId === metric.id)?.value ?? ""} onChange={event => {
                 const remaining = value.measurements.filter(log => log.metricId !== metric.id);
                 update("measurements", event.target.value === "" ? remaining : [...remaining, { metricId: metric.id, value: Number(event.target.value) }]);
             }}/>
-        </label>)}
+        </label>)}</details>}
         {error && <Notice error>{error}</Notice>}
         <div className="goal-actions"><button type="button" onClick={onCancel}>取消</button><button type="button" className="primary" onClick={save}>儲存執行記錄</button></div>
     </fieldset>;
