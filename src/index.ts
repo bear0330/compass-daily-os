@@ -1,3 +1,6 @@
+import { TimeBlockMigration } from "./infrastructure/TimeBlockMigration.ts";
+import { TimeBlockRepository } from "./infrastructure/TimeBlockRepository.ts";
+import { TimeBlockService } from "./application/TimeBlockService.ts";
 import { ChecklistMigration } from "./infrastructure/ChecklistMigration.ts";
 import { DurableObject } from "cloudflare:workers";
 import { WorkStateMigration } from "./infrastructure/WorkStateMigration.ts";
@@ -48,15 +51,17 @@ export class Workspace extends DurableObject<Env> {
         FocusDetailMigration.run(context.storage);
         WorkStateMigration.run(context.storage);
         ChecklistMigration.run(context.storage);
+        TimeBlockMigration.run(context.storage);
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const focus = new FocusService(new SQLiteFocusRepository(context.storage));
         const execution = new ExecutionService(new ExecutionRepository(context.storage), planning);
         const fields = new CustomFieldService(new CustomFieldRepository(context.storage));
-        const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields);
+        const timeBlocks = new TimeBlockService(new TimeBlockRepository(context.storage));
+        const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks);
 
         const access = new AccessService(new AccessRepository(context.storage));
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access);
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks);
     }
 
     async fetch(request: Request) {

@@ -1,3 +1,4 @@
+import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
@@ -121,6 +122,18 @@ export class HTTPClient {
     spacePath(spaceId: number, resource: string) {
         return "/api/v1/spaces/" + spaceId + "/" + resource;
     }
+    listTimeBlocks(spaceId: number, date: string) {
+        return this.request<TimeBlock[]>(this.spacePath(spaceId, "time-blocks/" + date));
+    }
+
+    saveTimeBlock(spaceId: number, date: string, input: TimeBlockInput, id?: number) {
+        return this.request<TimeBlock>(this.spacePath(spaceId, "time-blocks/" + date + (id === undefined ? "" : "/" + id)), id === undefined ? "POST" : "PUT", input);
+    }
+
+    deleteTimeBlock(spaceId: number, date: string, id: number) {
+        return this.request<{ id: number }>(this.spacePath(spaceId, "time-blocks/" + date + "/" + id), "DELETE");
+    }
+
     readFocus(spaceId: number, date: string) {
         return this.request<DailyFocusState>(this.spacePath(spaceId, "daily-focus/" + date));
     }

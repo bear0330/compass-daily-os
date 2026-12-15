@@ -1,3 +1,4 @@
+import type { TimeBlockService } from "./TimeBlockService.ts";
 import { Completion, EvaluationPeriod } from "../shared/ExecutionContracts.ts";
 import { reviewInputSchema, type ReviewPeriod, type ReviewSummary } from "../shared/ReviewContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
@@ -18,6 +19,7 @@ export class ReviewService {
         private readonly workspace: WorkspaceService,
         private readonly focus: FocusService,
         private readonly customFields: CustomFieldService,
+        private readonly timeBlocks: TimeBlockService,
     ) {}
 
     summary(spaceId: number, period: ReviewPeriod, date: string): ReviewSummary {
@@ -98,6 +100,7 @@ export class ReviewService {
             dailyEntries: dates.map(item => this.workspace.readDaily(spaceId, item.date)),
             compassGoals: dates.flatMap(item => this.execution.compassGoals(spaceId, item.date)),
             records, checkpoints,
+            timeBlocks: this.timeBlocks.list(spaceId, from, to),
             dailyFocus: [...focusDates].sort().map(day => ({ date: day, ...this.focus.read(spaceId, day) })).filter(item => item.focus || item.checkIns.length),
             resumePoints: this.focus.listResumePoints(spaceId),
             workStates: plan.goals.flatMap(goal => this.focus.listWorkStates(spaceId, goal.id)),

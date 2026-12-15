@@ -1,3 +1,4 @@
+import { timeBlockSchema } from "../shared/TimeBlockContracts.ts";
 import { z } from "zod";
 import { compassSchema, dailySchema } from "../shared/Contracts.ts";
 import { goalSchema, draftSchema, dimensionInputSchema, labelInputSchema, spaceInputSchema, focusSchema, checkInSchema } from "../shared/PlanningContracts.ts";
@@ -46,7 +47,7 @@ export class APIResponses {
         compasses: z.array(this.compass), spaceFields: assignmentsSchema, fieldSets: z.array(fieldSetSchema),
         plan: this.planning, draft: this.planning, versions: z.array(this.versionSnapshot), metrics: z.array(this.metric),
         dailyEntries: z.array(this.daily), compassGoals: z.array(this.compassGoal), records: z.array(this.execution),
-        checkpoints: z.array(this.checkpoint), dailyFocus: z.array(this.focusState.extend({ date: this.date })),
+        timeBlocks: z.array(timeBlockSchema), checkpoints: z.array(this.checkpoint), dailyFocus: z.array(this.focusState.extend({ date: this.date })),
         resumePoints: z.array(this.resumePoint), workStates: z.array(workStateSchema), reviews: z.array(this.reviewNote),
     });
 }

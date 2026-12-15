@@ -1,3 +1,5 @@
+import { TimeBlockAPI } from "./TimeBlockAPI.ts";
+import type { TimeBlockService } from "../application/TimeBlockService.ts";
 import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
@@ -23,7 +25,7 @@ import type { FocusService } from "../application/FocusService.ts";
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -72,6 +74,7 @@ export class WorkspaceAPI {
         CustomFieldAPI.register(routes, customFields);
         ReviewAPI.register(routes, review);
         AccessAPI.register(routes, access);
+        TimeBlockAPI.register(routes, timeBlocks);
 
         this.router.get("/api/openapi.json", context => context.json(routes.document()));
 
