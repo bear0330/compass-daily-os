@@ -1,3 +1,4 @@
+import { ActionContinuationMigration } from "./infrastructure/ActionContinuationMigration.ts";
 import { DailyComparisonService } from "./application/DailyComparisonService.ts";
 import { TimeBlockMigration } from "./infrastructure/TimeBlockMigration.ts";
 import { TimeBlockRepository } from "./infrastructure/TimeBlockRepository.ts";
@@ -53,6 +54,7 @@ export class Workspace extends DurableObject<Env> {
         WorkStateMigration.run(context.storage);
         ChecklistMigration.run(context.storage);
         TimeBlockMigration.run(context.storage);
+        ActionContinuationMigration.run(context.storage);
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const focus = new FocusService(new SQLiteFocusRepository(context.storage));

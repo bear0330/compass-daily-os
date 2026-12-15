@@ -1,3 +1,4 @@
+import { actionWorkSchema } from "../shared/ActionContracts.ts";
 import { timeBlockSchema } from "../shared/TimeBlockContracts.ts";
 import { z } from "zod";
 import { compassSchema, dailySchema } from "../shared/Contracts.ts";
@@ -24,7 +25,7 @@ export class APIResponses {
     static readonly daily = z.object({ ...dailySchema.shape, id: this.id.nullable(), date: this.date });
     static readonly dailyIndex = z.object({ id: this.id, date: this.date });
     static readonly metric = metricInputSchema.extend({ id: this.id });
-    static readonly execution = z.object({ ...executionInputSchema.shape, id: this.id, createdAt: this.timestamp, effortMinutes: z.number().int().nullable(), isCheckIn: z.boolean(), checklist: z.boolean(), dailyObjectiveId: this.id.nullable() });
+    static readonly execution = z.object({ ...executionInputSchema.shape, id: this.id, createdAt: this.timestamp, effortMinutes: z.number().int().nullable(), isCheckIn: z.boolean(), checklist: z.boolean(), dailyObjectiveId: this.id.nullable(), work: actionWorkSchema.nullable().optional(), continuedFrom: this.date.nullable().optional() });
     static readonly compassGoal = compassGoalInputSchema.extend({ id: this.id });
     static readonly compassExecution = compassExecutionSchema;
     static readonly achievement = z.object({ target: targetSchema, actual: z.number().nullable(), count: z.number().int().nonnegative(), from: this.date, to: this.date, unit: z.string(), status: z.enum(AchievementStatus) });

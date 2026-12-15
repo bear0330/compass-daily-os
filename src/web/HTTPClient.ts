@@ -1,3 +1,4 @@
+import type { ActionWorkInput, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
@@ -180,6 +181,18 @@ export class HTTPClient {
 
     deleteExecution(spaceId: number, id: number) {
         return this.request(this.spacePath(spaceId, "execution-records/" + id), "DELETE");
+    }
+
+    listContinuations(spaceId: number, date: string, sourceDate: string) {
+        return this.request<ContinuationCandidate[]>(this.spacePath(spaceId, "action-continuations") + "?" + new URLSearchParams({ date, source_date: sourceDate }));
+    }
+
+    continueActions(spaceId: number, input: ContinuationInput) {
+        return this.request<ExecutionRecord[]>(this.spacePath(spaceId, "action-continuations"), "POST", input);
+    }
+
+    saveActionWork(spaceId: number, id: number, input: ActionWorkInput) {
+        return this.request<ExecutionRecord>(this.spacePath(spaceId, "execution-records/" + id + "/work-state"), "PUT", input);
     }
 
     listExecutions(spaceId: number, from: string, to: string, objectiveId?: number) {

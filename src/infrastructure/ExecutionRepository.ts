@@ -1,3 +1,5 @@
+import { ContinuationKind, type ActionWork, type ActionWorkInput, type ContinuationCandidate } from "../shared/ActionContracts.ts";
+import { WorkStatus } from "../shared/FocusContracts.ts";
 import { Completion, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
 
@@ -90,7 +92,7 @@ export class ExecutionRepository {
         const objectiveIds = this.sql.exec<{ id: number }>("SELECT objective_id AS id FROM execution_objective WHERE execution_record_id=? ORDER BY id", row.id).toArray().map(item => item.id);
         const measurements = this.sql.exec<{ metricId: number; value: number }>("SELECT metric_id AS metricId,value FROM metric_log WHERE execution_record_id=? ORDER BY id", row.id).toArray();
         const compassItemIds = this.sql.exec<{ id: number }>("SELECT c.compass_item_id AS id FROM compass_execution x JOIN compass_entry c ON c.id=x.compass_entry_id WHERE x.execution_record_id=? ORDER BY x.id", row.id).toArray().map(item => item.id);
-        return { ...row, isCheckIn: Boolean(row.isCheckIn), checklist: Boolean(row.checklist), objectiveIds, measurements, compassItemIds };
+        return { ...row, isCheckIn: Boolean(row.isCheckIn), checklist: Boolean(row.checklist), objectiveIds, measurements, compassItemIds, work: this.actionWork(row.id), continuedFrom: this.sql.exec<{ date: string }>("SELECT source_date AS date FROM action_continuation WHERE execution_record_id=? ORDER BY id DESC LIMIT 1", row.id).toArray()[0]?.date ?? null };
     }
 
     list(spaceId: number, from: string, to: string, objectiveId?: number) {
@@ -100,47 +102,119 @@ export class ExecutionRepository {
     }
 
     save(spaceId: number, value: ExecutionInput, id?: number) {
+        return this.storage.transactionSync(() => this.saveRecord(spaceId, value, id));
+    }
+
+    private saveRecord(spaceId: number, value: ExecutionInput, id?: number) {
+        const linkedGoal = id === undefined ? undefined : this.sql.exec<{ goalId: number | null }>("SELECT daily_objective_id AS goalId FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0]?.goalId;
+        const objectiveIds = new Set(value.objectiveIds);
+        if (linkedGoal != null) {
+            objectiveIds.add(linkedGoal);
+        }
+        for (const objectiveId of objectiveIds) {
+            this.requireObjective(spaceId, objectiveId);
+        }
+        const metrics = new Set(this.listMetrics(spaceId).map(metric => metric.id));
+        if (value.measurements.some(log => !metrics.has(log.metricId))) {
+            throw new RangeError("Metric not found in space");
+        }
+
+        const now = new Date().toISOString();
+        let recordId: number;
+        if (id !== undefined) {
+            if (!this.sql.exec("SELECT id FROM execution_record WHERE id=? AND space_id=? AND NOT EXISTS(SELECT 1 FROM check_in WHERE execution_record_id=execution_record.id)", id, spaceId).toArray().length) {
+                throw new RangeError("Editable execution record not found");
+            }
+            this.sql.exec("UPDATE execution_record SET business_date=?,title=?,content=?,completion=?,checklist=?,human_effort_minutes=?,updated_at=? WHERE id=?", value.date, value.title, value.content, value.completion, Number(value.checklist ?? false), value.effortMinutes ?? null, now, id);
+            recordId = id;
+            const work = this.actionWork(id);
+            if (work && (value.completion === Completion.Done) !== (work.status === WorkStatus.Completed)) {
+                this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, value.completion === Completion.Done ? WorkStatus.Completed : WorkStatus.Ready, work.note, work.nextAction, work.reference, now);
+            }
+            for (const table of ["execution_objective", "metric_log", "compass_execution"]) {
+                this.sql.exec("DELETE FROM " + table + " WHERE execution_record_id=?", id);
+            }
+        } else {
+            recordId = this.sql.exec<{ id: number }>("INSERT INTO execution_record(space_id,business_date,title,content,completion,checklist,human_effort_minutes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id", spaceId, value.date, value.title, value.content, value.completion, Number(value.checklist ?? false), value.effortMinutes ?? null, now, now).one().id;
+        }
+
+        for (const objectiveId of objectiveIds) {
+            this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?)", recordId, objectiveId);
+        }
+        for (const log of value.measurements) {
+            this.sql.exec("INSERT INTO metric_log(execution_record_id,metric_id,value) VALUES (?,?,?)", recordId, log.metricId, log.value);
+        }
+        for (const itemId of new Set(value.compassItemIds)) {
+            const entryId = this.ensureCompassEntry(spaceId, value.date, itemId);
+            this.sql.exec("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?)", entryId, recordId);
+        }
+
+        return this.list(spaceId, value.date, value.date).find(record => record.id === recordId)!;
+    }
+
+    private actionWork(id: number) {
+        return this.sql.exec<ActionWork>("SELECT id,status,note,next_action AS nextAction,reference,created_at AS createdAt FROM execution_work_state WHERE execution_record_id=? ORDER BY id DESC LIMIT 1", id).toArray()[0] ?? null;
+    }
+
+    saveActionWork(spaceId: number, id: number, input: ActionWorkInput) {
         return this.storage.transactionSync(() => {
-            const linkedGoal = id === undefined ? undefined : this.sql.exec<{ goalId: number | null }>("SELECT daily_objective_id AS goalId FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0]?.goalId;
-            const objectiveIds = new Set(value.objectiveIds);
-            if (linkedGoal != null) {
-                objectiveIds.add(linkedGoal);
-            }
-            for (const objectiveId of objectiveIds) {
-                this.requireObjective(spaceId, objectiveId);
-            }
-            const metrics = new Set(this.listMetrics(spaceId).map(metric => metric.id));
-            if (value.measurements.some(log => !metrics.has(log.metricId))) {
-                throw new RangeError("Metric not found in space");
+            const record = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=? AND checklist=1", id, spaceId).toArray()[0];
+            if (!record) {
+                throw new RangeError("Checklist action not found");
             }
 
             const now = new Date().toISOString();
-            let recordId: number;
-            if (id !== undefined) {
-                if (!this.sql.exec("SELECT id FROM execution_record WHERE id=? AND space_id=? AND NOT EXISTS(SELECT 1 FROM check_in WHERE execution_record_id=execution_record.id)", id, spaceId).toArray().length) {
-                    throw new RangeError("Editable execution record not found");
-                }
-                this.sql.exec("UPDATE execution_record SET business_date=?,title=?,content=?,completion=?,checklist=?,human_effort_minutes=?,updated_at=? WHERE id=?", value.date, value.title, value.content, value.completion, Number(value.checklist ?? false), value.effortMinutes ?? null, now, id);
-                recordId = id;
-                for (const table of ["execution_objective", "metric_log", "compass_execution"]) {
-                    this.sql.exec("DELETE FROM " + table + " WHERE execution_record_id=?", id);
-                }
-            } else {
-                recordId = this.sql.exec<{ id: number }>("INSERT INTO execution_record(space_id,business_date,title,content,completion,checklist,human_effort_minutes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id", spaceId, value.date, value.title, value.content, value.completion, Number(value.checklist ?? false), value.effortMinutes ?? null, now, now).one().id;
+            this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, input.status, input.note, input.nextAction, input.reference, now);
+            this.sql.exec("UPDATE execution_record SET completion=?,updated_at=? WHERE id=?", input.status === WorkStatus.Completed ? Completion.Done : null, now, id);
+            return this.list(spaceId, record.date, record.date).find(item => item.id === id)!;
+        });
+    }
+
+    continuationCandidates(spaceId: number, sourceDate: string, date: string, goals: GoalSnapshot[]) {
+        const records = this.list(spaceId, sourceDate, sourceDate);
+        const links = this.listCompassGoals(spaceId, sourceDate);
+        const imported = this.sql.exec<{ kind: number; id: number }>("SELECT source_kind AS kind,source_id AS id FROM action_continuation WHERE space_id=? AND source_date=? AND target_date=?", spaceId, sourceDate, date).toArray();
+        const candidates: ContinuationCandidate[] = records.filter(record => record.checklist && record.completion !== Completion.Done).map(record => ({
+            kind: ContinuationKind.Action, sourceId: record.id, title: record.title || "今日行動", sourceDate, itemIds: record.compassItemIds,
+            objectiveIds: record.objectiveIds, work: record.work ?? null, previousContent: record.content,
+        }));
+
+        for (const goal of goals) {
+            const related = records.filter(record => record.objectiveIds.includes(goal.id));
+            if (related.some(record => record.completion === Completion.Done) || related.some(record => record.checklist && (record.dailyObjectiveId === goal.id || record.title === goal.title))) {
+                continue;
+            }
+            candidates.push({ kind: ContinuationKind.Goal, sourceId: goal.id, title: goal.title, sourceDate,
+                itemIds: links.filter(link => link.objectiveId === goal.id).map(link => link.itemId), objectiveIds: [goal.id], work: null, previousContent: "" });
+        }
+
+        return candidates.filter(candidate => !imported.some(item => item.kind === candidate.kind && item.id === candidate.sourceId));
+    }
+
+    continueAction(spaceId: number, date: string, candidate: ContinuationCandidate) {
+        return this.storage.transactionSync(() => {
+            const existing = this.sql.exec<{ id: number }>("SELECT execution_record_id AS id FROM action_continuation WHERE space_id=? AND target_date=? AND source_date=? AND source_kind=? AND source_id=?", spaceId, date, candidate.sourceDate, candidate.kind, candidate.sourceId).toArray()[0];
+            if (existing) {
+                return this.list(spaceId, date, date).find(record => record.id === existing.id)!;
             }
 
-            for (const objectiveId of objectiveIds) {
-                this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?)", recordId, objectiveId);
+            const source = candidate.kind === ContinuationKind.Action ? this.list(spaceId, candidate.sourceDate, candidate.sourceDate).find(record => record.id === candidate.sourceId && record.checklist && record.completion !== Completion.Done) : undefined;
+            if (candidate.kind === ContinuationKind.Action && !source) {
+                throw new RangeError("Unfinished action not found");
             }
-            for (const log of value.measurements) {
-                this.sql.exec("INSERT INTO metric_log(execution_record_id,metric_id,value) VALUES (?,?,?)", recordId, log.metricId, log.value);
+            const record = this.saveRecord(spaceId, { date, title: candidate.title, content: "", checklist: true, completion: null, effortMinutes: null,
+                objectiveIds: candidate.objectiveIds, measurements: [], compassItemIds: candidate.itemIds });
+            if (source?.dailyObjectiveId != null) {
+                this.sql.exec("UPDATE execution_record SET daily_objective_id=? WHERE id=?", source.dailyObjectiveId, record.id);
             }
-            for (const itemId of new Set(value.compassItemIds)) {
-                const entryId = this.ensureCompassEntry(spaceId, value.date, itemId);
-                this.sql.exec("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?)", entryId, recordId);
+            if (candidate.work || candidate.previousContent) {
+                const work = candidate.work;
+                this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", record.id,
+                    work?.status === WorkStatus.Completed ? WorkStatus.Ready : work?.status ?? WorkStatus.Ready,
+                    [work?.note, candidate.previousContent].filter(Boolean).join("\n").slice(0, 20000), work?.nextAction ?? "", work?.reference ?? "", new Date().toISOString());
             }
-
-            return this.list(spaceId, value.date, value.date).find(record => record.id === recordId)!;
+            this.sql.exec("INSERT INTO action_continuation(space_id,source_date,target_date,source_kind,source_id,execution_record_id) VALUES (?,?,?,?,?,?)", spaceId, candidate.sourceDate, date, candidate.kind, candidate.sourceId, record.id);
+            return this.list(spaceId, date, date).find(item => item.id === record.id)!;
         });
     }
 

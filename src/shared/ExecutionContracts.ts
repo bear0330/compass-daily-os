@@ -1,3 +1,4 @@
+import type { ActionWork } from "./ActionContracts.ts";
 import { z } from "zod";
 
 const id = z.number().int().positive();
@@ -50,7 +51,7 @@ export const executionInputSchema = z.object({
     compassItemIds: z.array(id).max(100),
 }).refine(value => Boolean(value.title.trim() || value.content.trim() || value.completion !== null || value.measurements.length || value.effortMinutes != null), "Record an actual event");
 export type ExecutionInput = z.infer<typeof executionInputSchema>;
-export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean; checklist: boolean; dailyObjectiveId: number | null };
+export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean; checklist: boolean; dailyObjectiveId: number | null; work?: ActionWork | null; continuedFrom?: string | null };
 export const compassGoalInputSchema = z.object({ date: z.iso.date(), itemId: id, objectiveId: id });
 export const compassExecutionSchema = z.object({ itemId: id, executionId: id });
 export type CompassGoal = z.infer<typeof compassGoalInputSchema> & { id: number };

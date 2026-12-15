@@ -1,3 +1,5 @@
+import { actionWorkInputSchema, continuationInputSchema } from "../shared/ActionContracts.ts";
+import { z } from "zod";
 import { executionInputSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema, type Metric, type Target } from "../shared/ExecutionContracts.ts";
 import { AchievementEvaluator } from "../domain/AchievementEvaluator.ts";
 import { ExecutionRepository } from "../infrastructure/ExecutionRepository.ts";
@@ -48,6 +50,31 @@ export class ExecutionService {
 
     save(spaceId: number, input: unknown, id?: number) {
         return this.repository.save(spaceId, executionInputSchema.parse(input), id);
+    }
+
+    actionWork(spaceId: number, id: number, input: unknown) {
+        return this.repository.saveActionWork(spaceId, id, actionWorkInputSchema.parse(input));
+    }
+
+    continuations(spaceId: number, date: string, sourceDate: string) {
+        z.iso.date().parse(date);
+        z.iso.date().parse(sourceDate);
+        if (sourceDate >= date) {
+            throw new RangeError("Source date must precede target date");
+        }
+        const linked = new Set(this.compassGoals(spaceId, sourceDate).map(link => link.objectiveId));
+        const scheduled = new Set(this.schedule(spaceId, sourceDate).filter(goal => goal.scale === Scale.Day && goal.period === sourceDate).map(goal => goal.id));
+        const goals = this.planning.read(spaceId, false).goals.filter(goal => linked.has(goal.id) || scheduled.has(goal.id));
+        return this.repository.continuationCandidates(spaceId, sourceDate, date, goals);
+    }
+
+    continueActions(spaceId: number, input: unknown) {
+        const value = continuationInputSchema.parse(input);
+        const candidates = this.continuations(spaceId, value.date, value.sourceDate);
+        return value.choices.flatMap(choice => {
+            const candidate = candidates.find(item => item.kind === choice.kind && item.sourceId === choice.sourceId);
+            return candidate ? [this.repository.continueAction(spaceId, value.date, candidate)] : [];
+        });
     }
 
     schedule(spaceId: number, date: string) {
