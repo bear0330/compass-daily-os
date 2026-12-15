@@ -13,6 +13,12 @@ on:
       - src/web/AccessPanel.tsx
       - package.json
       - src/application/AccessService.ts
+      - src/application/FocusService.ts
+      - src/api/FocusAPI.ts
+      - src/infrastructure/FocusRepository.ts
+      - src/infrastructure/CheckpointMigration.ts
+      - src/shared/FocusContracts.ts
+      - src/shared/AccessContracts.ts
       - src/domain/AccessPolicy.ts
       - .github/workflows/prototype-check.yml
 permissions:

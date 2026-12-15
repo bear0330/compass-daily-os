@@ -68,19 +68,64 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const tools = await assistant.tools();
         expect(tools, "Planning and execution tools should be discoverable").toContain("compass_daily_focus");
         expect(tools, "Unapproved journal tools must not be exposed").not.toContain("compass_daily_entry");
+        expect(tools, "Read-only token must not expose checkpoint writes").not.toContain("compass_schedule_checkpoint");
 
-        expect((await assistant.read("compass_objectives")).goals.map((goal: { title: string }) => goal.title), "Remote assistant sees published business goals").toContain("Publish service introduction");
-        const remoteFocus = await assistant.read("compass_daily_focus", { date });
+        expect((await assistant.call("compass_objectives")).goals.map((goal: { title: string }) => goal.title), "Remote assistant sees published business goals").toContain("Publish service introduction");
+        const remoteFocus = await assistant.call("compass_daily_focus", { date });
         expect(remoteFocus.checkIns[0].outcome, "MCP reads the persisted browser check-in").toBe("Outline completed");
 
         const unauthorized = await request.get("/api/v1/spaces/" + personalId + "/objectives", { headers: { Authorization: "Bearer " + token } });
         expect(unauthorized.status(), "Assistant cannot read another space").toBe(401);
+
+        const denied = await request.put("/api/v1/spaces/" + businessId + "/daily-focus/" + date + "/checkpoint", {
+            headers: { Authorization: "Bearer " + token },
+            data: { focusId: remoteFocus.focus.id, expectedCheckpointId: null, dueAt: new Date(Date.now() + 3600000).toISOString(), reason: "Follow up" },
+        });
+        expect(denied.status(), "Read-only credentials must not schedule checkpoints through HTTP").toBe(401);
 
         await settings.revokeAssistantToken("Scenario assistant");
         const revoked = await request.post(endpoint.href, { headers: { ...headers, Authorization: "Bearer " + token }, data: init });
         expect(revoked.status(), "Revocation prevents further MCP requests").toBe(401);
     } finally {
         await assistant.close();
+    }
+
+    const schedulingToken = await settings.issueAssistantToken("Checkpoint assistant", "企業", true);
+    const scheduler = new RemoteMCPClient(endpoint, schedulingToken);
+    try {
+        await scheduler.connect();
+        expect(await scheduler.tools(), "Explicit permission enables checkpoint scheduling").toContain("compass_schedule_checkpoint");
+
+        const original = await scheduler.call("compass_daily_focus", { date });
+        const firstAt = new Date(Date.now() + 3600000).toISOString();
+        const first = await scheduler.call("compass_schedule_checkpoint", { date, focusId: original.focus.id, expectedCheckpointId: null, dueAt: firstAt, reason: "Review the completed outline" });
+        const nextAt = new Date(Date.now() + 1800000).toISOString();
+        const next = await scheduler.call("compass_schedule_checkpoint", { date, focusId: original.focus.id, expectedCheckpointId: first.id, dueAt: nextAt, reason: "Shorter follow-up after progress review" });
+        await scheduler.expectRejected("compass_schedule_checkpoint", { date, focusId: original.focus.id, expectedCheckpointId: first.id, dueAt: firstAt, reason: "Stale assistant decision" });
+
+        const latest = await scheduler.call("compass_daily_focus", { date });
+        expect(latest.focus, "Checkpoint changes must not rewrite the owner's commitment").toEqual({ ...original.focus, checkpointAt: nextAt });
+        expect(latest.checkIns, "Assistant must not fabricate check-ins").toEqual(original.checkIns);
+        const history = await scheduler.call("compass_checkpoints", { from: date, to: date });
+        expect(history.find((item: { id: number }) => item.id === first.id).status, "Previous checkpoint remains cancelled in history").toBe(3);
+        expect(history.find((item: { id: number }) => item.id === next.id), "New checkpoint records the source and reason").toMatchObject({ dueAt: nextAt, status: 1, replacesCheckpointId: first.id, reason: "Shorter follow-up after progress review", assistantTokenName: "Checkpoint assistant" });
+
+        const forbidden = await request.put("/api/v1/spaces/" + businessId + "/daily-focus/" + date, { headers: { Authorization: "Bearer " + schedulingToken }, data: { ...original.focus, outcome: "Unauthorized replacement" } });
+        expect([401, 403], "Scheduling permission cannot replace the focus").toContain(forbidden.status());
+        const crossSpace = await request.put("/api/v1/spaces/" + personalId + "/daily-focus/" + date + "/checkpoint", { headers: { Authorization: "Bearer " + schedulingToken }, data: { focusId: original.focus.id, expectedCheckpointId: next.id, dueAt: firstAt, reason: "Wrong space" } });
+        expect(crossSpace.status(), "Scheduling permission is space-scoped").toBe(401);
+
+        await page.getByRole("button", { name: "今日", exact: true }).click();
+        await expect(page.locator("#focus-next-checkpoint"), "Owner sees the assistant's new checkpoint").not.toHaveText("未安排");
+        await page.getByText("檢查點紀錄", { exact: false }).click();
+        await expect(page.getByText("Shorter follow-up after progress review", { exact: false })).toBeVisible();
+
+        await settings.open("外部助理");
+        await settings.revokeAssistantToken("Checkpoint assistant");
+        const revoked = await request.put("/api/v1/spaces/" + businessId + "/daily-focus/" + date + "/checkpoint", { headers: { Authorization: "Bearer " + schedulingToken }, data: { focusId: original.focus.id, expectedCheckpointId: next.id, dueAt: firstAt, reason: "Revoked access" } });
+        expect(revoked.status(), "Revoked scheduling credentials cannot mutate checkpoints").toBe(401);
+    } finally {
+        await scheduler.close();
     }
 
     await settings.open("外觀與主題");

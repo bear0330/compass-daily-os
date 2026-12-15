@@ -88,12 +88,15 @@ export class SettingsPage {
         await this.page.getByRole("button", { name: section, exact: true }).click();
     }
 
-    async issueAssistantToken(name: string, space: string) {
+    async issueAssistantToken(name: string, space: string, scheduleCheckpoints = false) {
         await this.open("外部助理");
 
         await this.page.locator("#assistant-name").fill(name);
         await this.page.locator("#assistant-space").selectOption({ label: space });
-        await this.page.getByRole("button", { name: "建立唯讀憑證" }).click();
+        if (scheduleCheckpoints) {
+            await this.page.getByLabel("調整下一次檢查時刻").check();
+        }
+        await this.page.getByRole("button", { name: "建立憑證", exact: true }).click();
 
         const field = this.page.locator("#assistant-token");
         await expect(field, "Owner should receive a new assistant credential").toBeVisible();

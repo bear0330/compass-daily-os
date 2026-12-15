@@ -15,7 +15,7 @@ export class RemoteMCPClient {
         return (await this.client.listTools()).tools.map(tool => tool.name);
     }
 
-    async read(name: string, args: Record<string, unknown> = {}) {
+    async call(name: string, args: Record<string, unknown> = {}) {
         const result = await this.client.callTool({ name, arguments: args });
         expect(result.isError, "Authorized MCP tool should succeed: " + name).not.toBe(true);
 
@@ -25,6 +25,11 @@ export class RemoteMCPClient {
         }
 
         return JSON.parse(content.text);
+    }
+
+    async expectRejected(name: string, args: Record<string, unknown>) {
+        const result = await this.client.callTool({ name, arguments: args });
+        expect(result.isError, "Stale checkpoint update must be rejected").toBe(true);
     }
 
     async close() {
