@@ -43,6 +43,7 @@ export class Workspace extends DurableObject<Env> {
 
     constructor(context: DurableObjectState, env: Env) {
         super(context, env);
+
         Migration.run(context.storage);
         PlanningMigration.run(context.storage);
         SpaceJournalMigration.run(context.storage);
@@ -56,6 +57,7 @@ export class Workspace extends DurableObject<Env> {
         ChecklistMigration.run(context.storage);
         TimeBlockMigration.run(context.storage);
         ActionContinuationMigration.run(context.storage);
+
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const focus = new FocusService(new SQLiteFocusRepository(context.storage));
@@ -63,16 +65,15 @@ export class Workspace extends DurableObject<Env> {
         const fields = new CustomFieldService(new CustomFieldRepository(context.storage));
         const timeBlocks = new TimeBlockService(new TimeBlockRepository(context.storage));
         const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks);
-
         const comparison = new DailyComparisonService(timeBlocks, execution, focus);
         const access = new AccessService(new AccessRepository(context.storage));
+
         this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison);
     }
 
     async fetch(request: Request) {
         return this.api.router.fetch(request);
     }
-
 }
 
 export default {

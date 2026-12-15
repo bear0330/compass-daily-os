@@ -28,7 +28,9 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         if (data.focus?.objectiveId === goal.id) {
             return;
         }
+
         await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
+
         setFocusSelectionRevision(previous => previous + 1);
         data.refresh();
         onExecutionChanged();
@@ -39,6 +41,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         if (!goal) {
             return;
         }
+
         setCoreBusy(true);
         setCoreError("");
         try {

@@ -63,6 +63,7 @@ export class FocusPage {
         await this.page.getByRole("button", { name: "☆ 選擇核心目標" }).click();
         await this.page.locator("#core-objective").selectOption({ label: "Publish service introduction" });
         await this.page.getByRole("button", { name: "設為核心目標", exact: true }).click();
+
         await this.page.getByRole("button", { name: "調整今日安排" }).click();
         await this.page.locator("#focus-outcome").fill(outcome);
         await this.page.getByLabel("時間預算（小時）").fill("3");
@@ -89,9 +90,11 @@ export class SettingsPage {
 
     async issueAssistantToken(name: string, space: string) {
         await this.open("外部助理");
+
         await this.page.locator("#assistant-name").fill(name);
         await this.page.locator("#assistant-space").selectOption({ label: space });
         await this.page.getByRole("button", { name: "建立唯讀憑證" }).click();
+
         const field = this.page.locator("#assistant-token");
         await expect(field, "Owner should receive a new assistant credential").toBeVisible();
         const token = await field.inputValue();

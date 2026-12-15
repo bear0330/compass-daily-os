@@ -22,10 +22,12 @@ export class RemoteMCP {
             responseMode: "json",
         });
         const response = await handler(request, env, context);
+
         const result = new Response(response.body, response);
         result.headers.set("Cache-Control", "no-store");
         return result;
     }
+
     private static unauthorized() {
         return new Response("Authentication required", {
             status: 401,

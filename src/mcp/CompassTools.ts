@@ -19,21 +19,26 @@ export class CompassTools {
 
         this.register(server, "compass_objectives", "Read current published goals, labels, dates, parent links and version IDs.", empty, "objectives");
         this.register(server, "compass_plan_version", "Read an immutable published planning collection version.", z.object({ versionId: id }), "plan-versions/:versionId");
+
         this.register(server, "compass_daily_focus", "Read a date's core goal, time budget, check-ins and next check time.", dateInput, "daily-focus/:date");
         this.register(server, "compass_time_blocks", "Read planned PDCA P time blocks in Taipei local minutes after midnight.", dateInput, "time-blocks/:date");
         this.register(server, "compass_daily_comparison", "Read PDCA D: time allocation versus execution, check-ins and pending work.", dateInput, "daily-comparison/:date");
         this.register(server, "compass_checkpoints", "Read checkpoints in an inclusive business date range.", range, "checkpoints", input => input);
+
         this.register(server, "compass_action_continuations", "Read unfinished actions available to continue from an earlier business date.", z.object({ date, sourceDate: date }), "action-continuations", input => ({ date: input.date, source_date: input.sourceDate }));
         this.register(server, "compass_work_states", "Read current goal work states or history for a specific goal.", z.object({ objectiveId: id.optional() }), "work-states", input => ({ objective_id: input.objectiveId }));
         this.register(server, "compass_resume_points", "Read recovery points and next actions.", empty, "resume-points");
+
         this.register(server, "compass_execution_records", "Read execution events in an inclusive date range, optionally filtered by goal.", range.safeExtend({ objectiveId: id.optional() }), "execution-records", ({ objectiveId, ...dates }) => ({ ...dates, objective_id: objectiveId }));
         this.register(server, "compass_metrics", "Read measurement definitions and units.", empty, "metrics");
         this.register(server, "compass_schedule", "Read planned execution for a business date.", dateInput, "execution-schedule", input => input);
         this.register(server, "compass_achievement", "Evaluate a goal against current or specified published rules.", z.object({ objectiveId: id, date, versionId: id.optional() }), "objectives/:objectiveId/achievement", input => ({ date: input.date, version_id: input.versionId }));
+
         this.register(server, "compass_daily_entry", "Read a date's journal, compass reflections and PDCA notes.", dateInput, "daily-entries/:date");
         this.register(server, "compass_daily_entry_dates", "List dates with saved journal entries; end date is exclusive.", range.refine(value => value.from < value.to), "daily-entries", input => ({ ...input, limit: 366 }));
         this.register(server, "compass_compasses", "Read compass definitions and cell labels.", empty, "compasses");
         this.register(server, "compass_compass_goals", "Read goal references in the nine-grid for a date.", dateInput, "compass-goals", input => input);
+
         this.register(server, "compass_review", "Read day, week, month, quarter or year review using period 1, 2, 3, 4 or 5.", z.object({ date, period: z.enum(ReviewPeriod) }), "period-reviews", input => input);
         this.register(server, "compass_custom_fields", "Read explicitly authorized private space custom field assignments.", empty, "custom-fields");
 
