@@ -1,26 +1,28 @@
 /* Theme tokens are the only palette and typography source. */
 :root, :root[data-theme="atlas"] {
     color-scheme: light;
-    --paper: #f7f8f6;
+    --paper: #ffffff;
     --surface: #ffffff;
-    --ink: #183042;
-    --muted: #526879;
-    --line: #dbe2df;
-    --accent: #176b68;
-    --accent-hover: #10524f;
-    --accent-soft: #dcefeb;
-    --focus: #197a85;
+    --ink: #232323;
+    --muted: #737373;
+    --line: #e8e8e8;
+    --accent: #343434;
+    --accent-hover: #111111;
+    --accent-soft: #f5f5f5;
+    --focus: #777777;
     --error: #a12c3c;
     --white: #ffffff;
     --header: #ffffff;
-    --header-ink: #183042;
-    --header-muted: #526879;
-    --hero: #d9e8e9;
-    --grid-line: #d1dce2;
-    --shadow: 0 5px 20px #1b394b12;
+    --header-ink: #232323;
+    --header-muted: #737373;
+    --hero: #fafafa;
+    --grid-line: #e3e3e3;
+    --shadow: 0 12px 40px #0000000d;
     --font: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
     --display-font: "Noto Serif TC Variable", "Songti TC", "PMingLiU", Georgia, serif;
-    --radius: 10px;
+    --radius: 12px;
+    --star: #a66a16;
+    --modal-overlay: #17171755;
     --max-width: 1320px;
 }
 :root[data-theme="paper"] {
@@ -60,4 +62,6 @@
     --hero: #203a47;
     --grid-line: #34495b;
     --shadow: 0 6px 22px #00000030;
+    --star: #f0c576;
+    --modal-overlay: #00000088;
 }
