@@ -1,3 +1,4 @@
+import { ChecklistMigration } from "./infrastructure/ChecklistMigration.ts";
 import { DurableObject } from "cloudflare:workers";
 import { WorkStateMigration } from "./infrastructure/WorkStateMigration.ts";
 import { FocusDetailMigration } from "./infrastructure/FocusDetailMigration.ts";
@@ -46,6 +47,7 @@ export class Workspace extends DurableObject<Env> {
         AccessMigration.run(context.storage);
         FocusDetailMigration.run(context.storage);
         WorkStateMigration.run(context.storage);
+        ChecklistMigration.run(context.storage);
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const focus = new FocusService(new SQLiteFocusRepository(context.storage));

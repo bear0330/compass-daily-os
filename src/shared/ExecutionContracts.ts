@@ -43,13 +43,14 @@ export const executionInputSchema = z.object({
     title: z.string().max(120),
     content: z.string().max(20000),
     completion: z.enum(Completion).nullable(),
+    checklist: z.boolean().optional(),
     effortMinutes: z.number().int().min(0).max(1440).nullable().optional(),
     objectiveIds: z.array(id).max(100),
     measurements: z.array(z.object({ metricId: id, value: z.number() })).max(100),
     compassItemIds: z.array(id).max(100),
 }).refine(value => Boolean(value.title.trim() || value.content.trim() || value.completion !== null || value.measurements.length || value.effortMinutes != null), "Record an actual event");
 export type ExecutionInput = z.infer<typeof executionInputSchema>;
-export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean };
+export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean; checklist: boolean; dailyObjectiveId: number | null };
 export const compassGoalInputSchema = z.object({ date: z.iso.date(), itemId: id, objectiveId: id });
 export const compassExecutionSchema = z.object({ itemId: id, executionId: id });
 export type CompassGoal = z.infer<typeof compassGoalInputSchema> & { id: number };

@@ -1,3 +1,4 @@
+import { Scale, type QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { PlanningRepository } from "../application/PlanningService.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { CustomFieldRepository, AssignmentScope } from "./CustomFieldRepository.ts";
@@ -113,6 +114,42 @@ export class SQLitePlanningRepository implements PlanningRepository {
     allocateGoal(spaceId: number) {
         this.requireSpace(spaceId);
         return this.sql.exec<{ id: number }>("INSERT INTO objective(space_id,title,description) VALUES (?,'','') RETURNING id", spaceId).one().id;
+    }
+
+    createDailyGoal(spaceId: number, value: QuickGoalInput) {
+        return this.storage.transactionSync(() => {
+            const published = this.read(spaceId, false);
+            const draft = this.read(spaceId);
+            const record = value.executionId === undefined ? undefined : this.sql.exec<{ id: number; goalId: number | null }>("SELECT id,daily_objective_id AS goalId FROM execution_record WHERE id=? AND space_id=? AND business_date=? AND checklist=1", value.executionId, spaceId, value.date).toArray()[0];
+            if (value.executionId !== undefined && !record) {
+                throw new RangeError("Checklist action not found");
+            }
+            if (record?.goalId) {
+                const existing = published.goals.find(goal => goal.id === record.goalId);
+                if (existing) {
+                    return existing;
+                }
+            }
+            if (value.parentId !== null && (!published.goals.some(goal => goal.id === value.parentId) || !draft.goals.some(goal => goal.id === value.parentId))) {
+                throw new RangeError("Parent must exist in both current plan and draft");
+            }
+
+            const id = this.allocateGoal(spaceId);
+            const goal: Goal = { id, title: value.title, description: "", parentId: value.parentId, dimensionId: value.dimensionId, scale: Scale.Day, period: value.date, deadline: null, labelIds: [], position: published.goals.length, customFields: [] };
+            const snapshot = this.snapshot(spaceId, [...published.goals, goal]).find(item => item.id === id)!;
+            this.publish(spaceId, [...published.goals, snapshot], published.collectionFields);
+            const state = this.getDraft(spaceId);
+            if (state.active) {
+                this.insertState(snapshot, null, state.id);
+            }
+            this.sql.exec("UPDATE planning_draft SET revision=revision+1 WHERE id=?", state.id);
+
+            if (record) {
+                this.sql.exec("UPDATE execution_record SET daily_objective_id=? WHERE id=?", id, record.id);
+                this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?) ON CONFLICT(execution_record_id,objective_id) DO NOTHING", record.id, id);
+            }
+            return snapshot;
+        });
     }
 
     private collectionFields(spaceId: number, draftId?: number) {

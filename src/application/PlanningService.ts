@@ -1,3 +1,4 @@
+import { quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
 import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
@@ -11,6 +12,7 @@ export interface PlanningRepository {
     updateLabel(spaceId: number, id: number, value: { name: string; color: string; position?: number }): Label;
     archiveLabel(spaceId: number, id: number): void;
     allocateGoal(spaceId: number): number;
+    createDailyGoal(spaceId: number, input: QuickGoalInput): GoalSnapshot;
     read(spaceId: number, draft?: boolean): PlanningState;
     save(spaceId: number, input: DraftInput, publish: boolean, restoration?: VersionSnapshot): PlanningState;
     readVersion(spaceId: number, versionId: number): VersionSnapshot;
@@ -52,6 +54,10 @@ export class PlanningService {
     archiveLabel(spaceId: number, id: number) {
         this.repository.archiveLabel(spaceId, id);
         return { id };
+    }
+
+    createDailyGoal(spaceId: number, input: unknown) {
+        return this.repository.createDailyGoal(spaceId, quickGoalSchema.parse(input));
     }
 
     allocateGoal(spaceId: number) {

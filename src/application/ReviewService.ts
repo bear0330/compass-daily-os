@@ -23,7 +23,7 @@ export class ReviewService {
     summary(spaceId: number, period: ReviewPeriod, date: string): ReviewSummary {
         const [from, to] = ReviewCalendar.bounds(period, date);
         const plan = this.planning.read(spaceId, false);
-        const records = this.execution.list(spaceId, from, to);
+        const records = this.execution.list(spaceId, from, to).filter(record => !record.checklist || record.completion === Completion.Done);
         const days = this.workspace.listDaily(spaceId, from, PlanningCalendar.addDays(to, 1), 366);
         const linked = new Set(records.flatMap(record => record.objectiveIds));
         const metrics = this.execution.metrics(spaceId);

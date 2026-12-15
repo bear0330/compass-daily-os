@@ -70,6 +70,15 @@ export const draftSchema = z.object({
 export type DraftInput = z.infer<typeof draftSchema>;
 export type PlanVersion = { id: number; setKey: string; version: number; createdAt: string };
 export type VersionSnapshot = { version: PlanVersion; goals: GoalSnapshot[]; customFields: FieldAssignment[] };
+export const quickGoalSchema = z.object({
+    date: z.iso.date(),
+    title: nameSchema,
+    parentId: idSchema.nullable(),
+    dimensionId: idSchema.nullable(),
+    executionId: idSchema.optional(),
+});
+export type QuickGoalInput = z.infer<typeof quickGoalSchema>;
+
 export const restorationSchema = z.object({ revision: z.number().int().nonnegative(), versionId: idSchema });
 
 export type PlanningState = {

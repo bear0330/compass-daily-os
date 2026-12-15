@@ -1,3 +1,4 @@
+import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
@@ -83,6 +84,10 @@ export class HTTPClient {
 
     savePlanning(spaceId: number, value: DraftInput, publish: boolean) {
         return this.request<PlanningState>(this.spacePath(spaceId, publish ? "planning-publications" : "planning-draft"), publish ? "POST" : "PUT", value);
+    }
+
+    createDailyGoal(spaceId: number, value: QuickGoalInput) {
+        return this.request<GoalSnapshot>(this.spacePath(spaceId, "daily-objectives"), "POST", value);
     }
 
     allocateGoal(spaceId: number) {

@@ -1,6 +1,6 @@
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
-import { spaceInputSchema, dimensionInputSchema, labelInputSchema, draftSchema, restorationSchema } from "../shared/PlanningContracts.ts";
+import { spaceInputSchema, dimensionInputSchema, labelInputSchema, draftSchema, restorationSchema, quickGoalSchema } from "../shared/PlanningContracts.ts";
 import { z } from "zod";
 import { PlanningService } from "../application/PlanningService.ts";
 
@@ -19,6 +19,7 @@ export class PlanningAPI {
         router.put(space + "/labels/:id", { summary: "Update label", response: R.label, body: labelInputSchema }, async context => context.json(service.updateLabel(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
         router.delete(space + "/labels/:id", { summary: "Archive label", response: R.identifier }, context => context.json(service.archiveLabel(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
         router.post(space + "/objectives", { summary: "Allocate objective ID", response: R.identifier, status: 201 }, context => context.json(service.allocateGoal(id.parse(context.req.param("spaceId"))), 201));
+        router.post(space + "/daily-objectives", { summary: "Publish one daily objective while preserving the draft", response: R.goal, body: quickGoalSchema, status: 201 }, async context => context.json(service.createDailyGoal(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
         router.get(space + "/planning-draft", { summary: "Read planning draft", response: R.planning }, context => context.json(service.read(id.parse(context.req.param("spaceId")))));
         router.get(space + "/objectives", { summary: "Read published objectives", response: R.planning }, context => context.json(service.read(id.parse(context.req.param("spaceId")), false)));
         router.put(space + "/planning-draft", { summary: "Save draft", response: R.planning, body: draftSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), false)));
