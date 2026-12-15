@@ -2,3 +2,5 @@
 @import "./styles/Base.css";
 @import "./styles/Workspace.css";
 @import "./styles/Planning.css";
+@import "./styles/DailyStatus.css";
+@import "./styles/Settings.css";

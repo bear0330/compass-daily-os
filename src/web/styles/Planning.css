@@ -2,17 +2,20 @@
 .planning-toolbar { justify-content: space-between; margin-bottom: 18px; }
 .planning-toolbar select { width: auto; }
 .planning-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px,1fr); gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: start; }
-.planning-column { min-height: 230px; padding: 11px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.planning-column { min-height: 230px; padding: 8px; background: transparent; border-left: 1px solid var(--line); }
 .planning-column h3 { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); font-family: var(--display-font); font-size: 19px; }
-.goal-card { background: var(--surface); margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 7px; box-shadow: var(--shadow); cursor: grab; }
+.goal-card { background: var(--surface); margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 7px; cursor: default; }
 .goal-card h3 { font-family: var(--font); font-size: 15px; border: 0; padding: 0; overflow-wrap: anywhere; }
 .goal-actions { margin-top: 8px; }
 .goal-actions button { min-height: 36px; padding: 4px 9px; font-size: 12px; }
 .planning-column > button { width: 100%; border-style: dashed; background: transparent; }
 .planning-actions { margin-top: 12px; justify-content: flex-end; }
-.planning-editor { background: var(--paper); padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); margin: 14px 0; }
+.planning-editor { background: transparent; padding: 14px 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.goal-card[draggable="true"] { cursor: grab; }
 .planning-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.focus-panel { border-left: 5px solid var(--accent); }
+.focus-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.quiet-disclosure { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.quiet-disclosure > summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .focus-summary { font-family: var(--display-font); font-size: 23px; font-weight: 700; margin-bottom: 10px; }
 @media (max-width: 720px) {
     .planning-form-grid { grid-template-columns: 1fr; }
@@ -26,14 +29,18 @@
 .planning-editor h3 { margin-top: 15px; }
 
 .focus-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
-.focus-stats > div { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 7px; }
+.focus-stats > div { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 6px 0; border-right: 1px solid var(--line); }
+.focus-stats > div:last-child { border-right: 0; }
 .focus-stats strong { font-size: 18px; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
     .focus-stats { grid-template-columns: 1fr; }
+    .focus-stats > div { border-right: 0; }
 }
 
-.compass-execution { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
-.compass-execution .goal-card { cursor: default; padding: 8px; overflow-wrap: anywhere; }
+.compass-execution { margin-top: 8px; }
+.compass-add { background: transparent; border-color: transparent; color: var(--accent); font-size: 12px; padding: 4px 0; min-height: 36px; text-align: left; }
+.compass-add-panel { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.compass-execution .goal-card { cursor: default; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 8px 0; overflow-wrap: anywhere; }
 .compass-execution .goal-actions { gap: 4px; }
 .execution-editor { padding: 10px; margin-top: 8px; border: 1px solid var(--line); border-radius: 7px; }
 .execution-editor select[multiple] { min-height: 70px; }

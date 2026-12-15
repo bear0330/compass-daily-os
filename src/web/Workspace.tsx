@@ -6,7 +6,8 @@ import { CompassMark, Notice } from "./Fields.tsx";
 import { DailyEditor } from "./DailyEditor.tsx";
 import { PlanningBoard } from "./PlanningBoard.tsx";
 import { SettingsPage } from "./SettingsPage.tsx";
-import { DailyStatus, SettingsIcon } from "./StatusIcons.tsx";
+import { DailyStatus } from "./StatusIcons.tsx";
+import { SettingsIcon } from "./SettingsIcon.tsx";
 import { ReviewPanel } from "./ReviewPanel.tsx";
 import { FocusPanel } from "./FocusPanel.tsx";
 

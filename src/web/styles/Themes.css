@@ -1,20 +1,20 @@
 /* Theme tokens are the only palette and typography source. */
 :root, :root[data-theme="atlas"] {
     color-scheme: light;
-    --paper: #e9eef1;
+    --paper: #f7f8f6;
     --surface: #ffffff;
     --ink: #183042;
     --muted: #526879;
-    --line: #c9d6df;
+    --line: #dbe2df;
     --accent: #176b68;
     --accent-hover: #10524f;
     --accent-soft: #dcefeb;
     --focus: #197a85;
     --error: #a12c3c;
     --white: #ffffff;
-    --header: #163345;
-    --header-ink: #f0f8fa;
-    --header-muted: #b8d1db;
+    --header: #ffffff;
+    --header-ink: #183042;
+    --header-muted: #526879;
     --hero: #d9e8e9;
     --grid-line: #d1dce2;
     --shadow: 0 5px 20px #1b394b12;
@@ -24,7 +24,7 @@
     --max-width: 1320px;
 }
 :root[data-theme="paper"] {
-    --paper: #f2ebdf;
+    --paper: #f8f3e9;
     --surface: #fffaf1;
     --ink: #3b3027;
     --muted: #725f50;
@@ -34,9 +34,9 @@
     --accent-soft: #f1e2c8;
     --focus: #96663d;
     --error: #a02f35;
-    --header: #4e3930;
-    --header-ink: #fff8eb;
-    --header-muted: #e4cdb4;
+    --header: #fffaf1;
+    --header-ink: #3b3027;
+    --header-muted: #725f50;
     --hero: #e9dcc7;
     --grid-line: #ded1bd;
     --shadow: 0 5px 20px #57422a14;

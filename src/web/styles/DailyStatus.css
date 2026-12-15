@@ -1,0 +1,17 @@
+.daily-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 4px 0 20px; }
+.status-group { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.status-label { color: var(--muted); font-size: 12px; white-space: nowrap; margin-right: 4px; }
+.icon-choices { display: flex; gap: 2px; }
+.status-icon { display: inline-grid; place-items: center; width: 40px; height: 42px; padding: 0; background: transparent; border-color: transparent; font-size: 23px; line-height: 1; border-radius: 9px; opacity: .65; }
+.status-icon:hover { opacity: 1; }
+.status-icon[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); opacity: 1; }
+.status-icon:disabled { opacity: .35; }
+.status-value { font-size: 12px; color: var(--muted); min-width: 2em; }
+.status-step { background: transparent; border: 0; padding: 0 6px; font-size: 21px; }
+.water-icon { opacity: 1; }
+.water-count { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 720px) {
+    .daily-status { gap: 7px 16px; }
+    .status-group { gap: 2px; }
+    .status-icon { width: 42px; }
+}
