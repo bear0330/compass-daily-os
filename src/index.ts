@@ -40,7 +40,6 @@ interface Env extends AuthEnvironment {
 
 export class Workspace extends DurableObject<Env> {
     private readonly api: WorkspaceAPI;
-    private readonly access: AccessService;
 
     constructor(context: DurableObjectState, env: Env) {
         super(context, env);
@@ -66,17 +65,14 @@ export class Workspace extends DurableObject<Env> {
         const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks);
 
         const comparison = new DailyComparisonService(timeBlocks, execution, focus);
-        this.access = new AccessService(new AccessRepository(context.storage));
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, this.access, timeBlocks, comparison);
+        const access = new AccessService(new AccessRepository(context.storage));
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison);
     }
 
     async fetch(request: Request) {
         return this.api.router.fetch(request);
     }
 
-    async identifyAssistant(authorization: string | null) {
-        return this.access.identify(authorization);
-    }
 }
 
 export default {

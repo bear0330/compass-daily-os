@@ -51,6 +51,10 @@ test("Owner plans an outcome, records focus progress and keeps daily entries iso
     const headers = { Accept: "application/json, text/event-stream" };
     expect((await request.post(endpoint.href, { headers, data: init })).status(), "MCP must reject anonymous initialization").toBe(401);
 
+    expect((await request.post(endpoint.href, { headers: { ...headers, Authorization: "Bearer compass_" + "0".repeat(64) }, data: init })).status(), "Invalid MCP credentials must be rejected").toBe(401);
+    const internal = await request.get("/internal/assistant-identity", { headers: { Authorization: "Bearer " + token } });
+    expect(internal.headers()["content-type"], "Internal identity endpoint must not expose JSON through public Worker").not.toContain("application/json");
+
     const assistant = new RemoteMCPClient(endpoint, token);
     try {
         await assistant.connect();

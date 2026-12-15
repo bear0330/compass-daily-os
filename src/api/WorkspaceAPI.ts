@@ -37,6 +37,13 @@ export class WorkspaceAPI {
             await next();
             context.header("Cache-Control", "no-store");
         });
+        this.router.get("/internal/assistant-identity", async context => {
+            const identity = await access.identify(context.req.header("Authorization") ?? null);
+            if (!identity) {
+                return context.json({ message: "Authentication required" }, 401);
+            }
+            return context.json(identity);
+        });
         this.router.all("/api/auth/*", context => auth.handle(context.req.raw));
         this.router.use("/api/v1/*", async (context, next) => {
             const request = context.req.raw;
