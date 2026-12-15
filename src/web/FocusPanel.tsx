@@ -1,3 +1,4 @@
+import { CheckpointStatus, type Checkpoint } from "../shared/FocusContracts.ts";
 import { useEffect, useState } from "react";
 import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type FocusInput } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
@@ -8,10 +9,17 @@ import { CheckInEditor } from "./CheckInEditor.tsx";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { LocalClock } from "./LocalClock.ts";
 
+const checkpointStatusLabels = {
+    [CheckpointStatus.Pending]: "待檢查",
+    [CheckpointStatus.Answered]: "已回報",
+    [CheckpointStatus.Cancelled]: "已取消／調整",
+};
+
 export function FocusPanel({ client, spaceId, date, onExecutionChanged, executionRevision }: { client: HTTPClient; spaceId: number; date: string; onExecutionChanged: () => void; executionRevision: number }) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
     const [focus, setFocus] = useState<Focus | null>(null);
     const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+    const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
     const [goalId, setGoalId] = useState<number>();
     const [outcome, setOutcome] = useState("");
     const [minimumOutcome, setMinimumOutcome] = useState("");
@@ -53,6 +61,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
                 setGoals(plan.goals);
                 applyFocus(current.focus);
                 setCheckIns(current.checkIns);
+                setCheckpoints(current.checkpoints);
                 setEffort(current.effortMinutes);
                 setPrevious(yesterday.focus && plan.goals.some(goal => goal.id === yesterday.focus?.objectiveId) ? yesterday.focus : null);
                 setLoading(false);
@@ -73,6 +82,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
         client.readFocus(spaceId, date).then(current => {
             if (active) {
                 setEffort(current.effortMinutes);
+                setCheckpoints(current.checkpoints);
             }
         }).catch(reason => console.error("Focus effort read failed", reason));
 
@@ -131,6 +141,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             const current = await client.readFocus(spaceId, date);
             applyFocus(current.focus);
             setCheckIns(current.checkIns);
+            setCheckpoints(current.checkpoints);
             setEffort(current.effortMinutes);
             setChecking(false);
             setError(false);
@@ -139,6 +150,20 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             console.error("Focus refresh failed", reason);
             setError(true);
             setMessage("回報已送出，重新讀取失敗。請重新整理頁面。");
+        }
+    }
+
+    async function refreshCheckpoint() {
+        try {
+            const current = await client.readFocus(spaceId, date);
+            applyFocus(current.focus);
+            setCheckIns(current.checkIns);
+            setCheckpoints(current.checkpoints);
+            setEffort(current.effortMinutes);
+        } catch (reason) {
+            console.error("Checkpoint refresh failed", reason);
+            setError(true);
+            setMessage("無法更新檢查點，請重試");
         }
     }
 
@@ -160,10 +185,10 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             <div className="focus-stats">
                 <div><span className="muted">時間預算</span><strong>{focus.budgetMinutes === null ? "未設定" : focus.budgetMinutes / 60 + " 小時"}</strong></div>
                 <div><span className="muted">已記錄投入</span><strong>{effort === null ? "未記錄" : effort + " 分鐘"}</strong></div>
-                <div><span className="muted">下一次檢查</span><strong>{LocalClock.display(focus.checkpointAt).replace("T", " ") || "未安排"}</strong></div>
+                <div><span className="muted">下一次檢查</span><strong id="focus-next-checkpoint">{LocalClock.display(focus.checkpointAt).replace("T", " ") || "未安排"}</strong></div>
             </div>
             {focus.nextAction && <p>下一步：{focus.nextAction}</p>}
-            <div className="planning-actions"><button disabled={checking} onClick={() => setEditing(true)}>調整今日安排</button><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
+            <div className="planning-actions"><button className="plain" disabled={checking || busy} onClick={refreshCheckpoint}>更新檢查點</button><button disabled={checking} onClick={() => setEditing(true)}>調整今日安排</button><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
             {checking && <Modal title="回報進度" onClose={() => setChecking(false)}><CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/></Modal>}
         </>}
         {!loading && editing && focus && <Modal title="調整核心目標安排" onClose={() => { if (!busy) { applyFocus(focus); } }}><fieldset disabled={busy}>
@@ -178,6 +203,11 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             {focus && <TextField id="focus-reason" label="調整原因（選填）" value={reason} onChange={setReason} rows={2}/>}
             <div className="planning-actions">{focus && <button onClick={() => applyFocus(focus)}>取消</button>}<button className="primary" disabled={!goalId || !outcome.trim()} onClick={save}>確認今日安排</button></div>
         </fieldset></Modal>}
+        {!loading && checkpoints.length > 0 && <details className="planning-editor"><summary>檢查點紀錄（{checkpoints.length}）</summary>{[...checkpoints].sort((left, right) => right.id - left.id).map(item => <article className="goal-card" key={item.id}>
+            <p>{LocalClock.display(item.dueAt).replace("T", " ")} · {checkpointStatusLabels[item.status]}</p>
+            <p className="muted">{item.assistantTokenName ?? "使用者"} · {LocalClock.display(item.createdAt).replace("T", " ")}</p>
+            {item.reason && <p>{item.reason}</p>}
+        </article>)}</details>}
         {!loading && checkIns.length > 0 && <details className="planning-editor"><summary>今日回報紀錄（{checkIns.length}）</summary>{checkIns.map(item => <article className="goal-card" key={item.id}><p className="muted">{LocalClock.display(item.createdAt).replace("T", " ")} · {forecastLabels[item.forecast]}</p><p>{item.outcome}</p>{item.blocker && <p>卡點：{item.blocker}</p>}{item.nextAction && <p>下一步：{item.nextAction}</p>}</article>)}</details>}
     </section>;
 }

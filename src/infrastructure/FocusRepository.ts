@@ -26,11 +26,7 @@ export class SQLiteFocusRepository implements FocusRepository {
         return focus;
     }
 
-    private addCheckpoint(focusId: number, dueAt: string | null, now: string, reason = "", replacesCheckpointId: number | null = null, assistantTokenId: number | null = null) {
-        if (dueAt === null) {
-            return;
-        }
-
+    private addCheckpoint(focusId: number, dueAt: string, now: string, reason = "", replacesCheckpointId: number | null = null, assistantTokenId: number | null = null) {
         return this.sql.exec<{ id: number }>("INSERT INTO checkpoint(daily_focus_id,due_at,status,created_at,reason,replaces_checkpoint_id,assistant_token_id) VALUES (?,?,?,?,?,?,?) RETURNING id", focusId, new Date(dueAt).toISOString(), CheckpointStatus.Pending, now, reason, replacesCheckpointId, assistantTokenId).one().id;
     }
 
@@ -67,7 +63,9 @@ export class SQLiteFocusRepository implements FocusRepository {
             const id = this.sql.exec<{ id: number }>(
                 "INSERT INTO daily_focus(space_id,business_date,objective_id,objective_state_id,outcome,minimum_outcome,work_estimate_minutes,budget_minutes,next_action,reason,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id",
                 spaceId, date, input.objectiveId, objective.id, input.outcome, input.minimumOutcome ?? "", input.workEstimateMinutes ?? null, input.budgetMinutes, input.nextAction, input.reason, now).one().id;
-            this.addCheckpoint(id, input.checkpointAt, now);
+            if (input.checkpointAt !== null) {
+                this.addCheckpoint(id, input.checkpointAt, now, input.reason);
+            }
 
             return { ...input, id, date, createdAt: now };
         });
@@ -94,7 +92,9 @@ export class SQLiteFocusRepository implements FocusRepository {
             if (checkpoint) {
                 this.sql.exec("UPDATE checkpoint SET status=? WHERE id=?", CheckpointStatus.Answered, checkpoint.id);
             }
-            this.addCheckpoint(focus.id, nextAt, now);
+            if (nextAt !== null) {
+                this.addCheckpoint(focus.id, nextAt, now, "", checkpoint?.id ?? null);
+            }
             this.sql.exec("UPDATE daily_focus SET next_action=? WHERE id=?", input.nextAction, focus.id);
 
             return { ...input, checkpointAt: nextAt, id, objectiveId: focus.objectiveId, executionId: eventId, createdAt: now };
@@ -117,7 +117,7 @@ export class SQLiteFocusRepository implements FocusRepository {
             }
             const id = this.addCheckpoint(focus.id, input.dueAt, new Date().toISOString(), input.reason, pending?.id ?? null, assistantTokenId);
 
-            return this.sql.exec<Checkpoint>(this.checkpointQuery + " WHERE c.id=?", id!).one();
+            return this.sql.exec<Checkpoint>(this.checkpointQuery + " WHERE c.id=?", id).one();
         });
     }
 

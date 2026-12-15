@@ -1,3 +1,4 @@
+import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
 
@@ -24,12 +25,20 @@ export class CompassAPIClient {
         return new CompassAPIClient(workspace, origin, authorization, identity);
     }
 
-    canRead(resource: string) {
-        return AccessPolicy.allows(this.request(resource), this.identity.spaceId, this.identity.scopes);
+    canAccess(resource: string, method: "GET" | "PUT" = "GET") {
+        return AccessPolicy.allows(this.request(resource, {}, method), this.identity.spaceId, this.identity.scopes);
     }
 
-    async read(resource: string, query: Query = {}) {
-        const response = await this.workspace.fetch(this.request(resource, query));
+    read(resource: string, query: Query = {}) {
+        return this.send(this.request(resource, query));
+    }
+
+    scheduleCheckpoint(date: string, input: CheckpointScheduleInput) {
+        return this.send(this.request("daily-focus/" + date + "/checkpoint", {}, "PUT", input));
+    }
+
+    private async send(request: Request) {
+        const response = await this.workspace.fetch(request);
         if (!response.ok) {
             throw new Error("Compass API returned HTTP " + response.status);
         }
@@ -37,7 +46,7 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}) {
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput) {
         const url = new URL("/api/v1/spaces/" + this.identity.spaceId + "/" + resource, this.origin);
         for (const [name, value] of Object.entries(query)) {
             if (value !== undefined) {
@@ -45,6 +54,11 @@ export class CompassAPIClient {
             }
         }
 
-        return new Request(url, { headers: { Authorization: this.authorization, Accept: "application/json" } });
+        const headers = new Headers({ Authorization: this.authorization, Accept: "application/json" });
+        if (body !== undefined) {
+            headers.set("Content-Type", "application/json");
+        }
+
+        return new Request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     }
 }

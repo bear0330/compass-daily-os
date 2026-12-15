@@ -143,3 +143,5 @@ flowchart LR
 資料模型見 [DATA_MODEL.md](DATA_MODEL.md#執行控制資料模型)，API 與依賴方向見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 每日時間配置的獨立安排方式見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)，供核心目標與其他行動分配當日時間。
+
+助理取得明確授權後可獨立設定或調整下一個檢查點，不改寫核心成果承諾。每日核心目標區可更新檢查點並展開紀錄查看來源、原因與狀態。操作契約見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md#檢查點調整)。

@@ -1,3 +1,4 @@
+import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ReviewPeriod } from "../shared/ReviewContracts.ts";
@@ -24,6 +25,7 @@ export class CompassTools {
         this.register(server, "compass_time_blocks", "Read planned PDCA P time blocks in Taipei local minutes after midnight.", dateInput, "time-blocks/:date");
         this.register(server, "compass_daily_comparison", "Read PDCA D: time allocation versus execution, check-ins and pending work.", dateInput, "daily-comparison/:date");
         this.register(server, "compass_checkpoints", "Read checkpoints in an inclusive business date range.", range, "checkpoints", input => input);
+        this.registerCheckpointScheduler(server);
 
         this.register(server, "compass_action_continuations", "Read unfinished actions available to continue from an earlier business date.", z.object({ date, sourceDate: date }), "action-continuations", input => ({ date: input.date, source_date: input.sourceDate }));
         this.register(server, "compass_work_states", "Read current goal work states or history for a specific goal.", z.object({ objectiveId: id.optional() }), "work-states", input => ({ objective_id: input.objectiveId }));
@@ -47,23 +49,35 @@ export class CompassTools {
 
     private register<S extends z.ZodObject>(server: McpServer, name: string, description: string, schema: S, path: string, query?: (input: z.infer<S>) => Query) {
         const example = path.replace(/:(\w+)/g, (_, key) => key === "date" ? "2027-01-01" : "1");
-        if (!this.client.canRead(example)) {
+        if (!this.client.canAccess(example)) {
             return;
         }
 
         server.registerTool(name, { description, inputSchema: schema, annotations: CompassTools.annotations }, async input => {
             const value = input as z.infer<S>;
             const resource = path.replace(/:(\w+)/g, (_, key) => encodeURIComponent(String(value[key])));
-            return this.read(resource, query?.(value));
+            return this.invoke(() => this.client.read(resource, query?.(value)));
         });
     }
 
-    private async read(resource: string, query?: Query) {
+    private registerCheckpointScheduler(server: McpServer) {
+        if (!this.client.canAccess("daily-focus/2027-01-01/checkpoint", "PUT")) {
+            return;
+        }
+
+        server.registerTool("compass_schedule_checkpoint", {
+            description: "Set or replace the next checkpoint for an existing active focus, without changing its commitment or recording progress. Read compass_daily_focus first; pass the pending checkpoint ID (status 1) for that focus, or null if none. Use a future timestamp with UTC offset and a meaningful reason. On HTTP 409, read the latest focus and reconsider. This saves a checkpoint, not an assistant wake-up schedule.",
+            inputSchema: checkpointScheduleSchema.extend({ date: CompassTools.date }),
+            annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
+        }, ({ date, ...input }) => this.invoke(() => this.client.scheduleCheckpoint(date, input)));
+    }
+
+    private async invoke(operation: () => Promise<unknown>) {
         try {
-            const data = await this.client.read(resource, query);
+            const data = await operation();
             return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
         } catch (error) {
-            console.error("Compass MCP read failed", error instanceof Error ? error.name : "Unknown error");
+            console.error("Compass MCP operation failed", error instanceof Error ? error.name : "Unknown error");
             const message = error instanceof Error && /^Compass API returned HTTP \d{3}$/.test(error.message)
                 ? error.message : "Compass API request failed";
             return { isError: true, content: [{ type: "text" as const, text: message }] };

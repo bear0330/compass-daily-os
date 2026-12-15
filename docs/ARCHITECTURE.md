@@ -67,6 +67,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | time-blocks/{date}、time-blocks/{date}/{id} | GET/POST 當日時間配置、PUT/DELETE 個別區塊；見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) |
 | daily-comparison/{date} | GET [PDCA D 執行對照](DAILY_TIME_PLAN.md#d事實與執行落差) |
 | daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報 |
+| daily-focus/{date}/checkpoint | PUT 僅安排下一個檢查點，檢查當前承諾與待檢查 ID、保存來源及原因 |
 | checkpoints | GET 日期區間檢查點 |
 | check-ins | POST 進度回報 |
 | work-states、objectives/{id}/work-state | GET 現行狀態或指定目標歷史、PUT 狀態 |
@@ -90,7 +91,7 @@ API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)�
 
 ## MCP 整合
 
-MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。[Worker 遠端 MCP](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。[Worker 遠端 MCP](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。預設唯讀，檢查點調整採獨立寫入授權與可追蹤的操作；其他寫入能力另行授權。
 
 ## 部署及資料安全
 

@@ -1,6 +1,6 @@
 # MCP 助理整合
 
-Compass Daily OS 提供遠端唯讀 MCP（Model Context Protocol）服務，讓外部助理取得私人規劃、時間安排、實際執行及工作恢復資訊。
+Compass Daily OS 提供遠端 MCP（Model Context Protocol）服務，讓外部助理取得私人規劃、時間安排、實際執行及工作恢復資訊。
 
 ## 整體架構
 
@@ -13,11 +13,11 @@ flowchart LR
     S --> D[(私人 SQLite)]
 ```
 
-Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請求驗證憑證，從憑證取得唯一空間與授權範圍，只註冊可讀取的工具。工具透過內部 Durable Object fetch 呼叫現有 HTTP API，API 再驗證同一憑證及權限；不直接存取 SQLite。無需獨立 MCP 服務、資料庫、安裝程序或助理端 Node.js。
+Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請求驗證憑證，從憑證取得唯一空間與授權範圍，只註冊已授權的工具。工具透過內部 Durable Object fetch 呼叫現有 HTTP API，API 再驗證同一憑證及權限；不直接存取 SQLite。無需獨立 MCP 服務、資料庫、安裝程序或助理端 Node.js。
 
 ## 連線設定
 
-1. 登入 Compass Daily OS，在設定 → 外部助理建立唯讀憑證，選擇空間、所需權限與有效期限。
+1. 登入 Compass Daily OS，在設定 → 外部助理建立憑證，選擇空間、所需權限與有效期限。
 2. 在助理宿主設定 Remote MCP，傳輸方式選 Streamable HTTP。
 3. URL 使用 Compass Worker origin 加上 `/mcp`，HTTP Header 為 `Authorization: Bearer <TOKEN>`。Token 由宿主的安全憑證儲存提供，不放在 URL、公開設定檔或對話紀錄。
 
@@ -29,6 +29,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | --- | --- |
 | 理解規劃與父子關係 | compass_objectives、compass_plan_version |
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |
+| 設定或調整下一次檢查時刻（明確寫入授權） | compass_schedule_checkpoint |
 | 恢復暫停工作 | compass_resume_points、compass_work_states、compass_action_continuations |
 | 查詢事實、指標與評估結果 | compass_execution_records、compass_metrics、compass_achievement |
 | 查詢預定執行與 [每日時間配置](DAILY_TIME_PLAN.md) | compass_schedule、compass_time_blocks、compass_daily_comparison |
@@ -37,6 +38,24 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | 讀取特別授權的自訂欄位 | compass_custom_fields |
 
 各工具由 `src/mcp/CompassTools.ts` 註冊，工具輸入以 camelCase，HTTP 查詢參數以 snake_case。底層 API 契約位於 `/api/openapi.json`。
+
+## 檢查點調整
+
+預設憑證只讀；要啟用 `compass_schedule_checkpoint`，另勾選「調整下一次檢查時刻」與每日核心安排權限。既有憑證不自動升權。
+
+助理先呼叫 `compass_daily_focus`，讀取當日 active focus、checkpoints 和最新進度。呼叫 `compass_schedule_checkpoint` 的參數：
+
+| 參數 | 語意 |
+| --- | --- |
+| date | 工作日期（台北 YYYY-MM-DD） |
+| focusId | 最新核心目標承諾 ID |
+| expectedCheckpointId | 當前 focus 的待檢查（status 1）checkpoint ID；若不存在則為 null |
+| dueAt | 下一個檢查時刻，ISO 8601 含時區偏移 |
+| reason | 實際調整原因（必填） |
+
+成功回傳新檢查點 ID、dueAt、來源憑證名稱、reason 及替換的檢查點 ID。舊檢查點保留並標示取消。若 focus 或待檢查 ID 已改變，回傳 HTTP 409 的工具錯誤；助理必須先重新讀取並重新判斷，而非盲目重試。不能調整過去工作日，也不能設定過去時刻。
+
+工具只保存檢查時刻，不產生回報、執行紀錄或工時，也不改變核心目標、最低成果、期限或時間預算。助理須依成功回傳的 dueAt 更新自己的喚起排程；見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
 ## 驗證
 

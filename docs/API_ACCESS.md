@@ -6,7 +6,7 @@ Compass Daily OS 是保存私人目標、執行記錄及每日工作安排的管
 
 ```mermaid
 flowchart LR
-    U[擁有者登入] --> T[建立指定空間的唯讀憑證]
+    U[擁有者登入] --> T[建立指定空間的授權憑證]
     T --> M[Worker 遠端 MCP 入口]
     M -->|Internal HTTP + Bearer| A[Compass HTTP API]
     A --> V[憑證驗證、權限與空間檢查]
@@ -30,9 +30,10 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 | 每日執行控制 | daily-focus/{date}、checkpoints、resume-points、work-states、time-blocks/{date}、daily-comparison/{date}（同時需執行資料權限） |
 | 私人日記 | compasses、daily-entries、daily-entries/{date}、compass-goals |
 | 週期回顧 | period-reviews（同時需要正式規劃及執行資料權限） |
+| 調整下一次檢查時刻（預設關閉） | PUT daily-focus/{date}/checkpoint（同時需要每日執行控制權限） |
 | 私人自訂欄位 | custom-fields、正式規劃回應中的欄位與答案（同時需要正式規劃權限） |
 
-授權以指定空間及允許的 GET 資源為界線；未授權自訂欄位時，正式目標、歷史版本及回顧中的欄位集合與答案會從機器憑證回應移除。憑證管理、寫入、草稿、私人完整匯出及其他空間資料只由擁有者 Session 存取。助理所需的權限依實際工作選用；例如每日核心目標監控通常使用正式規劃、執行資料與每日執行控制。
+授權以指定空間及明確允許的 HTTP 方法與資源為界線；未授權自訂欄位時，正式目標、歷史版本及回顧中的欄位集合與答案會從機器憑證回應移除。憑證管理、除專用檢查點入口以外的寫入、草稿、私人完整匯出及其他空間資料只由擁有者 Session 存取。助理所需的權限依實際工作選用；例如每日核心目標監控通常使用正式規劃、執行資料與每日執行控制。
 
 ## 呼叫範例
 
@@ -43,5 +44,5 @@ curl -H "Authorization: Bearer $COMPASS_API_TOKEN" \
 
 環境變數由外部助理的部署設定提供。API 認證失敗、權限不足、到期或撤銷回應 401。資料的產品語意及完整 API 資源見 [ARCHITECTURE.md](ARCHITECTURE.md)；介入時機及外部工具責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
-Worker 遠端 MCP 連線設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。未來寫入能力另行授權及定義操作稽核。
+Worker 遠端 MCP 連線設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。其他寫入能力另行授權及定義操作稽核。
 
