@@ -6,6 +6,12 @@ on:
     paths:
       - tests/e2e/**
       - src/mcp/**
+      - src/index.ts
+      - src/api/WorkspaceAPI.ts
+      - src/web/DailyEditor.tsx
+      - src/web/FocusPanel.tsx
+      - src/web/AccessPanel.tsx
+      - package.json
       - src/application/AccessService.ts
       - src/domain/AccessPolicy.ts
       - .github/workflows/prototype-check.yml
