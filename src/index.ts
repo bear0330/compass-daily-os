@@ -1,3 +1,4 @@
+import { CheckpointMigration } from "./infrastructure/CheckpointMigration.ts";
 import { RemoteMCP } from "./mcp/RemoteMCP.ts";
 import { ActionContinuationMigration } from "./infrastructure/ActionContinuationMigration.ts";
 import { DailyComparisonService } from "./application/DailyComparisonService.ts";
@@ -57,6 +58,7 @@ export class Workspace extends DurableObject<Env> {
         ChecklistMigration.run(context.storage);
         TimeBlockMigration.run(context.storage);
         ActionContinuationMigration.run(context.storage);
+        CheckpointMigration.run(context.storage);
 
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));

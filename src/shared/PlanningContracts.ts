@@ -1,3 +1,4 @@
+import type { Checkpoint } from "./FocusContracts.ts";
 import { z } from "zod";
 import { scheduleSchema, targetSchema } from "./ExecutionContracts.ts";
 import { assignmentsSchema, type FieldAssignment } from "./CustomFieldContracts.ts";
@@ -128,4 +129,4 @@ export const checkInSchema = z.object({
 });
 export type CheckInInput = z.infer<typeof checkInSchema>;
 export type CheckIn = CheckInInput & { id: number; objectiveId: number; executionId: number; createdAt: string };
-export type DailyFocusState = { focus: Focus | null; history: Focus[]; checkIns: CheckIn[]; effortMinutes: number | null };
+export type DailyFocusState = { focus: Focus | null; history: Focus[]; checkIns: CheckIn[]; checkpoints: Checkpoint[]; effortMinutes: number | null };

@@ -53,7 +53,7 @@ export class APIRoutes {
     }
 
     private static operation(method: HTTPMethod, path: string, contract: RouteContract) {
-        const errors = Object.fromEntries([400, 401, 403, 404, 500].map(status => [String(status), {
+        const errors = Object.fromEntries([400, 401, 403, 404, 409, 500].map(status => [String(status), {
             description: "Request rejected",
             content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" } }, required: ["message"] } } },
         }]));
@@ -96,13 +96,13 @@ export class APIRoutes {
 
         return {
             openapi: "3.1.0",
-            info: { title: "Compass Daily OS", version: "1.0.0", description: "Private workspace API. Assistant tokens are limited to explicitly granted read scopes and one space." },
+            info: { title: "Compass Daily OS", version: "1.0.0", description: "Private workspace API. Assistant tokens are limited to explicitly granted scopes and one space." },
             servers: [{ url: "/" }],
             paths,
             components: { securitySchemes: {
                 ownerSession: { type: "apiKey", in: "cookie", name: "better-auth.session_token" },
                 secureOwnerSession: { type: "apiKey", in: "cookie", name: "__Secure-better-auth.session_token" },
-                assistantToken: { type: "http", scheme: "bearer", description: "Revocable, space-scoped, read-only machine credential." },
+                assistantToken: { type: "http", scheme: "bearer", description: "Revocable, space-scoped machine credential with explicit permissions." },
             } },
         };
     }

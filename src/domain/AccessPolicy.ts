@@ -8,13 +8,10 @@ export class AccessPolicy {
         [AccessScope.Journal]: [/^compasses$/, /^daily-entries(?:\/\d{4}-\d{2}-\d{2})?$/, /^compass-goals$/],
         [AccessScope.Review]: [/^period-reviews$/],
         [AccessScope.CustomFields]: [/^custom-fields$/],
+        [AccessScope.ScheduleCheckpoint]: [],
     };
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
-        if (request.method !== "GET") {
-            return false;
-        }
-
         const prefix = "/api/v1/spaces/" + spaceId + "/";
         const path = new URL(request.url).pathname;
         if (!path.startsWith(prefix)) {
@@ -22,6 +19,13 @@ export class AccessPolicy {
         }
 
         const resource = path.slice(prefix.length);
+        if (this.isCheckpointWrite(request)) {
+            return scopes.includes(AccessScope.Focus) && scopes.includes(AccessScope.ScheduleCheckpoint);
+        }
+        if (request.method !== "GET") {
+            return false;
+        }
+
         // Review summaries include goal and execution data; grant all relevant scopes.
         if (resource === "period-reviews" && ![AccessScope.Planning, AccessScope.Execution, AccessScope.Review].every(scope => scopes.includes(scope))) {
             return false;
@@ -34,6 +38,10 @@ export class AccessPolicy {
         }
         return scopes.some(scope => this.paths[scope].some(pattern => pattern.test(resource)));
     }
+    static isCheckpointWrite(request: Request) {
+        return request.method === "PUT" && /^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(new URL(request.url).pathname);
+    }
+
     static project(value: unknown, scopes: AccessScope[]): unknown {
         if (scopes.includes(AccessScope.CustomFields)) {
             return value;

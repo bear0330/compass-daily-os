@@ -11,7 +11,34 @@ export const resumeInputSchema = z.object({
 });
 export type ResumeInput = z.infer<typeof resumeInputSchema>;
 export type ResumePoint = ResumeInput & { id: number; createdAt: string; resumedAt: string | null };
-export type Checkpoint = { id: number; focusId: number; objectiveId: number; date: string; dueAt: string; status: number; createdAt: string };
+export enum CheckpointStatus {
+    Pending = 1,
+    Answered = 2,
+    Cancelled = 3,
+}
+
+export const checkpointScheduleSchema = z.strictObject({
+    focusId: z.number().int().positive(),
+    expectedCheckpointId: z.number().int().positive().nullable(),
+    dueAt: z.iso.datetime({ offset: true }),
+    reason: z.string().trim().min(1).max(2000),
+});
+export type CheckpointScheduleInput = z.infer<typeof checkpointScheduleSchema>;
+
+export const checkpointSchema = z.object({
+    id: z.number().int().positive(),
+    focusId: z.number().int().positive(),
+    objectiveId: z.number().int().positive(),
+    date: z.iso.date(),
+    dueAt: z.iso.datetime({ offset: true }),
+    status: z.enum(CheckpointStatus),
+    createdAt: z.iso.datetime({ offset: true }),
+    reason: z.string(),
+    replacesCheckpointId: z.number().int().positive().nullable(),
+    assistantTokenId: z.number().int().positive().nullable(),
+    assistantTokenName: z.string().nullable(),
+});
+export type Checkpoint = z.infer<typeof checkpointSchema>;
 
 export enum WorkStatus {
     Ready = 1,

@@ -24,6 +24,10 @@ export class AccessService {
             throw new RangeError("Custom fields require planning scope");
         }
 
+        if (input.scopes.includes(AccessScope.ScheduleCheckpoint) && !input.scopes.includes(AccessScope.Focus)) {
+            throw new RangeError("Checkpoint scheduling requires focus scope");
+        }
+
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
         const now = new Date();
         const expiresAt = new Date(now.getTime() + input.validDays * 86400000).toISOString();

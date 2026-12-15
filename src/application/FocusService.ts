@@ -1,12 +1,13 @@
 import { focusSchema, checkInSchema, type FocusInput, type CheckInInput, type Focus, type CheckIn, type DailyFocusState } from "../shared/PlanningContracts.ts";
 import { dateSchema } from "../shared/Contracts.ts";
 
-import { resumeInputSchema, workStateInputSchema, type ResumeInput, type ResumePoint, type Checkpoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
+import { checkpointScheduleSchema, type CheckpointScheduleInput, resumeInputSchema, workStateInputSchema, type ResumeInput, type ResumePoint, type Checkpoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
 
 export interface FocusRepository {
     read(spaceId: number, date: string): DailyFocusState;
     save(spaceId: number, date: string, input: FocusInput): Focus;
     checkIn(spaceId: number, input: CheckInInput): CheckIn;
+    scheduleCheckpoint(spaceId: number, date: string, input: CheckpointScheduleInput, assistantTokenId: number | null): Checkpoint;
     listCheckpoints(spaceId: number, from: string, to: string): Checkpoint[];
     listWorkStates(spaceId: number, objectiveId?: number): WorkState[];
     saveWorkState(spaceId: number, objectiveId: number, value: WorkStateInput): WorkState;
@@ -29,6 +30,18 @@ export class FocusService {
     checkIn(spaceId: number, input: unknown) {
         return this.repository.checkIn(spaceId, checkInSchema.parse(input));
     }
+    scheduleCheckpoint(spaceId: number, date: string, value: unknown, assistantTokenId: number | null) {
+        const businessDate = dateSchema.parse(date);
+        const input = checkpointScheduleSchema.parse(value);
+        const now = new Date();
+        const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+        if (businessDate < today || Date.parse(input.dueAt) <= now.getTime()) {
+            throw new RangeError("Schedule a future checkpoint for a current or future business date");
+        }
+
+        return this.repository.scheduleCheckpoint(spaceId, businessDate, input, assistantTokenId);
+    }
+
     listCheckpoints(spaceId: number, from: string, to: string) {
         return this.repository.listCheckpoints(spaceId, dateSchema.parse(from), dateSchema.parse(to));
     }

@@ -1,13 +1,8 @@
 import type { FocusRepository } from "../application/FocusService.ts";
 import type { Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 
-import type { Checkpoint, ResumeInput, ResumePoint, WorkStateInput, WorkState } from "../shared/FocusContracts.ts";
-
-enum CheckpointStatus {
-    Pending = 1,
-    Answered = 2,
-    Cancelled = 3,
-}
+import { CheckpointStatus, type Checkpoint, type CheckpointScheduleInput, type ResumeInput, type ResumePoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
+import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
 
 export class SQLiteFocusRepository implements FocusRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -31,12 +26,16 @@ export class SQLiteFocusRepository implements FocusRepository {
         return focus;
     }
 
-    private addCheckpoint(focusId: number, dueAt: string | null, now: string) {
+    private addCheckpoint(focusId: number, dueAt: string | null, now: string, reason = "", replacesCheckpointId: number | null = null, assistantTokenId: number | null = null) {
         if (dueAt === null) {
             return;
         }
 
-        this.sql.exec("INSERT INTO checkpoint(daily_focus_id,due_at,status,created_at) VALUES (?,?,?,?)", focusId, new Date(dueAt).toISOString(), CheckpointStatus.Pending, now);
+        return this.sql.exec<{ id: number }>("INSERT INTO checkpoint(daily_focus_id,due_at,status,created_at,reason,replaces_checkpoint_id,assistant_token_id) VALUES (?,?,?,?,?,?,?) RETURNING id", focusId, new Date(dueAt).toISOString(), CheckpointStatus.Pending, now, reason, replacesCheckpointId, assistantTokenId).one().id;
+    }
+
+    private pendingCheckpoint(focusId: number) {
+        return this.sql.exec<{ id: number }>("SELECT id FROM checkpoint WHERE daily_focus_id=? AND status=? ORDER BY id DESC LIMIT 1", focusId, CheckpointStatus.Pending).toArray()[0];
     }
 
     private readCheckIns(spaceId: number, date: string) {
@@ -47,7 +46,7 @@ export class SQLiteFocusRepository implements FocusRepository {
     read(spaceId: number, date: string) {
         const focus = this.readFocus(spaceId, date);
         const effortMinutes = focus === null ? null : this.sql.exec<{ total: number | null }>("SELECT SUM(e.human_effort_minutes) AS total FROM execution_record e WHERE e.space_id=? AND e.business_date=? AND EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)", spaceId, date, focus.objectiveId).one().total;
-        return { focus, history: this.readFocusHistory(spaceId, date).map(({ active, ...item }) => item), checkIns: this.readCheckIns(spaceId, date), effortMinutes };
+        return { focus, history: this.readFocusHistory(spaceId, date).map(({ active, ...item }) => item), checkIns: this.readCheckIns(spaceId, date), checkpoints: this.listCheckpoints(spaceId, date, date), effortMinutes };
     }
 
     save(spaceId: number, date: string, input: FocusInput) {
@@ -83,7 +82,7 @@ export class SQLiteFocusRepository implements FocusRepository {
             }
 
             const now = new Date().toISOString();
-            const checkpoint = this.sql.exec<{ id: number }>("SELECT id FROM checkpoint WHERE daily_focus_id=? AND status=? ORDER BY id DESC LIMIT 1", focus.id, CheckpointStatus.Pending).toArray()[0];
+            const checkpoint = this.pendingCheckpoint(focus.id);
             const eventId = this.sql.exec<{ id: number }>(
                 "INSERT INTO execution_record(space_id,business_date,content,human_effort_minutes,created_at) VALUES (?,?,?,?,?) RETURNING id", spaceId, focus.date, input.outcome, input.effortMinutes, now).one().id;
             this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?)", eventId, focus.objectiveId);
@@ -101,9 +100,32 @@ export class SQLiteFocusRepository implements FocusRepository {
             return { ...input, checkpointAt: nextAt, id, objectiveId: focus.objectiveId, executionId: eventId, createdAt: now };
         });
     }
-    listCheckpoints(spaceId: number, from: string, to: string) {
-        return this.sql.exec<Checkpoint>("SELECT c.id,c.daily_focus_id AS focusId,f.objective_id AS objectiveId,f.business_date AS date,c.due_at AS dueAt,c.status,c.created_at AS createdAt FROM checkpoint c JOIN daily_focus f ON f.id=c.daily_focus_id WHERE f.space_id=? AND f.business_date BETWEEN ? AND ? ORDER BY c.due_at,c.id", spaceId, from, to).toArray();
+    scheduleCheckpoint(spaceId: number, date: string, input: CheckpointScheduleInput, assistantTokenId: number | null) {
+        return this.storage.transactionSync(() => {
+            const focus = this.readFocus(spaceId, date);
+            if (!focus || focus.id !== input.focusId) {
+                throw new CheckpointConflict();
+            }
+
+            const pending = this.pendingCheckpoint(focus.id);
+            if ((pending?.id ?? null) !== input.expectedCheckpointId) {
+                throw new CheckpointConflict();
+            }
+
+            if (pending) {
+                this.sql.exec("UPDATE checkpoint SET status=? WHERE id=?", CheckpointStatus.Cancelled, pending.id);
+            }
+            const id = this.addCheckpoint(focus.id, input.dueAt, new Date().toISOString(), input.reason, pending?.id ?? null, assistantTokenId);
+
+            return this.sql.exec<Checkpoint>(this.checkpointQuery + " WHERE c.id=?", id!).one();
+        });
     }
+
+    listCheckpoints(spaceId: number, from: string, to: string) {
+        return this.sql.exec<Checkpoint>(this.checkpointQuery + " WHERE f.space_id=? AND f.business_date BETWEEN ? AND ? ORDER BY c.due_at,c.id", spaceId, from, to).toArray();
+    }
+
+    private readonly checkpointQuery = "SELECT c.id,c.daily_focus_id AS focusId,f.objective_id AS objectiveId,f.business_date AS date,c.due_at AS dueAt,c.status,c.created_at AS createdAt,c.reason,c.replaces_checkpoint_id AS replacesCheckpointId,c.assistant_token_id AS assistantTokenId,t.name AS assistantTokenName FROM checkpoint c JOIN daily_focus f ON f.id=c.daily_focus_id LEFT JOIN access_token t ON t.id=c.assistant_token_id";
 
     listWorkStates(spaceId: number, objectiveId?: number) {
         const columns = "w.id,w.objective_id AS objectiveId,w.status,w.note,w.created_at AS createdAt";

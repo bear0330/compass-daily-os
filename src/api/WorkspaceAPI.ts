@@ -1,3 +1,5 @@
+import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
+import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
 import { DailyComparisonAPI } from "./DailyComparisonAPI.ts";
 import type { DailyComparisonService } from "../application/DailyComparisonService.ts";
 import { TimeBlockAPI } from "./TimeBlockAPI.ts";
@@ -24,6 +26,12 @@ import type { ExecutionService } from "../application/ExecutionService.ts";
 import { FocusAPI } from "./FocusAPI.ts";
 import type { FocusService } from "../application/FocusService.ts";
 
+declare module "hono" {
+    interface ContextVariableMap {
+        assistantToken: AccessTokenInfo | null;
+    }
+}
+
 export class WorkspaceAPI {
     readonly router = new Hono();
 
@@ -31,7 +39,8 @@ export class WorkspaceAPI {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-                request.headers.get("Origin") !== new URL(request.url).origin) {
+                request.headers.get("Origin") !== new URL(request.url).origin &&
+                !(request.headers.has("Authorization") && AccessPolicy.isCheckpointWrite(request))) {
                 return context.json({ message: "Origin rejected" }, 403);
             }
             await next();
@@ -53,6 +62,7 @@ export class WorkspaceAPI {
             if (!authenticated) {
                 return context.json({ message: "Authentication required" }, 401);
             }
+            context.set("assistantToken", token);
             await next();
             if (token && context.res.ok && context.res.headers.get("Content-Type")?.includes("application/json")) {
                 const response = context.res;
@@ -91,6 +101,9 @@ export class WorkspaceAPI {
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {
                 return context.json({ message: "Invalid input" }, 400);
+            }
+            if (error instanceof CheckpointConflict) {
+                return context.json({ message: error.message }, 409);
             }
             if (error instanceof RangeError) {
                 return context.json({ message: "Resource not found" }, 404);
