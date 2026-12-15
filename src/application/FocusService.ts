@@ -1,6 +1,5 @@
 import { focusSchema, checkInSchema, type FocusInput, type CheckInInput, type Focus, type CheckIn, type DailyFocusState } from "../shared/PlanningContracts.ts";
 import { dateSchema } from "../shared/Contracts.ts";
-
 import { checkpointScheduleSchema, type CheckpointScheduleInput, resumeInputSchema, workStateInputSchema, type ResumeInput, type ResumePoint, type Checkpoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
 
 export interface FocusRepository {
@@ -30,9 +29,11 @@ export class FocusService {
     checkIn(spaceId: number, input: unknown) {
         return this.repository.checkIn(spaceId, checkInSchema.parse(input));
     }
+
     scheduleCheckpoint(spaceId: number, date: string, value: unknown, assistantTokenId: number | null) {
         const businessDate = dateSchema.parse(date);
         const input = checkpointScheduleSchema.parse(value);
+
         const now = new Date();
         const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
         if (businessDate < today || Date.parse(input.dueAt) <= now.getTime()) {

@@ -64,6 +64,7 @@ export class WorkspaceAPI {
             }
             context.set("assistantToken", token);
             await next();
+
             if (token && context.res.ok && context.res.headers.get("Content-Type")?.includes("application/json")) {
                 const response = context.res;
                 const data = AccessPolicy.project(await response.json(), token.scopes);

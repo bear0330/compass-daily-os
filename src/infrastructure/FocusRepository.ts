@@ -1,6 +1,5 @@
 import type { FocusRepository } from "../application/FocusService.ts";
 import type { Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
-
 import { CheckpointStatus, type Checkpoint, type CheckpointScheduleInput, type ResumeInput, type ResumePoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
 
@@ -95,11 +94,13 @@ export class SQLiteFocusRepository implements FocusRepository {
             if (nextAt !== null) {
                 this.addCheckpoint(focus.id, nextAt, now, "", checkpoint?.id ?? null);
             }
+
             this.sql.exec("UPDATE daily_focus SET next_action=? WHERE id=?", input.nextAction, focus.id);
 
             return { ...input, checkpointAt: nextAt, id, objectiveId: focus.objectiveId, executionId: eventId, createdAt: now };
         });
     }
+
     scheduleCheckpoint(spaceId: number, date: string, input: CheckpointScheduleInput, assistantTokenId: number | null) {
         return this.storage.transactionSync(() => {
             const focus = this.readFocus(spaceId, date);

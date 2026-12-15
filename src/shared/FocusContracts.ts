@@ -11,6 +11,7 @@ export const resumeInputSchema = z.object({
 });
 export type ResumeInput = z.infer<typeof resumeInputSchema>;
 export type ResumePoint = ResumeInput & { id: number; createdAt: string; resumedAt: string | null };
+
 export enum CheckpointStatus {
     Pending = 1,
     Answered = 2,

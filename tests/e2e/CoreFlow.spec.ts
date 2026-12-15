@@ -100,19 +100,23 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const original = await scheduler.call("compass_daily_focus", { date });
         const firstAt = new Date(Date.now() + 3600000).toISOString();
         const first = await scheduler.call("compass_schedule_checkpoint", { date, focusId: original.focus.id, expectedCheckpointId: null, dueAt: firstAt, reason: "Review the completed outline" });
+
         const nextAt = new Date(Date.now() + 1800000).toISOString();
         const next = await scheduler.call("compass_schedule_checkpoint", { date, focusId: original.focus.id, expectedCheckpointId: first.id, dueAt: nextAt, reason: "Shorter follow-up after progress review" });
+
         await scheduler.expectRejected("compass_schedule_checkpoint", { date, focusId: original.focus.id, expectedCheckpointId: first.id, dueAt: firstAt, reason: "Stale assistant decision" }, "Compass API returned HTTP 409");
 
         const latest = await scheduler.call("compass_daily_focus", { date });
         expect(latest.focus, "Checkpoint changes must not rewrite the owner's commitment").toEqual({ ...original.focus, checkpointAt: nextAt });
         expect(latest.checkIns, "Assistant must not fabricate check-ins").toEqual(original.checkIns);
+
         const history = await scheduler.call("compass_checkpoints", { from: date, to: date });
         expect(history.find((item: { id: number }) => item.id === first.id).status, "Previous checkpoint remains cancelled in history").toBe(CheckpointStatus.Cancelled);
         expect(history.find((item: { id: number }) => item.id === next.id), "New checkpoint records the source and reason").toMatchObject({ dueAt: nextAt, status: CheckpointStatus.Pending, replacesCheckpointId: first.id, reason: "Shorter follow-up after progress review", assistantTokenName: "Checkpoint assistant" });
 
         const forbidden = await request.put("/api/v1/spaces/" + businessId + "/daily-focus/" + date, { headers: { Authorization: "Bearer " + schedulingToken, Origin: endpoint.origin }, data: { ...original.focus, outcome: "Unauthorized replacement" } });
         expect(forbidden.status(), "Scheduling permission cannot replace the focus even with a same-origin request").toBe(401);
+
         const crossSpace = await request.put("/api/v1/spaces/" + personalId + "/daily-focus/" + date + "/checkpoint", { headers: { Authorization: "Bearer " + schedulingToken }, data: { focusId: original.focus.id, expectedCheckpointId: next.id, dueAt: firstAt, reason: "Wrong space" } });
         expect(crossSpace.status(), "Scheduling permission is space-scoped").toBe(401);
 

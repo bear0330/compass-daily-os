@@ -170,7 +170,6 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
     const objective = goals.find(goal => goal.id === focus?.objectiveId);
     const parent = goals.find(goal => goal.id === objective?.parentId);
 
-
     return <section className={focus ? "section focus-panel" : "section focus-tools"}>
         {focus && <div className="section-heading"><h2>★ 今日核心目標</h2><span className="muted">由九宮格選定</span></div>}
         {message && <Notice error={error}>{message}</Notice>}

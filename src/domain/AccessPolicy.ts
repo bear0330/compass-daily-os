@@ -19,6 +19,7 @@ export class AccessPolicy {
         }
 
         const resource = path.slice(prefix.length);
+
         if (this.isCheckpointWrite(request)) {
             return scopes.includes(AccessScope.Focus) && scopes.includes(AccessScope.ScheduleCheckpoint);
         }
@@ -38,6 +39,7 @@ export class AccessPolicy {
         }
         return scopes.some(scope => this.paths[scope].some(pattern => pattern.test(resource)));
     }
+
     static isCheckpointWrite(request: Request) {
         return request.method === "PUT" && /^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(new URL(request.url).pathname);
     }
