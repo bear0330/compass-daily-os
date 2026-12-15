@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Aggregate, Comparison, EvaluationPeriod, type Metric, type Target, type Schedule } from "../shared/ExecutionContracts.ts";
+import type { Goal } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
 
@@ -15,8 +16,8 @@ const comparisonLabels = {
     [Comparison.AtLeast]: "至少", [Comparison.AtMost]: "至多", [Comparison.Range]: "範圍",
 };
 
-export function GoalTrackingEditor({ client, spaceId, targets, schedule, onTargets, onSchedule }: {
-    client: HTTPClient; spaceId: number; targets: Target[]; schedule: Schedule | null;
+export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, schedule, onTargets, onSchedule }: {
+    client: HTTPClient; spaceId: number; goalId: number; goals: Goal[]; targets: Target[]; schedule: Schedule | null;
     onTargets: (targets: Target[]) => void; onSchedule: (schedule: Schedule | null) => void;
 }) {
     const [metrics, setMetrics] = useState<Metric[]>([]);
@@ -84,6 +85,7 @@ export function GoalTrackingEditor({ client, spaceId, targets, schedule, onTarge
                     <label className="field">迄日<input type="date" value={target.to ?? ""} onChange={event => update(index, { to: event.target.value || null })}/></label>
                 </>}
             </div>
+            <label className="field">限定資料來源（選填，可多選）<select multiple value={(target.sourceObjectiveIds ?? []).map(String)} onChange={event => update(index, { sourceObjectiveIds: Array.from(event.target.selectedOptions, option => Number(option.value)) })}>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title || "目前目標"}{goal.id === goalId ? "（自身）" : ""}</option>)}{!goals.some(goal => goal.id === goalId) && <option value={goalId}>目前目標</option>}</select><small>未選擇時，完成次數使用自身事件，數值使用同空間共用指標。</small></label>
             <button onClick={() => onTargets(targets.filter((_target, position) => position !== index))}>移除條件</button>
         </div>)}
         <button onClick={() => onTargets([...targets, { metricId: null, aggregate: Aggregate.Count, period: EvaluationPeriod.Week, comparison: Comparison.AtLeast, threshold: 1, upper: null, from: null, to: null }])}>＋ 新增達成條件</button>

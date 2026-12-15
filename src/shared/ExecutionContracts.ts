@@ -16,6 +16,7 @@ export const scheduleSchema = z.object({
 }).refine(value => !value.from || !value.to || value.from <= value.to);
 export const targetSchema = z.object({
     metricId: id.nullable(),
+    sourceObjectiveIds: z.array(id).max(100).optional(),
     aggregate: z.enum(Aggregate),
     period: z.enum(EvaluationPeriod),
     comparison: z.enum(Comparison),
@@ -42,10 +43,11 @@ export const executionInputSchema = z.object({
     title: z.string().max(120),
     content: z.string().max(20000),
     completion: z.enum(Completion).nullable(),
+    effortMinutes: z.number().int().min(0).max(1440).nullable().optional(),
     objectiveIds: z.array(id).max(100),
     measurements: z.array(z.object({ metricId: id, value: z.number() })).max(100),
     compassItemIds: z.array(id).max(100),
-}).refine(value => Boolean(value.title.trim() || value.content.trim() || value.completion !== null || value.measurements.length), "Record an actual event");
+}).refine(value => Boolean(value.title.trim() || value.content.trim() || value.completion !== null || value.measurements.length || value.effortMinutes != null), "Record an actual event");
 export type ExecutionInput = z.infer<typeof executionInputSchema>;
 export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean };
 export const compassGoalInputSchema = z.object({ date: z.iso.date(), itemId: id, objectiveId: id });

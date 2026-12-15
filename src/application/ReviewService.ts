@@ -39,14 +39,16 @@ export class ReviewService {
 
             const achievements = (goal.targets ?? []).flatMap(target => {
                 const results = [];
+                if (target.period === EvaluationPeriod.Custom) {
+                    const [targetFrom, targetTo] = AchievementEvaluator.bounds(target, date);
+                    return targetFrom <= to && targetTo >= from ? [this.execution.evaluateTarget(spaceId, goal.id, target, date, metrics)] : [];
+                }
+
                 let cursor = first;
                 while (cursor <= last) {
                     const [targetFrom, targetTo] = AchievementEvaluator.bounds(target, cursor);
                     if (targetFrom <= last && targetTo >= first) {
                         results.push(this.execution.evaluateTarget(spaceId, goal.id, target, cursor, metrics));
-                    }
-                    if (target.period === EvaluationPeriod.Custom) {
-                        break;
                     }
                     cursor = PlanningCalendar.addDays(targetTo, 1);
                 }

@@ -168,6 +168,9 @@ export class SQLitePlanningRepository implements PlanningRepository {
             if (!ids.has(goal.id) || (goal.dimensionId !== null && !dimensions.has(goal.dimensionId)) || goal.labelIds.some(id => !labels.has(id))) {
                 throw new RangeError("Invalid space reference");
             }
+            if (goal.targets?.some(target => target.sourceObjectiveIds?.some(id => !ids.has(id)))) {
+                throw new RangeError("Invalid execution source objective");
+            }
             if (goal.targets?.some(target => target.metricId !== null && !metricIds.has(target.metricId))) {
                 throw new RangeError("Invalid metric reference");
             }

@@ -115,13 +115,13 @@ export class ExecutionRepository {
                 if (!this.sql.exec("SELECT id FROM execution_record WHERE id=? AND space_id=? AND NOT EXISTS(SELECT 1 FROM check_in WHERE execution_record_id=execution_record.id)", id, spaceId).toArray().length) {
                     throw new RangeError("Editable execution record not found");
                 }
-                this.sql.exec("UPDATE execution_record SET business_date=?,title=?,content=?,completion=?,updated_at=? WHERE id=?", value.date, value.title, value.content, value.completion, now, id);
+                this.sql.exec("UPDATE execution_record SET business_date=?,title=?,content=?,completion=?,human_effort_minutes=?,updated_at=? WHERE id=?", value.date, value.title, value.content, value.completion, value.effortMinutes ?? null, now, id);
                 recordId = id;
                 for (const table of ["execution_objective", "metric_log", "compass_execution"]) {
                     this.sql.exec("DELETE FROM " + table + " WHERE execution_record_id=?", id);
                 }
             } else {
-                recordId = this.sql.exec<{ id: number }>("INSERT INTO execution_record(space_id,business_date,title,content,completion,created_at,updated_at) VALUES (?,?,?,?,?,?,?) RETURNING id", spaceId, value.date, value.title, value.content, value.completion, now, now).one().id;
+                recordId = this.sql.exec<{ id: number }>("INSERT INTO execution_record(space_id,business_date,title,content,completion,human_effort_minutes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id", spaceId, value.date, value.title, value.content, value.completion, value.effortMinutes ?? null, now, now).one().id;
             }
 
             for (const objectiveId of new Set(value.objectiveIds)) {
@@ -148,11 +148,15 @@ export class ExecutionRepository {
     }
 
     measurements(spaceId: number, objectiveId: number, target: Target, from: string, to: string) {
+        const explicit = target.sourceObjectiveIds ?? [];
+        const sources = explicit.length ? explicit : target.metricId === null ? [objectiveId] : [];
+        const sourceFilter = " AND (?=0 OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id IN (SELECT value FROM json_each(?))))";
+        const sourceParameters = [sources.length, JSON.stringify(sources)] as const;
         if (target.metricId !== null) {
-            return this.sql.exec<{ value: number }>("SELECT m.value FROM metric_log m JOIN execution_record e ON e.id=m.execution_record_id WHERE e.space_id=? AND m.metric_id=? AND e.business_date BETWEEN ? AND ? ORDER BY e.business_date,e.id,m.id", spaceId, target.metricId, from, to).toArray().map(row => row.value);
+            return this.sql.exec<{ value: number }>("SELECT m.value FROM metric_log m JOIN execution_record e ON e.id=m.execution_record_id WHERE e.space_id=? AND m.metric_id=? AND e.business_date BETWEEN ? AND ?" + sourceFilter + " ORDER BY e.business_date,e.id,m.id", spaceId, target.metricId, from, to, ...sourceParameters).toArray().map(row => row.value);
         }
 
-        const records = this.sql.exec<{ completion: Completion }>("SELECT e.completion FROM execution_record e JOIN execution_objective x ON x.execution_record_id=e.id WHERE e.space_id=? AND x.objective_id=? AND e.business_date BETWEEN ? AND ? AND e.completion IS NOT NULL ORDER BY e.business_date,e.id", spaceId, objectiveId, from, to).toArray();
+        const records = this.sql.exec<{ completion: Completion }>("SELECT e.completion FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND e.completion IS NOT NULL" + sourceFilter + " ORDER BY e.business_date,e.id", spaceId, from, to, ...sourceParameters).toArray();
         return records.map(row => Number(row.completion === Completion.Done));
     }
 }

@@ -39,6 +39,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, go
         <label className="field">完成狀態<select value={value.completion ?? ""} onChange={event => update("completion", event.target.value ? Number(event.target.value) as Completion : null)}>
             <option value="">未設定</option><option value={Completion.Done}>已完成</option><option value={Completion.NotDone}>未完成</option>
         </select></label>
+        <label className="field">人類實際投入（分鐘，選填）<input type="number" min={0} max={1440} step={1} value={value.effortMinutes ?? ""} onChange={event => update("effortMinutes", event.target.value === "" ? null : Number(event.target.value))}/></label>
         <label className="field">關聯目標（可多選）<select multiple value={value.objectiveIds.map(String)} onChange={event => update("objectiveIds", Array.from(event.target.selectedOptions, option => Number(option.value)))}>
             {goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
         </select></label>
