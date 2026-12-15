@@ -43,4 +43,4 @@ curl -H "Authorization: Bearer $COMPASS_API_TOKEN" \
 
 環境變數由外部助理的部署設定提供。API 認證失敗、權限不足、到期或撤銷回應 401。資料的產品語意及完整 API 資源見 [ARCHITECTURE.md](ARCHITECTURE.md)；介入時機及外部工具責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
-MCP Server 與排程執行器作為外部整合開發，使用本文件的憑證與 API 契約。未來寫入能力另行授權及定義操作稽核。
+MCP Server 的獨立轉接程式及宿主設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。未來寫入能力另行授權及定義操作稽核。

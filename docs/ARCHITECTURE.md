@@ -71,7 +71,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 
 帳號層資源包含 /api/v1/spaces（GET/POST）、/api/v1/custom-field-sets（GET/POST，子資源支援修改與封存）及 /api/v1/access-tokens（GET/POST，DELETE /{id} 撤銷）。認證資源由 Better Auth 管理。
 
-API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。執行期請求及回應的鍵採 camelCase，日期區間等 URL 查詢參數採 snake_case。共享輸入驗證與資料型別由 src/shared 的 Contracts 模組維護，路由由 src/api 登錄。OpenAPI 機器可讀規格可依這些契約產生及維護。
+API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。執行期請求及回應的鍵採 camelCase，日期區間等 URL 查詢參數採 snake_case。共享輸入驗證與資料型別由 src/shared 的 Contracts 模組維護，路由由 src/api 登錄。OpenAPI 3.1 規格由實際路由註冊與共享 Zod 資料契約產生，於 /api/openapi.json 取得；此端點只包含介面規格。
 
 ## 執行記錄服務與來源擴充
 
@@ -85,7 +85,7 @@ API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)�
 
 ## MCP 整合
 
-MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。後續獨立 MCP Server 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。獨立 [MCP Server](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
 
 ## 部署及資料安全
 
