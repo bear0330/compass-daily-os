@@ -1,3 +1,4 @@
+import { ContinuationPanel } from "./ContinuationPanel.tsx";
 import { DailyComparisonPanel } from "./DailyComparisonPanel.tsx";
 import { useState } from "react";
 import { Phase, phaseLabels, type Compass, type DailyEntry, type DailyInput } from "../shared/Contracts.ts";
@@ -59,7 +60,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
 
     return <>
         <section className="section compass-section">
-            <div className="section-heading"><h2>方向羅盤</h2><button className="plain core-picker" type="button" onClick={() => { setCoreId(data.focus?.objectiveId); setChoosing(true); }}>☆ 選擇核心目標</button></div>
+            <div className="section-heading"><h2>方向羅盤</h2><ContinuationPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} compasses={compasses} revision={data.revision} onSaved={data.refresh}/><button className="plain core-picker" type="button" onClick={() => { setCoreId(data.focus?.objectiveId); setChoosing(true); }}>☆ 選擇核心目標</button></div>
             <div className="tabs" aria-label="羅盤">
                 {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassId(item.id)}>{item.name}</button>)}
             </div>
@@ -90,7 +91,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         <section className="section">
             <h2>每日 PDCA</h2>
             <DailyTimePlan key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} data={data} compasses={compasses} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
-            <DailyComparisonPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} revision={data.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
+            <DailyComparisonPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} revision={data.revision + planRevision} records={data.records} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>

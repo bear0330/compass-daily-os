@@ -1,3 +1,4 @@
+import { ActionWorkDialog, ActionWorkSummary } from "./ActionWorkDialog.tsx";
 import { useEffect, useState } from "react";
 import { Completion, AchievementStatus, type Achievement, type CompassGoal, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot, Dimension, Focus } from "../shared/PlanningContracts.ts";
@@ -86,6 +87,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
 }) {
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
+    const [working, setWorking] = useState<{ title: string; objectiveId?: number; record?: ExecutionRecord }>();
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const links = data.links.filter(link => link.itemId === itemId);
@@ -134,9 +136,9 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
                         void run(() => client.saveExecution(spaceId, { date, title: goal.title, content: "", checklist: true, completion: Completion.Done, objectiveIds: [goal.id], measurements: [], compassItemIds: [itemId] }));
                     }
                 }}/>
-                <div className="compass-task-body"><strong>{goal?.title ?? "歷史目標 #" + link.objectiveId}</strong>{goal && <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>}</div>
+                <div className="compass-task-body"><strong>{goal?.title ?? "歷史目標 #" + link.objectiveId}</strong>{goal && <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>}<ActionWorkSummary record={matching}/></div>
                 {goal && <button type="button" className="task-star" aria-label={"設為核心目標：" + goal.title} aria-pressed={isCore} disabled={busy || isCore} title="設為今日核心目標" onClick={() => run(() => onCore(goal))}>{isCore ? "★" : "☆"}</button>}
-                <button type="button" className="icon-button task-detail" title="記錄詳細內容" aria-label="記錄詳細內容" onClick={() => setEditing(matching ? { record: matching } : { objectiveId: link.objectiveId })}>···</button>
+                <button type="button" className="icon-button task-detail" title="工作狀態與記錄" aria-label="工作狀態與記錄" onClick={() => setWorking({ title: goal?.title ?? "", record: matching, objectiveId: link.objectiveId })}>···</button>
                 <button type="button" className="icon-button task-detail" title="解除目標關聯" aria-label="解除目標關聯" disabled={busy} onClick={() => run(() => client.unlinkCompassGoal(spaceId, link.id))}>×</button>
             </div>;
         })}
@@ -148,15 +150,17 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
                 <div className="compass-task-body" data-done={record.checklist && record.completion === Completion.Done}>
                     <span>{record.title || "執行記錄"}</span>
                     {parents.length > 0 && <small className="task-parent">{parents.join("、")}</small>}
+                    <ActionWorkSummary record={record}/>
                     {record.content && <p className="muted">{record.content}</p>}
                     {record.measurements.map((log, index) => <p className="muted" key={index}>{data.metrics.find(metric => metric.id === log.metricId)?.name}：{log.value} {data.metrics.find(metric => metric.id === log.metricId)?.unit}</p>)}
                 </div>
                 {record.checklist && <button type="button" className="task-star" aria-pressed={isCore} aria-label={"設為核心目標：" + record.title} title="設為今日核心目標" disabled={busy || isCore} onClick={() => pin(record)}>{isCore ? "★" : "☆"}</button>}
-                {!record.isCheckIn && <button type="button" className="icon-button task-detail" title="編輯記錄" aria-label={"編輯 " + record.title} onClick={() => setEditing({ record })}>···</button>}
+                {!record.isCheckIn && <button type="button" className="icon-button task-detail" title="編輯記錄" aria-label={"編輯 " + record.title} onClick={() => record.checklist ? setWorking({ title: record.title, record }) : setEditing({ record })}>···</button>}
                 <button type="button" className="icon-button task-detail" title="移除此格引用" aria-label="移除此格引用" disabled={busy} onClick={() => run(() => client.unlinkCompassExecution(spaceId, itemId, record.id))}>×</button>
             </div>;
         })}
         <button type="button" className="compass-add" onClick={() => setAdding(true)}>＋ 新增目標／行動</button>
+        {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} itemId={itemId} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
         {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} goals={data.goals} dimensions={data.dimensions} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
         {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {error && <Notice error>{error}</Notice>}
@@ -167,6 +171,7 @@ export function DailyExecutionList({ client, spaceId, date, data, onCore }: {
     client: HTTPClient; spaceId: number; date: string; data: ReturnType<typeof useDailyExecution>; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
+    const [working, setWorking] = useState<{ title: string; objectiveId?: number; record?: ExecutionRecord }>();
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -207,11 +212,12 @@ export function DailyExecutionList({ client, spaceId, date, data, onCore }: {
         {data.error && <Notice error>{data.error}</Notice>}
         {unassignedSchedule.map(goal => <article className="goal-card" key={goal.id}><div className="compass-task"><strong className="compass-task-body">{goal.title}</strong><button type="button" className="task-star" aria-label={"設為核心目標：" + goal.title} aria-pressed={data.focus?.objectiveId === goal.id} disabled={busy || data.focus?.objectiveId === goal.id} onClick={() => pin(goal)}>{data.focus?.objectiveId === goal.id ? "★" : "☆"}</button></div>
             <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>
-            <button type="button" disabled={!!editing} onClick={() => setEditing({ objectiveId: goal.id })}>記錄執行</button>
+            <button type="button" disabled={!!editing} onClick={() => setWorking({ title: goal.title, objectiveId: goal.id, record: data.records.find(record => record.checklist && record.objectiveIds.includes(goal.id) && record.title === goal.title) })}>工作狀態與記錄</button>
         </article>)}
-        {unassignedRecords.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p>{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => setEditing({ record })}>編輯記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
+        {unassignedRecords.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p><ActionWorkSummary record={record}/>{record.checklist && <label className="check-field"><input type="checkbox" checked={record.completion === Completion.Done} disabled={busy} onChange={async () => { setBusy(true); try { await client.saveExecution(spaceId, { ...record, completion: record.completion === Completion.Done ? null : Completion.Done }, record.id); data.refresh(); } catch (reason) { console.error("Checklist update failed", reason); setError("未能更新完成狀態"); } finally { setBusy(false); } }}/>完成</label>}{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => record.checklist ? setWorking({ title: record.title, record }) : setEditing({ record })}>工作狀態與記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
         {error && <Notice error>{error}</Notice>}
         {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
+        {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
         <button type="button" onClick={() => setEditing({})}>＋ 新增執行記錄</button>
     </section>;
 }

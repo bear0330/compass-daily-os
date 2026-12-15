@@ -1,0 +1,9 @@
+.action-work-summary { color: var(--muted); font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }
+.action-work-summary small { display: block; }
+.action-work-summary p { margin: 3px 0; white-space: pre-wrap; }
+.continuation-trigger { color: var(--muted); font-size: 13px; margin-left: auto; }
+.continuation-list { margin: 10px 0; }
+.continuation-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.continuation-row input { flex: 0 0 auto; width: 18px; min-height: 18px; margin-top: 3px; }
+.continuation-row span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.continuation-row small { color: var(--muted); }

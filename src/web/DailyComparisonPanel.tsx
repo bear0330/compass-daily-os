@@ -1,3 +1,5 @@
+import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.ts";
+import { WorkStatus, workStatusLabels } from "../shared/FocusContracts.ts";
 import { useEffect, useState } from "react";
 import { DailyComparisonStatus, type DailyComparison, type DailyComparisonEvidence } from "../shared/DailyComparisonContracts.ts";
 import { forecastLabels } from "../shared/PlanningContracts.ts";
@@ -44,8 +46,8 @@ function EvidenceList({ items }: { items: DailyComparisonEvidence[] }) {
     </li>)}</ul>;
 }
 
-export function DailyComparisonPanel({ client, spaceId, date, revision, notes, onNotes }: {
-    client: HTTPClient; spaceId: number; date: string; revision: number; notes: string; onNotes: (value: string) => void;
+export function DailyComparisonPanel({ client, spaceId, date, revision, notes, onNotes, records }: {
+    client: HTTPClient; spaceId: number; date: string; revision: number; notes: string; onNotes: (value: string) => void; records: ExecutionRecord[];
 }) {
     const [comparison, setComparison] = useState<DailyComparison>();
     const [error, setError] = useState("");
@@ -67,6 +69,8 @@ export function DailyComparisonPanel({ client, spaceId, date, revision, notes, o
 
         return () => { active = false; };
     }, [client, spaceId, date, revision, reload]);
+
+    const pending = records.filter(record => record.checklist && record.completion !== Completion.Done && record.work && [WorkStatus.InProgress, WorkStatus.Waiting, WorkStatus.Review, WorkStatus.Paused].includes(record.work.status));
 
     return <section className="daily-comparison">
         <div className="section-heading"><h3>D · 事實與執行落差</h3><button type="button" className="plain" onClick={() => setReload(previous => previous + 1)}>重新整理</button></div>
@@ -92,6 +96,7 @@ export function DailyComparisonPanel({ client, spaceId, date, revision, notes, o
             {comparison.unplanned.length > 0 && <details className="comparison-extra" open><summary>未對應 P 的實際工作（{comparison.unplanned.length}）</summary><EvidenceList items={comparison.unplanned}/></details>}
             {comparison.ambiguous.length > 0 && <details className="comparison-extra"><summary>同時關聯多個安排的記錄（{comparison.ambiguous.length}）</summary><p className="muted">保留事實，暫不分配投入時間，避免重複計算。</p><EvidenceList items={comparison.ambiguous}/></details>}
         </>}
+        {pending.length > 0 && <details className="comparison-extra" open><summary>尚未收尾的工作（{pending.length}）</summary><ul className="comparison-evidence">{pending.map(record => <li key={record.id}><strong>{record.title}</strong><small>{workStatusLabels[record.work!.status]}</small>{record.work?.note && <p>{record.work.note}</p>}{record.work?.nextAction && <p>下一步：{record.work.nextAction}</p>}</li>)}</ul></details>}
         <TextField id="pdca-do" label="自由補充：事實、落差、臨時插單或原因" rows={4} value={notes} onChange={onNotes}/>
     </section>;
 }

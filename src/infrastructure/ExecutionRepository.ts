@@ -181,7 +181,7 @@ export class ExecutionRepository {
 
         for (const goal of goals) {
             const related = records.filter(record => record.objectiveIds.includes(goal.id));
-            if (related.some(record => record.completion === Completion.Done) || related.some(record => record.checklist && (record.dailyObjectiveId === goal.id || record.title === goal.title))) {
+            if (related.some(record => record.dailyObjectiveId === goal.id || record.checklist && record.title === goal.title || !record.checklist && record.completion === Completion.Done && record.objectiveIds.length === 1)) {
                 continue;
             }
             candidates.push({ kind: ContinuationKind.Goal, sourceId: goal.id, title: goal.title, sourceDate,

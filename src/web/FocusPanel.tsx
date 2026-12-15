@@ -3,8 +3,6 @@ import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type Focus
 import { HTTPClient } from "./HTTPClient.ts";
 import { Modal } from "./Modal.tsx";
 import { Notice, TextField } from "./Fields.tsx";
-import { WorkStatePanel } from "./WorkStatePanel.tsx";
-import { ResumePanel } from "./ResumePanel.tsx";
 import { CheckInEditor } from "./CheckInEditor.tsx";
 
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
@@ -181,10 +179,5 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             <div className="planning-actions">{focus && <button onClick={() => applyFocus(focus)}>取消</button>}<button className="primary" disabled={!goalId || !outcome.trim()} onClick={save}>確認今日安排</button></div>
         </fieldset></Modal>}
         {!loading && checkIns.length > 0 && <details className="planning-editor"><summary>今日回報紀錄（{checkIns.length}）</summary>{checkIns.map(item => <article className="goal-card" key={item.id}><p className="muted">{LocalClock.display(item.createdAt).replace("T", " ")} · {forecastLabels[item.forecast]}</p><p>{item.outcome}</p>{item.blocker && <p>卡點：{item.blocker}</p>}{item.nextAction && <p>下一步：{item.nextAction}</p>}</article>)}</details>}
-        {!loading && <details className="quiet-disclosure">
-            <summary>平行工作與恢復點</summary>
-            <WorkStatePanel client={client} spaceId={spaceId} goals={goals}/>
-            <ResumePanel client={client} spaceId={spaceId} goals={goals} focusId={focus?.objectiveId}/>
-        </details>}
     </section>;
 }
