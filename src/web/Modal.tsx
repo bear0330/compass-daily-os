@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -11,7 +11,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
         return () => { element?.close(); };
     }, []);
 
-    return createPortal(<dialog ref={dialog} className="modal" aria-labelledby={titleId} onCancel={event => {
+    return createPortal(<dialog ref={dialog} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={titleId} onCancel={event => {
         event.preventDefault();
         onClose();
     }}>

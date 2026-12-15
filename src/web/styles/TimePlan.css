@@ -1,0 +1,33 @@
+.modal-wide { width: min(1050px,calc(100vw - 28px)); }
+.day-plan { margin: 20px 0 28px; }
+.day-plan .section-heading h3 { font-family: var(--display-font); font-size: 19px; margin: 0; }
+.time-timeline { --hour-height: 34px; display: grid; grid-template-columns: 50px minmax(0,1fr); gap: 8px; padding: 10px 0 18px; }
+.time-timeline-editable { --hour-height: 54px; }
+.time-labels { position: relative; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.time-labels > div { height: var(--hour-height); line-height: 1; }
+.time-end { position: absolute; top: 100%; left: 0; }
+.time-track { position: relative; min-width: 0; border-bottom: 1px solid var(--line); }
+.time-hour { height: var(--hour-height); border-top: 1px solid var(--line); }
+.time-timeline-editable .time-hour:hover { background: var(--accent-soft); cursor: crosshair; }
+.time-block { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; text-align: left; min-height: 0; padding: 2px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); overflow: hidden; font-size: 12px; line-height: 1.25; box-shadow: none; }
+.time-block[data-linked="true"] { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.time-block strong, .time-block small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.time-block small { color: var(--muted); font-size: 10px; }
+.time-timeline-editable .time-block { cursor: grab; padding-top: 4px; }
+.time-plan-layout { display: grid; grid-template-columns: minmax(225px,1fr) minmax(0,2fr); gap: 28px; align-items: start; }
+.time-palette { position: sticky; top: 0; min-width: 0; max-height: calc(100dvh - 160px); overflow-y: auto; padding: 4px 6px 12px 0; }
+.time-palette h3 { font-size: 16px; }
+.time-source-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.time-source-list button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 9px; gap: 3px; cursor: grab; min-width: 0; overflow-wrap: anywhere; }
+.time-source-list button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.time-source-list small { color: var(--muted); font-size: 11px; }
+.time-editor { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
+.time-notes { margin: 12px 0; color: var(--muted); }
+.time-notes textarea { margin-top: 8px; }
+.pdca-reflection-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 720px) {
+    .time-plan-layout { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .time-palette { position: static; max-height: none; overflow: visible; }
+    .time-source-list { max-height: 210px; overflow-y: auto; }
+    .pdca-reflection-grid { grid-template-columns: minmax(0,1fr); }
+}
