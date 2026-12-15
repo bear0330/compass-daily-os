@@ -36,13 +36,16 @@ export class AccessService {
     }
 
     async authorize(request: Request) {
-        const header = request.headers.get("Authorization");
+        const info = await this.identify(request.headers.get("Authorization"));
+        return info !== null && AccessPolicy.allows(request, info.spaceId, info.scopes) ? info : null;
+    }
+
+    async identify(header: string | null) {
         const match = header?.match(/^Bearer (compass_[a-f0-9]{64})$/);
         if (!match) {
             return null;
         }
 
-        const info = this.repository.find(await AccessService.digest(match[1]), new Date().toISOString());
-        return info !== null && AccessPolicy.allows(request, info.spaceId, info.scopes) ? info : null;
+        return this.repository.find(await AccessService.digest(match[1]), new Date().toISOString());
     }
 }

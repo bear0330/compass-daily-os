@@ -72,3 +72,13 @@ jobs:
           assert "assistantToken" in spec["components"]["securitySchemes"]
           print("OpenAPI contract available:", len(spec["paths"]), "paths")
           PY
+      - name: Verify remote MCP rejects anonymous initialization
+        env:
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+        run: |
+          set -eu
+          status="$(curl --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-check","version":"1"}}}' "${BETTER_AUTH_URL%/}/mcp")"
+          if [ "$status" != "401" ]; then
+            echo "::error::Expected anonymous MCP status 401, received $status"
+            exit 1
+          fi

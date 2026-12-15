@@ -1,32 +1,27 @@
 # MCP 助理整合
 
-Compass Daily OS 保存私人規劃、實際執行事件、每日核心安排與檢查點。MCP（Model Context Protocol）讓 AI 助理以標準工具呼叫取得這些資料，使用者可以據此讓助理協助檢查進度、分析上層目標影響與恢復工作。
+Compass Daily OS 提供遠端唯讀 MCP（Model Context Protocol）服務，讓外部助理取得私人規劃、時間安排、實際執行及工作恢復資訊。
 
-## 架構
+## 整體架構
 
 ```mermaid
 flowchart LR
-    H[AI 助理宿主] -->|MCP stdio| M[獨立 MCP 轉接程式]
-    M -->|HTTPS GET + Bearer Token| A[Compass Worker HTTP API]
-    A --> S[共用服務與權限驗證]
+    H[AI 助理] -->|Streamable HTTP + Bearer| M[Worker /mcp]
+    M --> V[Token 驗證與工具清單]
+    V -->|共用 HTTP API 契約| A[Workspace API]
+    A --> S[業務服務與存取政策]
     S --> D[(私人 SQLite)]
 ```
 
-stdio 是由助理宿主啟動本地程序、透過標準輸入與輸出交換 MCP 訊息的傳輸方式。轉接程式位於 `integrations/mcp`，使用官方 TypeScript MCP SDK。它只轉送已定義的唯讀 API 請求，不包含資料庫或業務計算。介入策略及電話、裝置提醒由 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md) 定義。
+Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請求驗證憑證，從憑證取得唯一空間與授權範圍，只註冊可讀取的工具。工具透過內部 Durable Object fetch 呼叫現有 HTTP API，API 再驗證同一憑證及權限；不直接存取 SQLite。無需獨立 MCP 服務、資料庫、安裝程序或助理端 Node.js。
 
-## 安裝及設定
+## 連線設定
 
-1. 在執行 AI 助理的主機取得專案原始碼，使用 Node.js 24 或以上版本，於專案根目錄執行 `npm install --prefix integrations/mcp`。
-2. 依 [API_ACCESS.md](API_ACCESS.md) 建立指定空間的唯讀憑證，保存到助理宿主的秘密管理機制。
-3. 於宿主的 MCP server 設定填入命令 `node`，參數 `--experimental-transform-types` 及 `/絕對路徑/compass-daily-os/integrations/mcp/src/index.ts`，並由宿主安全地提供下列環境變數。
+1. 登入 Compass Daily OS，在設定 → 外部助理建立唯讀憑證，選擇空間、所需權限與有效期限。
+2. 在助理宿主設定 Remote MCP，傳輸方式選 Streamable HTTP。
+3. URL 使用 Compass Worker origin 加上 `/mcp`，HTTP Header 為 `Authorization: Bearer <TOKEN>`。Token 由宿主的安全憑證儲存提供，不放在 URL、公開設定檔或對話紀錄。
 
-| 變數 | 用途 |
-| --- | --- |
-| COMPASS_BASE_URL | Compass Worker 的 HTTPS origin |
-| COMPASS_SPACE_ID | 憑證所授權的空間 ID |
-| COMPASS_API_TOKEN | 所建立的唯讀憑證 |
-
-同時監控不同空間時，分別建立具獨立授權的 MCP server 設定。憑證由 Worker 檢查有效期限、撤銷狀態及權限。MCP 工具接收的參數只有日期、目標 ID 等查詢條件，目標 origin、空間及憑證由宿主設定。程序的 stdout 保留給 MCP 通訊。
+憑證綁定單一空間；不須另外設定 Space ID。多空間使用各自的憑證及連線設定。撤銷或到期後，每次新請求都會拒絕。支援自訂 Bearer Header 的遠端 MCP Client 可使用此入口；僅支援 OAuth 授權流程的宿主需要另行整合 OAuth。權限細節見 [API_ACCESS.md](API_ACCESS.md)。
 
 ## 工具使用情境
 
@@ -41,7 +36,8 @@ stdio 是由助理宿主啟動本地程序、透過標準輸入與輸出交換 M
 | 回顧成果 | compass_review |
 | 讀取特別授權的自訂欄位 | compass_custom_fields |
 
-各工具的參數契約由轉接程式註冊時提供。HTTP API 的機器可讀規格可由 Worker 的 `/api/openapi.json` 取得，授權範圍依 [API_ACCESS.md](API_ACCESS.md)。
+各工具由 `src/mcp/CompassTools.ts` 註冊，工具輸入以 camelCase，HTTP 查詢參數以 snake_case。底層 API 契約位於 `/api/openapi.json`。
 
-可先使用 [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector) 驗證連線、工具清單及唯讀查詢。正式助理部署採實際宿主支援的傳輸方式；本模組提供可由本地程序或容器宿主啟動的 stdio 入口。
+## 驗證
 
+以隔離的本機 Worker、真實瀏覽器及官方 MCP Client 執行 `npm run test:e2e`。核心情境涵蓋擁有者建立資料、授權、遠端讀取、空間限制及撤銷。正式部署另檢查匿名 MCP 請求必須回傳 401，不使用私人資料或正式 Token 進行自動化測試。

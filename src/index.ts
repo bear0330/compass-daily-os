@@ -1,3 +1,4 @@
+import { RemoteMCP } from "./mcp/RemoteMCP.ts";
 import { ActionContinuationMigration } from "./infrastructure/ActionContinuationMigration.ts";
 import { DailyComparisonService } from "./application/DailyComparisonService.ts";
 import { TimeBlockMigration } from "./infrastructure/TimeBlockMigration.ts";
@@ -39,6 +40,7 @@ interface Env extends AuthEnvironment {
 
 export class Workspace extends DurableObject<Env> {
     private readonly api: WorkspaceAPI;
+    private readonly access: AccessService;
 
     constructor(context: DurableObjectState, env: Env) {
         super(context, env);
@@ -64,18 +66,27 @@ export class Workspace extends DurableObject<Env> {
         const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks);
 
         const comparison = new DailyComparisonService(timeBlocks, execution, focus);
-        const access = new AccessService(new AccessRepository(context.storage));
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison);
+        this.access = new AccessService(new AccessRepository(context.storage));
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, this.access, timeBlocks, comparison);
     }
 
     async fetch(request: Request) {
         return this.api.router.fetch(request);
     }
+
+    async identifyAssistant(authorization: string | null) {
+        return this.access.identify(authorization);
+    }
 }
 
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(request: Request, env: Env, context: ExecutionContext): Promise<Response> {
         const path = new URL(request.url).pathname;
+        if (path === RemoteMCP.path) {
+            const workspace = env.WORKSPACE.get(env.WORKSPACE.idFromName("owner"));
+            return RemoteMCP.handle(request, workspace, env, context);
+        }
+
         if (path.startsWith("/api/")) {
             const workspace = env.WORKSPACE.get(env.WORKSPACE.idFromName("owner"));
             const response = await workspace.fetch(request);

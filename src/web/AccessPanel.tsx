@@ -40,7 +40,9 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
     }
 
     return <section className="section">
-        <h2>外部助理唯讀 API 憑證</h2>
+        <h2>外部助理唯讀 MCP / API 憑證</h2>
+        <label className="field">遠端 MCP URL<input readOnly value={window.location.origin + "/mcp"}/></label>
+        <p className="muted">使用 Streamable HTTP，將憑證作為 Authorization: Bearer 標頭。空間由憑證決定。</p>
         <p className="muted">選擇單一空間、必要權限及有效期限。憑證完整內容只在建立時顯示，可隨時撤銷。</p>
         <fieldset disabled={busy}>
             <label className="field">憑證名稱<input value={name} onChange={event => setName(event.target.value)}/></label>

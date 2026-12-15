@@ -7,7 +7,7 @@ Compass Daily OS 是保存私人目標、執行記錄及每日工作安排的管
 ```mermaid
 flowchart LR
     U[擁有者登入] --> T[建立指定空間的唯讀憑證]
-    T --> M[外部 MCP Server]
+    T --> M[Worker 遠端 MCP 入口]
     M -->|HTTPS Authorization Bearer| A[Compass HTTP API]
     A --> V[憑證驗證、權限與空間檢查]
     V --> S[共用業務服務]
@@ -43,4 +43,6 @@ curl -H "Authorization: Bearer $COMPASS_API_TOKEN" \
 
 環境變數由外部助理的部署設定提供。API 認證失敗、權限不足、到期或撤銷回應 401。資料的產品語意及完整 API 資源見 [ARCHITECTURE.md](ARCHITECTURE.md)；介入時機及外部工具責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
-MCP Server 的獨立轉接程式及宿主設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。未來寫入能力另行授權及定義操作稽核。
+Worker 遠端 MCP 連線設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。未來寫入能力另行授權及定義操作稽核。
+
+遠端 MCP 入口 `/mcp` 沿用上述 Bearer Token。空間 ID 由憑證決定，工具清單依授權範圍產生。連線操作見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。

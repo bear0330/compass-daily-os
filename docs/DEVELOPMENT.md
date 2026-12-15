@@ -79,3 +79,5 @@ E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流�
 7. 文件與程式契約同步更新；實作後以可執行契約為技術細節的唯一來源。
 
 文件責任與閱讀順序見 [README.md](README.md)。
+
+遠端 MCP 使用真實 HTTP Client 與現有核心瀏覽器情境一起驗證，執行 `npm run test:all`。部署後匿名 MCP 驗證不使用正式 Token。

@@ -90,7 +90,7 @@ API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)�
 
 ## MCP 整合
 
-MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。獨立 [MCP Server](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。[Worker 遠端 MCP](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。先提供唯讀工具與最小權限；新增寫入工具時採明確授權與可追蹤的操作。
 
 ## 部署及資料安全
 
