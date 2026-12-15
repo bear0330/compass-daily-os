@@ -16,6 +16,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
 }) {
     const data = useDailyExecution(client, spaceId, value.date, executionRevision);
     const [planRevision, setPlanRevision] = useState(0);
+    const [focusSelectionRevision, setFocusSelectionRevision] = useState(0);
     const [choosing, setChoosing] = useState(false);
     const [coreId, setCoreId] = useState<number>();
     const [coreError, setCoreError] = useState("");
@@ -28,6 +29,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             return;
         }
         await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
+        setFocusSelectionRevision(previous => previous + 1);
         data.refresh();
         onExecutionChanged();
     }
@@ -76,7 +78,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             {coreError && <Notice error>{coreError}</Notice>}
             <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>設為核心目標</button></div></fieldset>
         </Modal>}
-        <FocusPanel key={data.focus?.id ?? "empty"} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
+        <FocusPanel key={spaceId + ":" + value.date + ":" + focusSelectionRevision} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
         <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>
         <section className="section">
             <h2>成功日記</h2>
