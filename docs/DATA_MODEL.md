@@ -212,3 +212,5 @@ erDiagram
 | access_token | space_id、name、digest（唯一 SHA-256 雜湊）、scopes、created_at、expires_at、revoked_at |
 
 回顧的文字獨立儲存，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 計算。機器憑證的權限與有效性規則見 [API_ACCESS.md](API_ACCESS.md)。兩表使用獨立自動遞增 ID；匯出資料排除憑證及認證表。
+
+工作狀態表 `objective_work_state` 保存 objective_id、status、note、created_at，以每次狀態變更的獨立自動遞增 ID 保留歷史。現行狀態取同一目標最新一筆；業務語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { compassSchema, dailySchema } from "../shared/Contracts.ts";
 import { goalSchema, draftSchema, dimensionInputSchema, labelInputSchema, spaceInputSchema, focusSchema, checkInSchema } from "../shared/PlanningContracts.ts";
 import { metricInputSchema, executionInputSchema, targetSchema, AchievementStatus, compassGoalInputSchema, compassExecutionSchema } from "../shared/ExecutionContracts.ts";
-import { resumeInputSchema } from "../shared/FocusContracts.ts";
+import { resumeInputSchema, workStateSchema } from "../shared/FocusContracts.ts";
 import { accessInputSchema } from "../shared/AccessContracts.ts";
 import { assignmentsSchema, fieldSetSchema } from "../shared/CustomFieldContracts.ts";
 import { reviewInputSchema } from "../shared/ReviewContracts.ts";
@@ -47,6 +47,6 @@ export class APIResponses {
         plan: this.planning, draft: this.planning, versions: z.array(this.versionSnapshot), metrics: z.array(this.metric),
         dailyEntries: z.array(this.daily), compassGoals: z.array(this.compassGoal), records: z.array(this.execution),
         checkpoints: z.array(this.checkpoint), dailyFocus: z.array(this.focusState.extend({ date: this.date })),
-        resumePoints: z.array(this.resumePoint), reviews: z.array(this.reviewNote),
+        resumePoints: z.array(this.resumePoint), workStates: z.array(workStateSchema), reviews: z.array(this.reviewNote),
     });
 }

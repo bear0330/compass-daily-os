@@ -44,6 +44,8 @@ export class CompassTools {
             ({ date }) => this.read("daily-focus/" + date));
         server.registerTool("compass_checkpoints", { description: "Read checkpoints in an inclusive business date range, including status and due times.", inputSchema: range, annotations },
             input => this.read("checkpoints", input));
+        server.registerTool("compass_work_states", { description: "Read current parallel work states, or state history for one objective ID.", inputSchema: z.object({ objectiveId: id.optional() }), annotations },
+            ({ objectiveId }) => this.read("work-states", { objective_id: objectiveId }));
         server.registerTool("compass_resume_points", { description: "Read saved recovery points, next actions and resumed timestamps.", inputSchema: empty, annotations },
             () => this.read("resume-points"));
         server.registerTool("compass_execution_records", { description: "Read actual execution events in an inclusive date range, optionally filtered by goal ID.", inputSchema: range.safeExtend({ objectiveId: id.optional() }), annotations },

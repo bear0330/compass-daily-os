@@ -65,6 +65,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報 |
 | checkpoints | GET 日期區間檢查點 |
 | check-ins | POST 進度回報 |
+| work-states、objectives/{id}/work-state | GET 現行狀態或指定目標歷史、PUT 狀態 |
 | resume-points、resume-points/{id}/resumption | GET/POST 恢復點、PUT 恢復 |
 | period-reviews | GET 摘要、PUT 回顧內容 |
 | exports | GET 所選期間私人 JSON 匯出 |

@@ -100,6 +100,7 @@ export class ReviewService {
             records, checkpoints,
             dailyFocus: [...focusDates].sort().map(day => ({ date: day, ...this.focus.read(spaceId, day) })).filter(item => item.focus || item.checkIns.length),
             resumePoints: this.focus.listResumePoints(spaceId),
+            workStates: plan.goals.flatMap(goal => this.focus.listWorkStates(spaceId, goal.id)),
             reviews: this.repository.list(spaceId, from, to),
         };
     }
