@@ -125,11 +125,11 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
         {links.map(link => {
             const goal = data.goals.find(item => item.id === link.objectiveId);
             const isCore = data.focus?.objectiveId === link.objectiveId;
-            const matching = records.find(record => record.checklist && record.objectiveIds.includes(link.objectiveId) && record.title === goal?.title);
+            const matching = data.records.find(record => record.checklist && record.objectiveIds.includes(link.objectiveId) && record.title === goal?.title);
             return <div className="compass-task" key={link.id} data-core={isCore}>
                 <input type="checkbox" aria-label={"完成 " + (goal?.title ?? "目標")} checked={matching?.completion === Completion.Done} disabled={busy || !goal} onChange={() => {
                     if (matching) {
-                        void toggle(matching);
+                        void run(() => client.saveExecution(spaceId, { ...matching, compassItemIds: [...new Set([...matching.compassItemIds, itemId])], completion: matching.completion === Completion.Done ? null : Completion.Done }, matching.id));
                     } else if (goal) {
                         void run(() => client.saveExecution(spaceId, { date, title: goal.title, content: "", checklist: true, completion: Completion.Done, objectiveIds: [goal.id], measurements: [], compassItemIds: [itemId] }));
                     }
@@ -163,8 +163,8 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
     </div>;
 }
 
-export function DailyExecutionList({ client, spaceId, date, data }: {
-    client: HTTPClient; spaceId: number; date: string; data: ReturnType<typeof useDailyExecution>;
+export function DailyExecutionList({ client, spaceId, date, data, onCore }: {
+    client: HTTPClient; spaceId: number; date: string; data: ReturnType<typeof useDailyExecution>; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
     const [error, setError] = useState("");
@@ -186,15 +186,32 @@ export function DailyExecutionList({ client, spaceId, date, data }: {
             setBusy(false);
         }
     }
+    const unassignedRecords = data.records.filter(record => record.compassItemIds.length === 0);
+    const unassignedSchedule = data.schedule.filter(goal => !data.links.some(link => link.objectiveId === goal.id) && !data.records.some(record => record.compassItemIds.length && record.dailyObjectiveId === goal.id));
+
+    async function pin(goal: GoalSnapshot) {
+        setBusy(true);
+        setError("");
+        try {
+            await onCore(goal);
+        } catch (reason) {
+            console.error("Core selection failed", reason);
+            setError("核心目標未儲存");
+        } finally {
+            setBusy(false);
+        }
+    }
+
     return <section className="section">
-        <h2>今日執行安排與記錄</h2>
+        <h2>其他今日安排與記錄</h2>
         {data.error && <Notice error>{data.error}</Notice>}
-        {data.schedule.map(goal => <article className="goal-card" key={goal.id}><strong>{goal.title}</strong>
+        {unassignedSchedule.map(goal => <article className="goal-card" key={goal.id}><div className="compass-task"><strong className="compass-task-body">{goal.title}</strong><button type="button" className="task-star" aria-label={"設為核心目標：" + goal.title} aria-pressed={data.focus?.objectiveId === goal.id} disabled={busy || data.focus?.objectiveId === goal.id} onClick={() => pin(goal)}>{data.focus?.objectiveId === goal.id ? "★" : "☆"}</button></div>
             <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>
             <button type="button" disabled={!!editing} onClick={() => setEditing({ objectiveId: goal.id })}>記錄執行</button>
         </article>)}
-        {data.records.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p>{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => setEditing({ record })}>編輯記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
+        {unassignedRecords.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p>{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => setEditing({ record })}>編輯記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
         {error && <Notice error>{error}</Notice>}
-        {editing ? <ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/> : <button type="button" onClick={() => setEditing({})}>＋ 新增執行記錄</button>}
+        {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
+        <button type="button" onClick={() => setEditing({})}>＋ 新增執行記錄</button>
     </section>;
 }

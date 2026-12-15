@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { phaseLabels, type Compass, type DailyEntry, type DailyInput } from "../shared/Contracts.ts";
-import { TextField } from "./Fields.tsx";
+import { TextField, Notice } from "./Fields.tsx";
 import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
 import { FocusPanel } from "./FocusPanel.tsx";
 import { Modal } from "./Modal.tsx";
-import { Notice } from "./Fields.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassExecution, DailyExecutionList, useDailyExecution } from "./CompassExecution.tsx";
 
@@ -22,9 +21,6 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
 
     async function chooseCore(goal: GoalSnapshot) {
         if (data.focus?.objectiveId === goal.id) {
-            return;
-        }
-        if (data.focus && !window.confirm("將今日核心目標改為「" + goal.title + "」？")) {
             return;
         }
         await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
@@ -66,7 +62,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             </div>
             {compass && <div className="compass-grid">
                 {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
-                    <TextField id={"reflection-" + item.id} label={item.label} rows={3} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                    <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
                     <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} data={data} onCore={chooseCore}/>
                 </div>)}
             </div>}
@@ -77,7 +73,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>設為核心目標</button></div></fieldset>
         </Modal>}
         <FocusPanel key={data.focus?.id ?? "empty"} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
-        <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data}/>
+        <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>
         <section className="section">
             <h2>成功日記</h2>
             <TextField id="success" label="值得肯定的事情" value={value.success} onChange={text => update("success", text)}/>
