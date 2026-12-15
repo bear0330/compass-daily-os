@@ -1,3 +1,6 @@
+import { APIRoutes } from "./APIRoutes.ts";
+import { APIResponses as R } from "./APIResponses.ts";
+import { compassSchema, dailySchema } from "../shared/Contracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessAPI } from "./AccessAPI.ts";
 import type { AccessService } from "../application/AccessService.ts";
@@ -48,26 +51,29 @@ export class WorkspaceAPI {
             }
         });
 
+        const routes = new APIRoutes(this.router);
         const spacePath = "/api/v1/spaces/:spaceId";
         const spaceIdSchema = z.coerce.number().int().positive();
-        this.router.get(spacePath + "/compasses", context => context.json(service.listCompasses(spaceIdSchema.parse(context.req.param("spaceId")))));
-        this.router.put(spacePath + "/compasses/:id", async context => context.json(
+        routes.get(spacePath + "/compasses", { summary: "List compasses", response: z.array(R.compass) }, context => context.json(service.listCompasses(spaceIdSchema.parse(context.req.param("spaceId")))));
+        routes.put(spacePath + "/compasses/:id", { summary: "Update compass", response: R.compass, body: compassSchema }, async context => context.json(
             service.updateCompass(spaceIdSchema.parse(context.req.param("spaceId")), z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
-        this.router.get(spacePath + "/daily-entries/:date", context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
-        this.router.put(spacePath + "/daily-entries/:date", async context => context.json(
+        routes.get(spacePath + "/daily-entries/:date", { summary: "Read daily entry", response: R.daily }, context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
+        routes.put(spacePath + "/daily-entries/:date", { summary: "Save daily entry", response: R.daily, body: dailySchema }, async context => context.json(
             service.saveDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
-        this.router.get(spacePath + "/daily-entries", context => {
+        routes.get(spacePath + "/daily-entries", { summary: "List daily entries (exclusive end date)", response: z.array(R.dailyIndex), query: z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) }) }, context => {
             const query = z.object({ from: z.iso.date(), to: z.iso.date(), limit: z.coerce.number().int().min(1).max(366).default(100) })
                 .refine(value => value.from < value.to, { message: "Invalid date range" }).parse(context.req.query());
             return context.json(service.listDaily(spaceIdSchema.parse(context.req.param("spaceId")), query.from, query.to, query.limit));
         });
 
-        PlanningAPI.register(this.router, planning);
-        FocusAPI.register(this.router, focus);
-        ExecutionAPI.register(this.router, execution);
-        CustomFieldAPI.register(this.router, customFields);
-        ReviewAPI.register(this.router, review);
-        AccessAPI.register(this.router, access);
+        PlanningAPI.register(routes, planning);
+        FocusAPI.register(routes, focus);
+        ExecutionAPI.register(routes, execution);
+        CustomFieldAPI.register(routes, customFields);
+        ReviewAPI.register(routes, review);
+        AccessAPI.register(routes, access);
+
+        this.router.get("/api/openapi.json", context => context.json(routes.document()));
 
         this.router.onError((error, context) => {
             if (error instanceof ZodError || error instanceof SyntaxError) {
