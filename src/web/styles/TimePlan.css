@@ -31,3 +31,5 @@
     .time-source-list { max-height: 210px; overflow-y: auto; }
     .pdca-reflection-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+.time-plan-title { padding: 0; font: inherit; min-height: 36px; }

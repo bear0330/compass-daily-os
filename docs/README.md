@@ -26,6 +26,7 @@ flowchart TD
 | [PRODUCT.md](PRODUCT.md) | 產品定位、每日記錄、九宮格及整體功能範圍 |
 | [GOAL_PLANNING.md](GOAL_PLANNING.md) | 空間、面向、目標、時間規劃、草稿及正式版本 |
 | [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) | 執行記錄、頻率、達成條件、彙總及九宮格整合 |
+| [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) | 每日 PDCA P、時間區塊與九宮格拖曳操作 |
 | [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) | 每日核心目標、時間預算、檢查點、回報及工作恢復 |
 | [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) | 自訂欄位集合、套用位置、答案與版本規則 |
 | [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md) | AI 介入策略、外部提示及獨立實作交接 |

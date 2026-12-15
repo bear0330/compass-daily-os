@@ -135,3 +135,5 @@ flowchart TD
 核心網站支援日期規劃、核心目標、預算、檢查時刻、回報、工作恢復點、標籤與自訂欄位集合，以及相應 HTTP API。基本操作採共用資料管理及既有領域服務。AI 分析、外部介入、進階計時及平行工作自動排程是可獨立擴充的整合；介入策略可由另一個開發工作依 API 契約進行。
 
 資料模型見 [DATA_MODEL.md](DATA_MODEL.md#執行控制資料模型)，API 與依賴方向見 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+每日時間配置的獨立安排方式見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)，供核心目標與其他行動分配當日時間。

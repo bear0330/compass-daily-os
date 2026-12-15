@@ -14,6 +14,9 @@ export function TimeBlockEditor({ initial, sources, busy, onSave, onRemove, onCa
     const durations = Array.from({ length: (DAY_PLAN_END - value.startMinute) / DAY_PLAN_STEP }, (_, index) => (index + 1) * DAY_PLAN_STEP);
 
     function selectSource(key: string) {
+        if (key === "current") {
+            return;
+        }
         const source = sources.find(item => item.key === key);
         setValue(previous => ({ ...previous, objectiveId: source?.objectiveId ?? null, executionId: source?.executionId ?? null, title: source?.title ?? previous.title }));
     }

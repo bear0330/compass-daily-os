@@ -36,7 +36,7 @@ stdio 是由助理宿主啟動本地程序、透過標準輸入與輸出交換 M
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |
 | 恢復暫停工作 | compass_resume_points、compass_work_states |
 | 查詢事實、指標與評估結果 | compass_execution_records、compass_metrics、compass_achievement |
-| 查詢預定執行 | compass_schedule |
+| 查詢預定執行與 [每日時間配置](DAILY_TIME_PLAN.md) | compass_schedule、compass_time_blocks |
 | 查詢九宮格及每日紀錄 | compass_compasses、compass_compass_goals、compass_daily_entry、compass_daily_entry_dates |
 | 回顧成果 | compass_review |
 | 讀取特別授權的自訂欄位 | compass_custom_fields |

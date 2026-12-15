@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Compass } from "../shared/Contracts.ts";
-import { DAY_PLAN_START, DAY_PLAN_END, type TimeBlock, type TimeBlockInput } from "../shared/TimeBlockContracts.ts";
+import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type TimeBlock, type TimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import type { useDailyExecution } from "./CompassExecution.tsx";
 import { Modal } from "./Modal.tsx";
@@ -20,6 +20,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
     const [editor, setEditor] = useState<(TimeBlockInput & { id?: number })>();
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [reload, setReload] = useState(0);
     const [error, setError] = useState("");
     const labels = new Map(compasses.flatMap(compass => compass.items.map(item => [item.id, item.label] as const)));
     const sources: TimeBlockSource[] = [];
@@ -32,6 +33,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
 
     useEffect(() => {
         let active = true;
+        setLoading(true);
         client.listTimeBlocks(spaceId, date).then(value => {
             if (active) {
                 setBlocks(value);
@@ -44,7 +46,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
             }
         }).finally(() => { if (active) { setLoading(false); } });
         return () => { active = false; };
-    }, [client, spaceId, date]);
+    }, [client, spaceId, date, reload]);
 
     async function save(value: TimeBlockInput, id?: number) {
         setBusy(true);
@@ -79,7 +81,8 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
 
     function sourceBlock(key: string, minute: number): TimeBlockInput | undefined {
         const source = sources.find(item => item.key === key);
-        return source ? { title: source.title, startMinute: TimeBlockLayout.snap(minute, duration), durationMinutes: duration, objectiveId: source.objectiveId, executionId: source.executionId } : undefined;
+        const startMinute = TimeBlockLayout.snap(minute, DAY_PLAN_STEP);
+        return source ? { title: source.title, startMinute, durationMinutes: Math.min(duration, DAY_PLAN_END - startMinute), objectiveId: source.objectiveId, executionId: source.executionId } : undefined;
     }
 
     function slot(minute: number) {
@@ -120,8 +123,8 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
     }
 
     return <div className="day-plan">
-        <div className="section-heading"><h3>P · 今日時間安排</h3><button type="button" className="plain" disabled={loading} onClick={() => setOpen(true)}>編排時間 ↗</button></div>
-        {error && !open && <Notice error>{error}</Notice>}
+        <div className="section-heading"><h3><button type="button" className="plain time-plan-title" disabled={loading} onClick={() => setOpen(true)}>P · 今日時間安排</button></h3><button type="button" className="plain" disabled={loading} onClick={() => setOpen(true)}>編排時間 ↗</button></div>
+        {error && !open && <><Notice error>{error}</Notice><button type="button" onClick={() => setReload(value => value + 1)}>重新讀取</button></>}
         <TimeBlockTimeline blocks={blocks} onBlock={block => { setEditor(block); setOpen(true); }}/>
         {notes && <details className="time-notes"><summary>假設與備註</summary><textarea aria-label="P 假設與備註" rows={3} value={notes} onChange={event => onNotes(event.target.value)}/></details>}
         {open && <Modal title={date + " · P 今日時間安排"} wide onClose={close}>

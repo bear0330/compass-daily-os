@@ -32,6 +32,7 @@ export class TimeBlockRepository {
 
             const fields = [input.title, input.startMinute, input.durationMinutes, input.objectiveId, input.executionId] as const;
             if (id === undefined) {
+                this.sql.exec("INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,'','','','',0,0) ON CONFLICT(space_id,date) DO NOTHING", spaceId, date);
                 return this.sql.exec<TimeBlock>("INSERT INTO time_block(space_id,business_date,title,start_minute,duration_minutes,objective_id,execution_id) VALUES (?,?,?,?,?,?,?) RETURNING " + TimeBlockRepository.columns, spaceId, date, ...fields).one();
             }
 
