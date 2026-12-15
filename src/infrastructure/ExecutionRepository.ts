@@ -173,7 +173,7 @@ export class ExecutionRepository {
     continuationCandidates(spaceId: number, sourceDate: string, date: string, goals: GoalSnapshot[]) {
         const records = this.list(spaceId, sourceDate, sourceDate);
         const links = this.listCompassGoals(spaceId, sourceDate);
-        const imported = this.sql.exec<{ kind: number; id: number }>("SELECT source_kind AS kind,source_id AS id FROM action_continuation WHERE space_id=? AND source_date=? AND target_date=?", spaceId, sourceDate, date).toArray();
+        const imported = this.sql.exec<{ kind: number; id: number }>("SELECT source_kind AS kind,source_id AS id FROM action_continuation WHERE space_id=? AND source_date=? AND target_date<=?", spaceId, sourceDate, date).toArray();
         const candidates: ContinuationCandidate[] = records.filter(record => record.checklist && record.completion !== Completion.Done).map(record => ({
             kind: ContinuationKind.Action, sourceId: record.id, title: record.title || "今日行動", sourceDate, itemIds: record.compassItemIds,
             objectiveIds: record.objectiveIds, work: record.work ?? null, previousContent: record.content,

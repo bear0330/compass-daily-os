@@ -26,7 +26,7 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 | 權限 | 可讀資源（相對於 /api/v1/spaces/{spaceId}/） |
 | --- | --- |
 | 正式規劃與目標 | objectives、plan-versions/{id} |
-| 執行資料 | metrics、execution-records、execution-schedule（同時需正式規劃）、objectives/{id}/achievement |
+| 執行資料 | metrics、execution-records（含每日行動狀態與恢復背景）、action-continuations、execution-schedule（同時需正式規劃）、objectives/{id}/achievement |
 | 每日執行控制 | daily-focus/{date}、checkpoints、resume-points、work-states、time-blocks/{date}、daily-comparison/{date}（同時需執行資料權限） |
 | 私人日記 | compasses、daily-entries、daily-entries/{date}、compass-goals |
 | 週期回顧 | period-reviews（同時需要正式規劃及執行資料權限） |

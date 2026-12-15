@@ -218,3 +218,5 @@ erDiagram
 ## 每日時間配置
 
 `time_block` 具有獨立自動遞增 ID，包含 space_id、business_date、title、start_minute、duration_minutes、選填 objective_id 與 execution_id，並依空間、日期、開始分鐘建立索引。兩項選填關聯採外鍵 ON DELETE SET NULL，保留行程文字與時間。產品操作及時間語意見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)。
+
+每日行動的狀態歷史由 `execution_work_state` 保存 execution_record_id、status、note、next_action、reference、created_at；最新 ID 為現行狀態。`action_continuation` 保存 space_id、source_date、target_date、source_kind、source_id、execution_record_id，空間、來源與目標日期組合唯一，指向今日的執行記錄。兩表均具獨立自動遞增 ID。跨日操作語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。

@@ -59,6 +59,8 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | metrics | GET/POST 共用指標 |
 | compass-goals、compass-goals/{id} | GET/POST 目標引用、DELETE 解除引用 |
 | compass-executions、compass-executions/{itemId}/{executionId} | POST/DELETE 實際執行引用 |
+| action-continuations | GET 前日未完成候選（date、source_date）、POST 延續選取項目 |
+| execution-records/{id}/work-state | PUT 每日待辦狀態與恢復背景 |
 | execution-records、execution-records/{id} | GET 日期區間、POST 新增、PUT 修正、DELETE 刪除事件 |
 | objectives/{id}/achievement | GET 達成情況；date、選填 version_id |
 | execution-schedule | GET 指定日期的預期執行清單 |

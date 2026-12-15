@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { WorkStatus, workStatusLabels } from "../shared/FocusContracts.ts";
+import { useEffect, useState } from "react";
+import { WorkStatus, workStatusLabels, type ResumePoint, type WorkState } from "../shared/FocusContracts.ts";
 import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.ts";
 import type { ActionWorkInput } from "../shared/ActionContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
@@ -14,9 +14,33 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
         status: record?.completion === Completion.Done ? WorkStatus.Completed : record?.work?.status ?? WorkStatus.Ready,
         note: record?.work?.note ?? "", nextAction: record?.work?.nextAction ?? "", reference: record?.work?.reference ?? "",
     });
+    const [priorPoint, setPriorPoint] = useState<ResumePoint>();
+    const [priorState, setPriorState] = useState<WorkState>();
     const [recordId, setRecordId] = useState(record?.id);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+
+    const linkedObjective = record?.dailyObjectiveId ?? objectiveId;
+    useEffect(() => {
+        if (linkedObjective == null) {
+            return;
+        }
+        let active = true;
+        Promise.all([client.listWorkStates(spaceId, linkedObjective), client.listResumePoints(spaceId)]).then(([states, points]) => {
+            if (active) {
+                setPriorState(states[0]);
+                setPriorPoint(points.find(point => point.objectiveId === linkedObjective && !point.resumedAt));
+            }
+        }).catch(reason => console.error("Related goal recovery read failed", reason));
+
+        return () => { active = false; };
+    }, [client, spaceId, linkedObjective]);
+
+    function usePrior() {
+        setValue(previous => ({ ...previous, status: priorState?.status === WorkStatus.Completed ? WorkStatus.Ready : priorState?.status ?? WorkStatus.Paused,
+            note: [priorState?.note, priorPoint?.content, priorPoint?.blocker].filter(Boolean).join("\n"),
+            nextAction: priorPoint?.nextAction ?? previous.nextAction, reference: priorPoint?.reference ?? previous.reference }));
+    }
 
     async function save() {
         setBusy(true);
@@ -40,6 +64,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
 
     return <Modal title={title || "工作狀態"} onClose={() => { if (!busy) { onClose(); } }}>
         <fieldset disabled={busy}>
+            {(priorPoint || priorState) && <details className="planning-editor"><summary>此目標的既有工作背景</summary>{priorState && <p>{workStatusLabels[priorState.status]} · {priorState.note}</p>}{priorPoint && <><p>{priorPoint.content}</p><p>下一步：{priorPoint.nextAction}</p>{priorPoint.reference && <p>{priorPoint.reference}</p>}</>}<button type="button" onClick={usePrior}>帶入工作背景</button></details>}
             <label className="field">工作狀態<select value={value.status} onChange={event => setValue(previous => ({ ...previous, status: Number(event.target.value) as WorkStatus }))}>
                 {Object.entries(workStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>

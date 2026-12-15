@@ -1,3 +1,4 @@
+import { WorkStatus } from "../shared/FocusContracts.ts";
 import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.ts";
 import { Forecast, type CheckIn } from "../shared/PlanningContracts.ts";
 import type { TimeBlock } from "../shared/TimeBlockContracts.ts";
@@ -34,7 +35,8 @@ export class DailyComparisonEvaluator {
             }
         }
 
-        return { date, groups: groups.map(group => this.summarize(group, date, now)), unplanned, ambiguous };
+        const pending = records.flatMap(record => record.checklist && record.completion !== Completion.Done && record.work && [WorkStatus.InProgress, WorkStatus.Waiting, WorkStatus.Review, WorkStatus.Paused].includes(record.work.status) ? [{ id: record.id, title: record.title, work: record.work }] : []);
+        return { date, groups: groups.map(group => this.summarize(group, date, now)), unplanned, ambiguous, pending };
     }
 
     private static groupBlocks(blocks: TimeBlock[], records: ExecutionRecord[]) {

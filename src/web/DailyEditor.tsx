@@ -91,7 +91,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         <section className="section">
             <h2>每日 PDCA</h2>
             <DailyTimePlan key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} data={data} compasses={compasses} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
-            <DailyComparisonPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} revision={data.revision + planRevision} records={data.records} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
+            <DailyComparisonPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} revision={data.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>

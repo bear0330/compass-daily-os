@@ -27,7 +27,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
     for (const goal of data.goals.filter(goal => data.links.some(link => link.objectiveId === goal.id) || data.schedule.some(item => item.id === goal.id) || data.focus?.objectiveId === goal.id)) {
         sources.push({ key: "goal-" + goal.id, title: goal.title, caption: data.links.filter(link => link.objectiveId === goal.id).map(link => labels.get(link.itemId)).filter(Boolean).join(" · ") || "正式目標", objectiveId: goal.id, executionId: null });
     }
-    for (const record of data.records.filter(record => record.checklist && record.compassItemIds.length > 0)) {
+    for (const record of data.records.filter(record => record.checklist)) {
         sources.push({ key: "action-" + record.id, title: record.title || "今日行動", caption: record.compassItemIds.map(id => labels.get(id)).filter(Boolean).join(" · "), objectiveId: record.dailyObjectiveId ?? record.objectiveIds[0] ?? null, executionId: record.id });
     }
 

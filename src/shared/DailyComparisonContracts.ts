@@ -1,3 +1,4 @@
+import { actionWorkSchema } from "./ActionContracts.ts";
 import { z } from "zod";
 import { Completion } from "./ExecutionContracts.ts";
 import { Forecast } from "./PlanningContracts.ts";
@@ -37,6 +38,7 @@ export const dailyComparisonSchema = z.object({
     })),
     unplanned: z.array(evidenceSchema),
     ambiguous: z.array(evidenceSchema),
+    pending: z.array(z.object({ id: z.number().int().positive(), title: z.string(), work: actionWorkSchema })),
 });
 
 export type DailyComparison = z.infer<typeof dailyComparisonSchema>;
