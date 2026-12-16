@@ -9,6 +9,7 @@ import { SettingsPage } from "./SettingsPage.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
 import { SettingsIcon } from "./SettingsIcon.tsx";
 import { ReviewPanel } from "./ReviewPanel.tsx";
+import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
 
 enum Page { Today = 1, Settings = 2, History = 3, Planning = 5, Review = 6 }
 
@@ -168,7 +169,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }
 
     function selectSpace(next: number) {
-        if (busy || !canLeave()) {
+        if (busy || next === spaceId || !canLeave()) {
             return;
         }
 
@@ -187,7 +188,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     return <>
         <header className="topbar"><div className="topbar-inner">
             <div className="brand"><CompassMark/> Compass Daily OS</div>
-            <label className="theme-picker">空間 <select aria-label="管理空間" value={spaceId ?? ""} onChange={event => selectSpace(Number(event.target.value))}>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
+            <SpaceSwitcher spaces={spaces} selectedId={spaceId} onSelect={selectSpace} disabled={busy}/>
             <nav className="primary-nav" aria-label="主選單">{primaryPages.map(item =>
                 <button key={item} aria-current={item === page ? "page" : undefined} onClick={() => navigate(item)}>{pageLabels[item]}</button>)}</nav>
             <button type="button" className="settings-trigger" aria-label="設定" title="設定" aria-current={page === Page.Settings ? "page" : undefined} onClick={() => navigate(Page.Settings)}><SettingsIcon/></button>

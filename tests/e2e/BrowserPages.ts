@@ -14,6 +14,58 @@ export class LoginPage {
     }
 }
 
+export class SpaceSwitcherPage {
+    constructor(private readonly page: Page) {}
+
+    private get group() {
+        return this.page.getByRole("group", { name: "管理空間", exact: true });
+    }
+
+    async select(name: string) {
+        const tab = this.group.getByRole("button", { name, exact: true });
+        const other = this.group.getByRole("combobox", { name: "其他空間", exact: true });
+        await expect.poll(async () => await tab.isVisible() || await other.getByRole("option", { name, exact: true }).count() > 0).toBe(true);
+
+        if (await tab.isVisible()) {
+            await tab.click();
+        } else {
+            await other.selectOption({ label: name });
+        }
+
+        await expect(this.page.locator(".workspace-eyebrow")).toHaveText(name + " · 工作空間");
+    }
+
+    async verifyAllVisible(names: string[]) {
+        await expect(this.group.getByRole("button")).toHaveCount(names.length);
+        for (const name of names) {
+            await expect(this.group.getByRole("button", { name, exact: true })).toBeVisible();
+        }
+
+        await expect(this.group.getByRole("combobox")).toHaveCount(0);
+    }
+
+    async verifyResponsive(names: string[], overflowName: string) {
+        const viewport = this.page.viewportSize()!;
+        await this.page.setViewportSize({ width: 1600, height: viewport.height });
+        await this.verifyAllVisible(names);
+        await this.select("企業");
+
+        await this.page.setViewportSize({ width: 390, height: viewport.height });
+        const other = this.group.getByRole("combobox", { name: "其他空間", exact: true });
+        await expect(other, "Overflow appears only when available width is insufficient").toBeVisible();
+        await expect(other.locator("option").filter({ hasText: overflowName })).toHaveCount(1);
+        await expect(this.group.getByRole("button", { name: "企業", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await this.select(overflowName);
+        await expect(this.group.getByRole("button", { name: overflowName, exact: true })).toHaveAttribute("aria-pressed", "true");
+
+        await this.page.setViewportSize({ width: 1600, height: viewport.height });
+        await this.verifyAllVisible(names);
+        await expect(this.group.getByRole("button", { name: overflowName, exact: true })).toHaveAttribute("aria-pressed", "true");
+        await this.select("企業");
+        await this.page.setViewportSize(viewport);
+    }
+}
+
 export class DailyPage {
     constructor(private readonly page: Page) {}
 
@@ -174,6 +226,15 @@ export class SettingsPage {
     async open(section: string) {
         await this.page.getByRole("button", { name: "設定", exact: true }).click();
         await this.page.getByRole("button", { name: section, exact: true }).click();
+    }
+
+    async createSpace(name: string) {
+        await this.open("空間");
+        await this.page.getByRole("button", { name: "＋ 新增空間", exact: true }).click();
+        await this.page.getByLabel("空間名稱", { exact: true }).fill(name);
+        await this.page.getByRole("button", { name: "建立", exact: true }).click();
+        await expect(this.page.locator(".workspace-eyebrow")).toHaveText(name + " · 工作空間");
+        await expect(this.page.locator(".settings-list").getByText(name, { exact: true })).toBeVisible();
     }
 
     async replaceCompassDimension(position: number, name: string) {
