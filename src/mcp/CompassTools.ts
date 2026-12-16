@@ -1,5 +1,5 @@
 import { goalUpdateSchema } from "../shared/PlanningContracts.ts";
-import { timePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
+import { timePlanUpdateSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
 import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -20,6 +20,7 @@ export class CompassTools {
         const server = new McpServer({ name: "compass-daily-os", version: "0.1.0" });
         const { date, id, dateInput, range, empty } = CompassTools;
 
+        this.registerPersonalTools(server);
         this.register(server, "compass_objectives", "Read current published goals, labels, dates, parent links and version IDs.", empty, "objectives");
         this.registerGoalUpdater(server);
         this.register(server, "compass_plan_version", "Read an immutable published planning collection version.", z.object({ versionId: id }), "plan-versions/:versionId");
@@ -57,10 +58,11 @@ export class CompassTools {
             return;
         }
 
-        server.registerTool(name, { description, inputSchema: schema, annotations: CompassTools.annotations }, async input => {
-            const value = input as z.infer<S>;
+        server.registerTool(name, { description: description + " Specify spaceId when multiple spaces are granted.", inputSchema: schema.safeExtend({ spaceId: CompassTools.id.optional() }), annotations: CompassTools.annotations }, async input => {
+            const { spaceId, ...parameters } = input as z.infer<S> & { spaceId?: number };
+            const value = parameters as z.infer<S>;
             const resource = path.replace(/:(\w+)/g, (_, key) => encodeURIComponent(String(value[key])));
-            return this.invoke(() => this.client.read(resource, query?.(value)));
+            return this.invoke(() => this.client.read(resource, query?.(value), spaceId));
         });
     }
 
@@ -71,9 +73,9 @@ export class CompassTools {
 
         server.registerTool("compass_update_objective", {
             description: "Update explicitly supplied fields of one existing published goal. Read compass_objectives first, use its revision as expectedRevision and the stable objective ID. Omitted fields and other goals remain unchanged. To append a link to description, include the existing description followed by the link. Updates publish a new version; previous versions remain immutable. An active owner draft or stale revision returns HTTP 409; do not overwrite or publish that draft. Custom field changes require the additional CustomFields permission. This tool does not create or delete goals.",
-            inputSchema: goalUpdateSchema.extend({ objectiveId: CompassTools.id }),
+            inputSchema: goalUpdateSchema.extend({ objectiveId: CompassTools.id, spaceId: CompassTools.id.optional() }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
-        }, ({ objectiveId, ...input }) => this.invoke(() => this.client.updateGoal(objectiveId, input)));
+        }, ({ objectiveId, spaceId, ...input }) => this.invoke(() => this.client.updateGoal(objectiveId, input, spaceId)));
     }
 
     private registerCheckpointScheduler(server: McpServer) {
@@ -83,9 +85,9 @@ export class CompassTools {
 
         server.registerTool("compass_schedule_checkpoint", {
             description: "Set or replace the next checkpoint for an existing active focus, without changing its commitment or recording progress. Read compass_daily_focus first; pass the pending checkpoint ID (status 1) for that focus, or null if none. Use a future timestamp with UTC offset and a meaningful reason. On HTTP 409, read the latest focus and reconsider. This saves a checkpoint, not an assistant wake-up schedule.",
-            inputSchema: checkpointScheduleSchema.extend({ date: CompassTools.date }),
+            inputSchema: checkpointScheduleSchema.extend({ date: CompassTools.date, spaceId: CompassTools.id.optional() }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
-        }, ({ date, ...input }) => this.invoke(() => this.client.scheduleCheckpoint(date, input)));
+        }, ({ date, spaceId, ...input }) => this.invoke(() => this.client.scheduleCheckpoint(date, input, spaceId)));
     }
 
     private registerTimePlanner(server: McpServer) {
@@ -95,9 +97,32 @@ export class CompassTools {
 
         server.registerTool("compass_update_time_plan", {
             description: "Arrange daily PDCA P time blocks around known meetings and existing commitments. First read compass_time_blocks for the date and pass its full unchanged array as expectedBlocks; read compass_daily_focus, compass_execution_records, compass_compass_goals and compass_schedule where authorized. Upserts without id create a block; with id update that block. Only explicit removeIds delete blocks; omitted blocks are preserved. Minutes are Taipei local minutes since midnight, 420–1440, in 15-minute increments. Link actual goal/action IDs or use null for free blocks. Keep existing appointments, avoid unintended overlap, and leave breaks and buffers; intentional parallel work is allowed. Never mark actions done or modify calendar events. On HTTP 409 read the latest P and reconsider. Returns the saved timeline.",
-            inputSchema: timePlanUpdateSchema.safeExtend({ date: CompassTools.date }),
+            inputSchema: timePlanUpdateSchema.safeExtend({ date: CompassTools.date, spaceId: CompassTools.id.optional() }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-        }, ({ date, ...input }) => this.invoke(() => this.client.updateTimePlan(date, input)));
+        }, ({ date, spaceId, ...input }) => this.invoke(() => this.client.updateTimePlan(date, input, spaceId)));
+    }
+
+    private registerPersonalTools(server: McpServer) {
+        server.registerTool("compass_spaces", { description: "List the explicitly granted spaces and their IDs.", inputSchema: CompassTools.empty, annotations: CompassTools.annotations }, () => this.invoke(() => this.client.readPersonal("authorized-spaces")));
+
+        const resources = [
+            { name: "compass_personal_time_plan", path: "time-plan", description: "Read the unified time plan. Unauthorized blocks appear only as busy intervals; do not change them." },
+            { name: "compass_personal_daily_summary", path: "daily-summary", description: "Read explicitly authorized personal shared daily fields." },
+            { name: "compass_personal_daily_focus", path: "daily-focus", description: "Read active focus across authorized spaces. A private focus is indicated without exposing its content." },
+        ];
+        for (const resource of resources) {
+            if (this.client.canAccessPersonal(resource.path + "/2027-01-01")) {
+                server.registerTool(resource.name, { description: resource.description, inputSchema: CompassTools.dateInput, annotations: CompassTools.annotations }, ({ date }) => this.invoke(() => this.client.readPersonal(resource.path + "/" + date)));
+            }
+        }
+
+        if (this.client.canAccessPersonal("time-plan/2027-01-01", "PUT")) {
+            server.registerTool("compass_update_personal_time_plan", {
+                description: "Update only explicitly writable space blocks or shared unlinked appointments. Read compass_personal_time_plan first and provide its unchanged result as expected. Omitted blocks remain unchanged. Use spaceId null only for a shared appointment without a goal or action link.",
+                inputSchema: personalTimePlanUpdateSchema.safeExtend({ date: CompassTools.date }),
+                annotations: { ...CompassTools.annotations, readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+            }, ({ date, ...input }) => this.invoke(() => this.client.updatePersonalPlan(date, input)));
+        }
     }
 
     private async invoke(operation: () => Promise<unknown>) {

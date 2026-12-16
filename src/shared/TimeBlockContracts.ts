@@ -34,3 +34,19 @@ export const timePlanUpdateSchema = z.strictObject({
     }
 });
 export type TimePlanUpdate = z.infer<typeof timePlanUpdateSchema>;
+
+export const busyIntervalSchema = blockFields.pick({ startMinute: true, durationMinutes: true });
+export const personalTimePlanSchema = z.object({ blocks: z.array(personalTimeBlockSchema), busy: z.array(busyIntervalSchema) });
+export type PersonalTimePlan = z.infer<typeof personalTimePlanSchema>;
+
+export const personalTimePlanUpdateSchema = z.strictObject({
+    expected: personalTimePlanSchema,
+    upserts: z.array(personalTimeBlockInputSchema.safeExtend({ id: id.optional() }).strict()).max(100),
+    removeIds: z.array(id).max(100),
+}).superRefine((value, context) => {
+    const ids = [...value.upserts.flatMap(block => block.id === undefined ? [] : [block.id]), ...value.removeIds];
+    if (new Set(ids).size !== ids.length) {
+        context.addIssue({ code: "custom", message: "Each existing time block may be changed only once" });
+    }
+});
+export type PersonalTimePlanUpdate = z.infer<typeof personalTimePlanUpdateSchema>;

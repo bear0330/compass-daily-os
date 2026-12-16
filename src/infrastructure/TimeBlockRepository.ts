@@ -1,5 +1,7 @@
+import { PersonalTimeAccess } from "../domain/PersonalTimeAccess.ts";
+import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
-import { timeBlockSchema, type TimeBlock, type TimeBlockInput, type TimePlanUpdate, type PersonalTimeBlock, type PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
+import { timeBlockSchema, type TimeBlock, type TimeBlockInput, type TimePlanUpdate, type PersonalTimeBlock, type PersonalTimeBlockInput, type PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 
 export class TimeBlockRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -56,6 +58,31 @@ export class TimeBlockRepository {
             }
 
             return this.list(spaceId, date, date);
+        });
+    }
+
+    updatePersonalPlan(date: string, input: PersonalTimePlanUpdate, access: PersonalTimeAccess) {
+        return this.storage.transactionSync(() => {
+            const blocks = this.listPersonal(date, date);
+            if (access.snapshot(access.project(blocks)) !== access.snapshot(input.expected)) {
+                throw new TimePlanConflict();
+            }
+
+            const existing = [...input.removeIds, ...input.upserts.flatMap(block => block.id === undefined ? [] : [block.id])];
+            if (existing.some(id => !blocks.some(block => block.id === id && access.canRead(block.spaceId) && access.canWrite(block.spaceId))) ||
+                input.upserts.some(block => !access.canWrite(block.spaceId))) {
+                throw new GoalUpdateForbidden("Time block is outside the credential's writable scope");
+            }
+
+            for (const id of input.removeIds) {
+                this.removePersonal(date, id);
+            }
+
+            for (const block of input.upserts) {
+                this.saveBlock(block.spaceId, date, block, block.id, true);
+            }
+
+            return access.project(this.listPersonal(date, date));
         });
     }
 
