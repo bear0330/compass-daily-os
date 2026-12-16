@@ -1,6 +1,6 @@
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
 import { test, expect } from "@playwright/test";
-import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage, SpaceSwitcherPage } from "./BrowserPages.ts";
+import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage, SpaceSwitcherPage, ReviewPage } from "./BrowserPages.ts";
 import { RemoteMCPClient } from "./RemoteMCPClient.ts";
 
 test("Owner publishes an outcome, records progress and grants and revokes remote assistant access", async ({ page, request, baseURL }) => {
@@ -88,6 +88,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const endpoint = new URL("/mcp", baseURL);
     const sharedDate = "2027-01-04";
     await daily.verifyPersonalDaily(sharedDate, endpoint.origin);
+    await daily.verifyRetiredDailyWrite(sharedDate, endpoint.origin, businessId);
     await daily.verifyPersonalTimePlan(sharedDate, endpoint.origin, personalId, businessId);
     expect((await request.get("/api/v1/personal/daily-entries/" + sharedDate)).status(), "Anonymous clients cannot read personal daily data").toBe(401);
     for (const resource of ["daily-entries", "time-blocks", "daily-comparison"]) {
@@ -338,6 +339,8 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     } finally {
         await multi.close();
     }
+
+    await new ReviewPage(page).verifySharedAndSpaceReviews(switcher);
 
     const extraSpaces = ["Learning and research", "Long-term creative projects"];
     for (const name of extraSpaces) {

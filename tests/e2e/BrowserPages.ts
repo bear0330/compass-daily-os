@@ -94,6 +94,17 @@ export class DailyPage {
         expect(await (await this.page.request.get(path)).json(), "Rejected write leaves the day unchanged").toEqual(saved);
     }
 
+    async verifyRetiredDailyWrite(date: string, origin: string, spaceId: number) {
+        const path = "/api/v1/spaces/" + spaceId + "/daily-entries/" + date;
+        const original = await (await this.page.request.get(path)).json();
+        const shared = await (await this.page.request.get("/api/v1/personal/daily-entries/" + date)).json();
+
+        const response = await this.page.request.put(path, { headers: { Origin: origin }, data: { ...original, weather: "Obsolete weather", success: "Obsolete success" } });
+        expect(response.status(), "The retired full space-day write must not create a second shared record").toBe(404);
+        expect(await (await this.page.request.get(path)).json()).toEqual(original);
+        expect(await (await this.page.request.get("/api/v1/personal/daily-entries/" + date)).json()).toEqual(shared);
+    }
+
     async verifyPersonalTimePlan(date: string, origin: string, personalId: number, businessId: number) {
         const path = "/api/v1/personal/time-blocks/" + date;
         const entries = [
@@ -417,5 +428,34 @@ export class TimePlanPage {
         await this.page.getByRole("button", { name: "關閉", exact: true }).click();
 
         await this.verifyBlock(updatedLabel);
+    }
+}
+
+export class ReviewPage {
+    constructor(private readonly page: Page) {}
+
+    async verifySharedAndSpaceReviews(switcher: SpaceSwitcherPage) {
+        await this.page.getByRole("button", { name: "週期回顧", exact: true }).click();
+        await expect(this.page.getByRole("heading", { name: "個人整體回顧" })).toBeVisible();
+        await expect(this.page.getByRole("group", { name: "管理空間" })).toHaveCount(0);
+        await expect(this.page.getByText("企業 · Review revised priorities", { exact: true })).toBeVisible();
+
+        await this.page.locator("#review-reflection").fill("Whole-person weekly review");
+        await this.page.getByRole("button", { name: "儲存回顧" }).click();
+        await expect(this.page.getByText("回顧已儲存", { exact: true })).toBeVisible();
+
+        await this.page.getByRole("button", { name: "個別空間", exact: true }).click();
+        await switcher.select("企業");
+        await expect(this.page.getByRole("heading", { name: "空間週期回顧" })).toBeVisible();
+        await expect(this.page.locator("#review-reflection")).toHaveValue("");
+        await this.page.locator("#review-reflection").fill("Enterprise weekly review");
+        await this.page.getByRole("button", { name: "儲存回顧" }).click();
+        await expect(this.page.getByText("回顧已儲存", { exact: true })).toBeVisible();
+
+        await this.page.getByRole("button", { name: "整體回顧", exact: true }).click();
+        await expect(this.page.locator("#review-reflection")).toHaveValue("Whole-person weekly review");
+        const download = this.page.waitForEvent("download");
+        await this.page.getByRole("button", { name: "匯出個人及各空間資料" }).click();
+        expect((await download).suggestedFilename()).toMatch(/\.json$/);
     }
 }

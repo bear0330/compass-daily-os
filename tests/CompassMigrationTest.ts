@@ -121,6 +121,9 @@ test("A shared day preserves conflicting legacy inputs and existing time block i
         const second = sql.exec<{ id: number }>("INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,'','晴朗','低落',4,0) RETURNING id", business.id, date, "Business note").one();
         const blockId = sql.exec<{ id: number }>("INSERT INTO time_block(space_id,business_date,title,start_minute,duration_minutes) VALUES (?,?,?,?,?) RETURNING id", business.id, date, "Existing meeting", 600, 30).one().id;
 
+        const removedId = sql.exec<{ id: number }>("INSERT INTO time_block(space_id,business_date,title,start_minute,duration_minutes) VALUES (?,?,?,?,?) RETURNING id", personal.id, date, "Deleted appointment", 660, 30).one().id;
+        sql.exec("DELETE FROM time_block WHERE id=?", removedId);
+
         PersonalDailyMigration.run(storage);
         PersonalTimeBlockMigration.run(storage);
         const days = new PersonalDailyRepository(storage);
@@ -143,6 +146,7 @@ test("A shared day preserves conflicting legacy inputs and existing time block i
         assert.deepEqual(timeline.listPersonal(date, date).map(block => [block.id, block.spaceId]), [[blockId, business.id]], "Migration keeps the existing time block and its source");
         const free = timeline.savePersonal(date, { spaceId: null, title: "Lunch", startMinute: 720, durationMinutes: 60, objectiveId: null, executionId: null });
         assert.equal(free.spaceId, null, "A personal appointment does not require a space");
+        assert.ok(free.id > removedId, "Migration never reuses a previously issued time block ID");
         assert.equal(timeline.list(business.id, date, date).length, 1, "Space reads exclude unassigned personal activities");
 
         PersonalDailyMigration.run(storage);
