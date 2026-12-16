@@ -121,3 +121,5 @@ docs/               # Project design and standards
 ```
 
 介面主題與 CSS 責任見 [UI_THEMES.md](UI_THEMES.md)。開發及測試標準見 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
+外部助理可在獨立寫入授權下使用 PUT objectives/{id} 修改單一正式目標的指定欄位。共用規劃驗證與版本交易，要求 expectedRevision 且不覆蓋擁有者未完成的草稿。

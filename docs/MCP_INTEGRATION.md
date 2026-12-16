@@ -34,6 +34,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | 情境 | 工具 |
 | --- | --- |
 | 理解規劃與父子關係 | compass_objectives、compass_plan_version |
+| 修改既有正式目標（明確寫入授權） | compass_update_objective |
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |
 | 設定或調整下一次檢查時刻（明確寫入授權） | compass_schedule_checkpoint |
 | 安排每日 P 時間表（明確寫入授權） | compass_update_time_plan |
@@ -84,3 +85,9 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 ## 驗證
 
 以隔離的本機 Worker、真實瀏覽器及官方 MCP Client 執行 `npm run test:e2e`。核心情境涵蓋擁有者建立資料、授權、遠端讀取、檢查點及時間表寫入、使用者手動調整、衝突、批次回滾、空間限制及撤銷。正式部署另檢查匿名 MCP 請求必須回傳 401，不使用私人資料或正式 Token 進行自動化測試。
+
+## 修改既有正式目標
+
+需另選「修改既有正式目標」與「正式規劃與目標」。`compass_update_objective` 接受 objectiveId、expectedRevision（最近一次 compass_objectives 的 revision）及 changes。changes 可指定 title、description、dimensionId、parentId、labelIds、scale、period、deadline、deadlineAt、deadlineKind、position、schedule、targets、customFields。未指定欄位保留；私人自訂欄位另需對應權限。追加外部連結應先保留原描述，再傳入新描述。
+
+沿用正式規劃驗證與版本交易，保留目標 ID、既有正式版本及執行紀錄。父目標標題等衍生快照資訊可同步更新。若已有擁有者草稿或 revision 不符，回傳 HTTP 409，不擅自發行草稿。本工具不新增或移除目標。
