@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export class LoginPage {
     constructor(private readonly page: Page) {}
@@ -199,6 +199,8 @@ export class SettingsPage {
         await expect(field, "Owner should receive a new assistant credential").toBeVisible();
         const token = await field.inputValue();
         await this.page.getByRole("button", { name: "隱藏憑證" }).click();
+        await expect(this.page.locator(".goal-card").filter({ hasText: name }), "Newly issued credential remains in the owner's list").toBeVisible();
+
         return token;
     }
 
@@ -214,6 +216,45 @@ export class TimePlanPage {
 
     async verifyBlock(label: string) {
         await expect(this.page.locator(".day-plan").getByRole("button", { name: label, exact: true }), "Planned block is visible in the owner's timeline").toBeVisible();
+    }
+
+    private async verifyReadableBlock(timeline: Locator, label: string) {
+        const block = timeline.getByRole("button", { name: label, exact: true });
+        await expect(block, "Scheduled time block is visible").toBeVisible();
+
+        await expect.poll(() => block.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            const title = element.querySelector("strong");
+            const time = element.querySelector("small");
+            if (!title || !time) {
+                return false;
+            }
+
+            return [title, time].every(line => {
+                const range = document.createRange();
+                range.selectNodeContents(line);
+                const text = range.getBoundingClientRect();
+                const visible = line.getBoundingClientRect();
+                return text.height > 0 && text.top >= Math.max(bounds.top, visible.top) - 1
+                    && text.bottom <= Math.min(bounds.bottom, visible.bottom) + 1;
+            });
+        }), { message: "Title and time range must both fit inside the scheduled block without vertical clipping" }).toBe(true);
+    }
+
+    async verifyShortBlocks(labels: string[]) {
+        const overview = this.page.locator(".day-plan .time-timeline");
+        for (const label of labels) {
+            await this.verifyReadableBlock(overview, label);
+        }
+
+        await this.page.getByRole("button", { name: "編排時間 ↗", exact: true }).click();
+        const dialog = this.page.getByRole("dialog");
+        const timeline = dialog.locator(".time-timeline");
+        for (const label of labels) {
+            await this.verifyReadableBlock(timeline, label);
+        }
+
+        await dialog.getByRole("button", { name: "關閉", exact: true }).click();
     }
 
     async moveBlock(label: string, minute: number, updatedLabel: string) {

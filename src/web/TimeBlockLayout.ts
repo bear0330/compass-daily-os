@@ -3,6 +3,15 @@ import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type TimeBlock } from "../
 export class TimeBlockLayout {
     static readonly hours = Array.from({ length: (DAY_PLAN_END - DAY_PLAN_START) / 60 }, (_, index) => DAY_PLAN_START + index * 60);
 
+    private static readonly minimumBlockHeight = 44;
+
+    static hourHeight(blocks: TimeBlock[], editable: boolean) {
+        const shortest = blocks.reduce((minutes, block) => Math.min(minutes, block.durationMinutes), Infinity);
+        const defaultHeight = editable ? 54 : 34;
+
+        return Math.max(defaultHeight, Math.ceil(this.minimumBlockHeight * 60 / shortest));
+    }
+
     static format(minutes: number) {
         return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
     }
