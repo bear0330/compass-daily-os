@@ -21,14 +21,15 @@ export function DailyTimePlan({ client, spaces, date, sources, notes, onNotes, o
     const [loading, setLoading] = useState(true);
     const [reload, setReload] = useState(0);
     const [error, setError] = useState("");
-
     const [filterSpaceId, setFilterSpaceId] = useState<number>();
+
     const filteredSources = filterSpaceId === undefined ? sources : sources.filter(source => source.spaceId === filterSpaceId);
     const spaceNames = new Map(spaces.map(space => [space.id, space.name]));
 
     useEffect(() => {
         let active = true;
         setLoading(true);
+
         client.listPersonalTimeBlocks(date).then(value => {
             if (active) {
                 setBlocks(value);
@@ -43,12 +44,14 @@ export function DailyTimePlan({ client, spaces, date, sources, notes, onNotes, o
                 setError("無法讀取今日時間安排");
             }
         }).finally(() => { if (active) { setLoading(false); } });
+
         return () => { active = false; };
     }, [client, date, reload]);
 
     async function save(value: PersonalTimeBlockInput, id?: number) {
         setBusy(true);
         setError("");
+
         try {
             const block = await client.savePersonalTimeBlock(date, value, id);
             setBlocks(previous => [...previous.filter(item => item.id !== block.id), block]);
@@ -66,6 +69,7 @@ export function DailyTimePlan({ client, spaces, date, sources, notes, onNotes, o
     async function remove(id: number) {
         setBusy(true);
         setError("");
+
         try {
             await client.deletePersonalTimeBlock(date, id);
             setBlocks(previous => previous.filter(block => block.id !== id));

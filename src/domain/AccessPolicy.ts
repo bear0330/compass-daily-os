@@ -23,6 +23,7 @@ export class AccessPolicy {
 
         const has = (scope: PersonalScope) => token.personalScopes.includes(scope);
         const scopes: AccessScope[] = [];
+
         if (request.method === "GET") {
             if (path === "/api/v1/personal/authorized-spaces") {
                 return { ...token, scopes };
@@ -38,6 +39,7 @@ export class AccessPolicy {
                 return { ...token, scopes };
             }
         }
+
         if (request.method === "PUT" && this.isPersonalTimeWrite(path) && has(PersonalScope.TimeRead) && has(PersonalScope.TimeWrite)) {
             return { ...token, scopes };
         }
@@ -110,12 +112,15 @@ export class AccessPolicy {
         if (scopes.includes(AccessScope.CustomFields)) {
             return value;
         }
+
         if (Array.isArray(value)) {
             return value.map(item => this.project(item, scopes));
         }
+
         if (value !== null && typeof value === "object") {
             return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "customFields" && key !== "collectionFields").map(([key, item]) => [key, this.project(item, scopes)]));
         }
+
         return value;
     }
 }

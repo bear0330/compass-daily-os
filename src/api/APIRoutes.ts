@@ -48,9 +48,11 @@ export class APIRoutes {
         const example = path.replace(/:date\b/g, "2027-01-01").replace(/:\w+/g, "1");
         const personalScopes = Object.values(PersonalScope).filter((value): value is PersonalScope => typeof value === "number");
         const identity = { id: 1, name: "Example", legacy: false, grants: [{ spaceId: 1, scopes: this.scopes }], personalScopes, createdAt: "", expiresAt: "", revokedAt: null };
+
         if (AccessPolicy.authorize(new Request("https://example.invalid" + example, { method }), identity)) {
             security.push({ assistantToken: [] });
         }
+
         return security;
     }
 

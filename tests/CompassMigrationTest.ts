@@ -105,6 +105,7 @@ test("Migrating a configured compass preserves existing reflections, goal refere
 test("A shared day preserves conflicting legacy inputs and existing time block identities through migration", () => {
     const database = new MigrationDatabase();
     const { storage, sql } = database;
+
     try {
         Migration.run(storage);
         PlanningMigration.run(storage);
@@ -162,6 +163,7 @@ test("A shared day preserves conflicting legacy inputs and existing time block i
 test("An issued legacy credential retains exactly its previous space and scope after migration", () => {
     const database = new MigrationDatabase();
     const { storage, sql } = database;
+
     try {
         Migration.run(storage);
         PlanningMigration.run(storage);

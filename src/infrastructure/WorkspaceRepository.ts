@@ -62,10 +62,10 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
             "INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,?,'','',0,0) ON CONFLICT(space_id,date) DO UPDATE SET journal=excluded.journal,goal=excluded.goal RETURNING id",
             spaceId, date, journal, goal).one();
 
-
         for (const reflection of reflections) {
             this.sql.exec("INSERT INTO compass_entry(daily_entry_id,compass_item_id,content) VALUES (?,?,?) ON CONFLICT(daily_entry_id,compass_item_id) DO UPDATE SET content=excluded.content", entry.id, reflection.itemId, reflection.content);
         }
+
         return { id: entry.id };
     }
 

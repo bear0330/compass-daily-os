@@ -29,6 +29,7 @@ export function useDailyExecutions(client: HTTPClient, spaces: Space[], date: st
 
     useEffect(() => {
         let active = true;
+
         Promise.all(spaces.map(async space => [space.id, await DailyExecutionReader.read(client, space.id, date)] as const)).then(entries => {
             if (active) {
                 setSnapshots(new Map(entries));
@@ -60,6 +61,7 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
 
     useEffect(() => {
         let active = true;
+
         client.readAchievement(spaceId, goal.id, date).then(value => {
             if (active) {
                 setResults(value);

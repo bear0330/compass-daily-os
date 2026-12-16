@@ -20,9 +20,9 @@ export class PersonalTimeBlockMigration {
                 sql.exec("INSERT INTO sqlite_sequence(name,seq) VALUES ('time_block',?)", previousSequence);
             }
 
-
             sql.exec("CREATE INDEX time_block_space_date ON time_block(space_id,business_date,start_minute)");
             sql.exec("CREATE INDEX time_block_date ON time_block(business_date,start_minute)");
+
             sql.exec("INSERT INTO schema_migration(version,applied_at) VALUES (18,?)", new Date().toISOString());
         });
     }

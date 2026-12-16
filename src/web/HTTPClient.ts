@@ -8,11 +8,8 @@ import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry } from "../shared/Contracts.ts";
-
 import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput, DailyFocusState } from "../shared/PlanningContracts.ts";
-
 import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
-
 import type { ResumeInput, ResumePoint, WorkState, WorkStateInput } from "../shared/FocusContracts.ts";
 
 export class HTTPError extends Error {
@@ -30,9 +27,11 @@ export class HTTPClient {
             body: body === undefined ? undefined : JSON.stringify(body),
         });
         const data = await response.json();
+
         if (!response.ok) {
             throw new HTTPError(response.status, data.message ?? "Request failed");
         }
+
         return data as T;
     }
 
@@ -154,6 +153,7 @@ export class HTTPClient {
     spacePath(spaceId: number, resource: string) {
         return "/api/v1/spaces/" + spaceId + "/" + resource;
     }
+
     readDailyComparison(spaceId: number, date: string) {
         return this.request<DailyComparison>(this.spacePath(spaceId, "daily-comparison/" + date));
     }
@@ -299,6 +299,7 @@ export class HTTPClient {
     saveSpaceFields(spaceId: number, input: FieldAssignment[]) {
         return this.request<FieldAssignment[]>(this.spacePath(spaceId, "custom-fields"), "PUT", input);
     }
+
     private reviewPath(spaceId: number | null, resource: string) {
         return spaceId === null ? "/api/v1/personal/" + resource : this.spacePath(spaceId, resource);
     }
