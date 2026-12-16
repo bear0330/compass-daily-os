@@ -17,7 +17,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
             await action();
         } catch (reason) {
             console.error("Space settings failed", reason);
-            setError("設定未儲存");
+            setError("設定未儲存：" + (reason instanceof Error ? reason.message : "請重試"));
         } finally {
             setBusy(false);
         }
@@ -39,7 +39,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
                             onChange({ ...state, dimensions: state.dimensions.map(old => old.id === saved.id ? saved : old) });
                         });
                     }
-                }}>編輯</button><button onClick={() => run(async () => { if (window.confirm("封存此面向？既有目標關聯保留。")) { await client.archiveDimension(space.id, item.id); onChange({ ...state, dimensions: state.dimensions.map(old => old.id === item.id ? { ...old, archived: true } : old) }); } })}>封存</button>
+                }}>編輯</button><button onClick={() => run(async () => { if (window.confirm("封存此面向？既有目標關聯保留；若仍在九宮格，請先更換該格。")) { await client.archiveDimension(space.id, item.id); onChange({ ...state, dimensions: state.dimensions.map(old => old.id === item.id ? { ...old, archived: true } : old) }); } })}>封存</button>
             </div>)}
             <div className="goal-actions"><input aria-label="新增面向名稱" value={name} onChange={event => setName(event.target.value)} placeholder="新增面向"/><button disabled={!name.trim()} onClick={() => run(async () => {
                 const saved = await client.saveDimension(space.id, name);

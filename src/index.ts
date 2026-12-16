@@ -1,3 +1,4 @@
+import { WorkAssessmentSeed } from "./infrastructure/WorkAssessmentSeed.ts";
 import { CompassDimensionMigration } from "./infrastructure/CompassDimensionMigration.ts";
 import { CheckpointMigration } from "./infrastructure/CheckpointMigration.ts";
 import { RemoteMCP } from "./mcp/RemoteMCP.ts";
@@ -61,6 +62,7 @@ export class Workspace extends DurableObject<Env> {
         ActionContinuationMigration.run(context.storage);
         CheckpointMigration.run(context.storage);
         CompassDimensionMigration.run(context.storage);
+        WorkAssessmentSeed.run(context.storage);
 
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));

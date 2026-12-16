@@ -123,7 +123,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             setGoals(value.goals);
             setCollectionFields(value.collectionFields);
             setDirty(false);
-            setMessage(publish ? "正式版本已儲存" : "草稿已儲存");
+            setMessage(publish ? "正式版本已儲存" : "");
         });
     }
 
@@ -229,7 +229,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             }}/>}
             {message && <Notice error={error}>{message}</Notice>}
             <div className="planning-actions">
-                <span className="muted" role="status">{dirty ? error ? "草稿未儲存" : "正在自動儲存草稿…" : state.hasDraft ? "草稿已保存" : "正式規劃"}</span>
+                <span className="muted" role="status">{dirty ? error ? "草稿未儲存" : "正在自動儲存草稿…" : state.hasDraft ? "草稿已儲存" : "正式規劃"}</span>
                 {dirty && error && <button disabled={Boolean(editor || history)} onClick={() => save(false)}>重試自動儲存</button>}
                 <button className="primary" disabled={Boolean(editor || history) || dirty || !state.hasDraft} onClick={() => save(true)}>正式儲存</button>
             </div>

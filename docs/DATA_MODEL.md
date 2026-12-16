@@ -9,6 +9,7 @@ erDiagram
   space ||--o{ compass : owns
   space ||--o{ daily_entry : owns
   compass ||--o{ compass_item : contains
+  dimension ||--o{ compass_item : selects
   compass_item ||--o{ compass_entry : categorizes
   daily_entry ||--o{ compass_entry : contains
   daily_entry ||--o{ success_entry : contains
@@ -40,7 +41,7 @@ erDiagram
 | 表名 | 主要用途及欄位 |
 | --- | --- |
 | compass | space_id、羅盤名稱、排序、封存狀態 |
-| compass_item | compass_id、標籤、格位、排序、封存狀態 |
+| compass_item | compass_id、dimension_id、選填 position（1–9 為主要面向，null 為未選入）；每羅盤面向及有效格位唯一 |
 | daily_entry | space_id、日期（空間內唯一）、日記文字、天氣、心情、飲水及運動狀態 |
 | compass_entry | daily_entry_id、compass_item_id、文字 |
 | success_entry | daily_entry_id、成功事項、選填點數 |
@@ -102,7 +103,7 @@ erDiagram
 
 ## 初始化
 
-首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，羅盤標籤及位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。標籤初始值依 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。正式 seed 由單一初始化模組管理，UI 從資料庫讀取設定。
+首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，主要面向及九宮格位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。標籤初始值依 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。正式 seed 由單一初始化模組管理，UI 從資料庫讀取設定。
 
 使用唯一 migration/seed 版本保證重複啟動安全；使用者重新命名、調整格位及封存的設定必須持續保留。目標、正式版本、草稿、指標、日記、執行紀錄和回顧從空集合開始。正式資料從私人工作空間建立。
 
@@ -222,3 +223,5 @@ erDiagram
 每日行動的狀態歷史由 `execution_work_state` 保存 execution_record_id、status、note、next_action、reference、created_at；最新 ID 為現行狀態。`action_continuation` 保存 space_id、source_date、target_date、source_kind、source_id、execution_record_id，空間、來源與目標日期組合唯一，指向今日的執行記錄。兩表均具獨立自動遞增 ID。跨日操作語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。
 
 `checkpoint` 同時保存安排原因 `reason`、被替換的 `replaces_checkpoint_id` 及執行調整的 `assistant_token_id`（擁有者為 null）。調整以交易取消原待檢查列並新增新列，既有 ID 與歷史保留，不新增 check_in 或 execution_record。來源憑證名稱從 access_token 取得。
+
+九宮格的顯示名稱來自 `dimension.name`，`compass_item` 僅保存羅盤、面向與位置的關聯。更換主要面向保留原 `compass_item.id` 與其日記、目標和執行引用；新面向初次選入時分配新關聯 ID。面向及羅盤同空間，已選入的面向須先更換才能封存。

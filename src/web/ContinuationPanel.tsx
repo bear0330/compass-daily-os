@@ -22,7 +22,7 @@ export function ContinuationPanel({ client, spaceId, date, compasses, revision, 
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const labels = new Map(compasses.flatMap(compass => compass.items.map(item => [item.id, item.label] as const)));
+    const labels = new Map(compasses.flatMap(compass => [...compass.items, ...compass.inactiveItems].map(item => [item.id, item.label] as const)));
 
     useEffect(() => {
         let active = true;

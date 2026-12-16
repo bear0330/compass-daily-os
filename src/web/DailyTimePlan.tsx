@@ -23,7 +23,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
     const [reload, setReload] = useState(0);
     const [error, setError] = useState("");
 
-    const labels = new Map(compasses.flatMap(compass => compass.items.map(item => [item.id, item.label] as const)));
+    const labels = new Map(compasses.flatMap(compass => [...compass.items, ...compass.inactiveItems].map(item => [item.id, item.label] as const)));
     const sources: TimeBlockSource[] = [];
     for (const goal of data.goals.filter(goal => data.links.some(link => link.objectiveId === goal.id) || data.schedule.some(item => item.id === goal.id) || data.focus?.objectiveId === goal.id)) {
         sources.push({ key: "goal-" + goal.id, title: goal.title, caption: data.links.filter(link => link.objectiveId === goal.id).map(link => labels.get(link.itemId)).filter(Boolean).join(" · ") || "正式目標", objectiveId: goal.id, executionId: null });

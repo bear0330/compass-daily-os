@@ -38,6 +38,10 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const before = await page.request.get("/api/v1/spaces/" + businessId + "/objectives");
     expect((await before.json()).goals).toHaveLength(0);
 
+    const savedDraft = await (await page.request.get("/api/v1/spaces/" + businessId + "/planning-draft")).json();
+    expect(savedDraft.goals[0].customFields[0].definition.name, "Optional assessment is persisted in the draft").toBe("工作必要性評估");
+    expect(savedDraft.goals[0].customFields[0].values, "Assessment answers are optional").toEqual([]);
+
     await planning.publish();
     await planning.returnToday();
 
