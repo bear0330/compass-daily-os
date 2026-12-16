@@ -40,8 +40,8 @@ export function PersonalDailyReview({ state, value, onResolve }: {
     }
 
     return <section className="section">
-        <h2>整理原有每日紀錄</h2>
-        <p className="muted">同一天的空間紀錄不一致。請為每個欄位選擇起始內容，再於下方修改或合併。原始資料會保留。</p>
+        <h2>確認每日紀錄</h2>
+        <p className="muted">同一天有不一致的欄位，請選擇要使用的內容，再於下方修改及儲存。</p>
         {fields.map(field => <fieldset key={field} className="migration-field">
             <legend>{labels[field]}</legend>
             {state.sources.map(source => <label className="migration-choice" key={source.entryId}>
@@ -51,16 +51,4 @@ export function PersonalDailyReview({ state, value, onResolve }: {
         </fieldset>)}
         <button type="button" className="primary" disabled={fields.some(field => choices[field] === undefined)} onClick={apply}>套用選擇，繼續整理</button>
     </section>;
-}
-
-export function PersonalDailySources({ state }: { state: PersonalDailyState }) {
-    if (!state.sources.length) {
-        return null;
-    }
-
-    return <details className="planning-editor"><summary>改版前的每日資料來源（{state.sources.length}）</summary>
-        {state.sources.map(source => <details key={source.entryId}><summary>{source.spaceName}</summary>
-            {Object.entries(labels).map(([field, label]) => <div key={field} className="migration-value"><strong>{label}</strong><p>{SourceValueFormat.display(source.value[field as PersonalDailyField])}</p></div>)}
-        </details>)}
-    </details>;
 }

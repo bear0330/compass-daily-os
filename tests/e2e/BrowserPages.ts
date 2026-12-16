@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { LocalWorkspaceFixture } from "./LocalWorkspaceFixture.ts";
 
 export class LoginPage {
     constructor(private readonly page: Page) {}
@@ -140,6 +141,45 @@ export class DailyPage {
         await expect(this.page.locator("#success"), "Success journal remains editable").toBeEditable();
     }
 
+    async verifySearchableCompassReference(title: string) {
+        const cell = this.page.locator(".compass-cell").last();
+        await cell.getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("button", { name: "已有目標", exact: true }).click();
+        const search = dialog.getByRole("combobox", { name: "選擇目標", exact: true });
+        await search.fill("no such goal");
+        await expect(dialog.getByText("找不到符合的選項")).toBeVisible();
+        await search.fill(title.slice(0, 10));
+        await dialog.getByRole("option", { name: new RegExp(title) }).click();
+        await dialog.getByRole("button", { name: "新增", exact: true }).click();
+        await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
+    }
+
+    async verifySearchableExistingRecord(title: string) {
+        const cell = this.page.locator(".compass-cell").nth(1);
+        await cell.getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("button", { name: "已有記錄", exact: true }).click();
+        await dialog.getByRole("combobox", { name: "選擇今日記錄", exact: true }).fill(title.slice(0, 10));
+        await dialog.getByRole("option", { name: title, exact: true }).click();
+        await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    }
+
+    async verifyCleanDailyView(date: string, spaceId: number, journal: string) {
+        await new LocalWorkspaceFixture(this.page.request).addDailySource(date, spaceId);
+        const response = await this.page.request.get("/api/v1/personal/daily-entries/" + date);
+        expect(response.ok()).toBe(true);
+        const state = await response.json();
+        expect(state.sources).toHaveLength(1);
+        expect(state.conflictFields).toEqual([]);
+
+        await this.page.reload();
+        await expect(this.page.locator("#journal")).toHaveValue(journal);
+        await expect(this.page.getByText(/改版前的每日資料來源/)).toHaveCount(0);
+        await expect(this.page.getByRole("heading", { name: "確認每日紀錄", exact: true })).toHaveCount(0);
+    }
+
     async verifySearchableGoalPicker(title: string) {
         await this.page.locator(".space-execution-list").filter({ has: this.page.getByRole("heading", { name: "企業", exact: true }) }).getByRole("button", { name: "＋ 新增執行記錄" }).click();
         const dialog = this.page.getByRole("dialog");
@@ -149,6 +189,8 @@ export class DailyPage {
         await search.fill(title.slice(0, 10));
         await dialog.getByRole("option", { name: title, exact: true }).click();
         await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+        await dialog.getByRole("heading", { name: "執行記錄", exact: true }).click();
+        await expect(dialog.getByRole("listbox")).toHaveCount(0);
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
@@ -268,7 +310,9 @@ export class FocusPage {
 
     async commit(outcome: string) {
         await this.page.getByRole("button", { name: "☆ 選擇核心目標" }).click();
-        await this.page.locator("#core-objective").selectOption({ label: "Publish service introduction" });
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("combobox", { name: "正式目標", exact: true }).fill("Publish service");
+        await dialog.getByRole("option", { name: "企業 · Publish service introduction", exact: true }).click();
         await this.page.getByRole("button", { name: "設為核心目標", exact: true }).click();
 
         await this.page.getByRole("button", { name: "調整今日安排" }).click();

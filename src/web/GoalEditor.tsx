@@ -1,3 +1,4 @@
+import { SearchableSelect } from "./SearchableMultiSelect.tsx";
 import { Modal } from "./Modal.tsx";
 import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
 import { useState } from "react";
@@ -99,9 +100,8 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
                 </select></label>
                     {addingDimension ? <div className="goal-actions"><input aria-label="新面向名稱" value={dimensionName} maxLength={120} onChange={event => setDimensionName(event.target.value)}/><button type="button" disabled={dimensionBusy || !dimensionName.trim()} onClick={createDimension}>建立面向</button><button type="button" disabled={dimensionBusy} onClick={() => setAddingDimension(false)}>取消新增</button></div> : <button type="button" className="plain" onClick={() => setAddingDimension(true)}>＋ 新增面向</button>}
                 </div>
-                <label className="field">上層目標<select value={value.parentId ?? ""} onChange={event => update("parentId", event.target.value ? Number(event.target.value) : null)}>
-                    <option value="">無</option>{goals.filter(item => item.id !== goal.id).map(item => <option key={item.id} value={item.id}>{item.title} {item.period ?? ""}</option>)}
-                </select></label>
+                <SearchableSelect label="上層目標" options={goals.filter(item => item.id !== goal.id).map(item => ({ value: item.id, label: item.title + (item.period ? " · " + item.period : "") }))}
+                    value={value.parentId ?? undefined} onChange={id => update("parentId", id ?? null)} placeholder="搜尋上層目標…"/>
                 <label className="field">規劃尺度<select value={value.scale} onChange={event => changeScale(Number(event.target.value) as Scale)}>
                     {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select></label>

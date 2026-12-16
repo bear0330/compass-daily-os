@@ -1,3 +1,4 @@
+import { SearchableSelect } from "./SearchableMultiSelect.tsx";
 import type { Space } from "../shared/PlanningContracts.ts";
 import { useState } from "react";
 import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
@@ -24,11 +25,10 @@ export function TimeBlockEditor({ initial, sources, spaces, busy, onSave, onRemo
 
     return <fieldset disabled={busy} className="time-editor">
         <label className="field">行程名稱<input autoFocus value={value.title} maxLength={120} placeholder="例如：開會、撰寫文章" onChange={event => setValue(previous => ({ ...previous, title: event.target.value }))}/></label>
-        <label className="field">關聯目標／行動（選填）<select value={selected?.key ?? (value.executionId !== null || value.objectiveId !== null ? "current" : "")} onChange={event => selectSource(event.target.value)}>
-            <option value="">自由行程</option>
-            {!selected && (value.executionId !== null || value.objectiveId !== null) && <option value="current">保留原有關聯</option>}
-            {sources.map(source => <option key={source.key} value={source.key}>{source.caption} · {source.title}</option>)}
-        </select></label>
+        <SearchableSelect label="關聯目標／行動（選填）"
+            options={[...(!selected && (value.executionId !== null || value.objectiveId !== null) ? [{ value: "current", label: "目前關聯" }] : []), ...sources.map(source => ({ value: source.key, label: source.caption + " · " + source.title }))]}
+            value={selected?.key ?? (value.executionId !== null || value.objectiveId !== null ? "current" : undefined)}
+            onChange={key => selectSource(key ?? "")} disabled={busy} placeholder="自由行程／搜尋目標與行動…"/>
         {value.objectiveId === null && value.executionId === null && <label className="field">行程歸屬<select value={value.spaceId ?? ""} onChange={event => setValue(previous => ({ ...previous, spaceId: event.target.value ? Number(event.target.value) : null }))}><option value="">個人共用</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>}
         <div className="planning-form-grid">
             <label className="field" htmlFor="time-block-start">開始時間<select id="time-block-start" value={value.startMinute} onChange={event => {

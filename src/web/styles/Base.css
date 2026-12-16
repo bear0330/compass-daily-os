@@ -29,5 +29,5 @@ h3 { font-size: 16px; font-weight: 700; }
     *, *::before, *::after { scroll-behavior: auto; animation: none; transition: none; }
 }
 
-.searchable-multi-select .search-select__input-container input { min-height: 0; padding: 0; border: 0; box-shadow: none; outline: none; }
-.searchable-multi-select .search-select__menu-list { overscroll-behavior: contain; }
+.searchable-select .search-select__input-container input { min-height: 0; padding: 0; border: 0; box-shadow: none; outline: none; }
+.searchable-select .search-select__menu-list { overscroll-behavior: contain; }
