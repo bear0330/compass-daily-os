@@ -36,6 +36,7 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
     }
 
     const sources = goals.map(goal => ({ value: goal.id, label: (goal.title || "目前目標") + (goal.id === goalId ? "（自身）" : "") }));
+
     if (!sources.some(option => option.value === goalId)) {
         sources.push({ value: goalId, label: "目前目標" });
     }

@@ -16,6 +16,7 @@ export class AccessService {
 
     async create(value: unknown) {
         const input = accessInputSchema.parse(value);
+
         if (input.grants.some(grant => !AccessScopeRequirements.isValid(grant.scopes)) || !PersonalScopeRequirements.isValid(input.personalScopes)) {
             throw new RangeError("Required access scopes are missing");
         }
@@ -24,6 +25,7 @@ export class AccessService {
         const now = new Date();
         const expiresAt = input.validDays === null ? null : new Date(now.getTime() + input.validDays * 86400000).toISOString();
         const info = this.repository.create(input, await AccessService.digest(token), now.toISOString(), expiresAt);
+
         return { ...info, token };
     }
 

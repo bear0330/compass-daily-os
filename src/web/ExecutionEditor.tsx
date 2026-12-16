@@ -24,6 +24,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, go
     async function save() {
         setBusy(true);
         setError("");
+
         try {
             onSaved(await client.saveExecution(spaceId, value, record?.id));
         } catch (reason) {

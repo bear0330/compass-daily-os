@@ -70,6 +70,7 @@ export class CompassTools {
 
     private registerExecutionWriter(server: McpServer) {
         const spaceId = CompassTools.id.optional();
+
         if (this.client.canAccess("execution-records", "POST")) {
             server.registerTool("compass_create_execution_record", {
                 description: "Record an actual execution event or explicitly requested checklist action in an authorized space. Use Taipei business date, title, content, completion (1 not done, 2 done, null unknown), objectiveIds, measurements, compassItemIds, optional checklist and actual human effortMinutes. Use empty arrays when not linked. Do not invent completion or effort; check existing records before creating to avoid duplicates. Specify spaceId when multiple spaces are granted.",

@@ -90,6 +90,7 @@ export class AccessPolicy {
 
     private static getWriteScope(request: Request) {
         const path = new URL(request.url).pathname;
+
         if (request.method === "POST" && /^\/api\/v1\/spaces\/\d+\/execution-records$/.test(path)) {
             return AccessScope.WriteExecution;
         }
@@ -100,6 +101,7 @@ export class AccessPolicy {
         if (/^\/api\/v1\/spaces\/\d+\/execution-records\/\d+\/changes$/.test(path)) {
             return AccessScope.WriteExecution;
         }
+
         if (/^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(path)) {
             return AccessScope.ScheduleCheckpoint;
         }

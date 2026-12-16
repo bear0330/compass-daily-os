@@ -110,6 +110,7 @@ export class ExecutionRepository {
         return this.storage.transactionSync(() => {
             const row = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0];
             const record = row && this.list(spaceId, row.date, row.date).find(item => item.id === id);
+
             if (!record || record.isCheckIn) {
                 throw new RangeError("Editable execution record not found");
             }

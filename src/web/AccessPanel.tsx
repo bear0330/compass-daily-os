@@ -40,6 +40,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
     async function run(operation: () => Promise<void>) {
         setBusy(true);
         setError("");
+
         try {
             await operation();
         } catch (reason) {
