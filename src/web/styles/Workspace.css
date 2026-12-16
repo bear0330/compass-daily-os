@@ -5,7 +5,8 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .primary-nav { flex-wrap: nowrap; }
 .space-switcher, .space-switcher-measure { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .space-switcher { position: relative; }
-.space-switcher-measure { position: absolute; width: max-content; max-width: none; visibility: hidden; pointer-events: none; inset: 0 auto auto 0; }
+.space-switcher-measure-clip { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.space-switcher-measure { width: max-content; }
 .topbar .space-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 180px; min-height: 38px; padding: 5px 9px; font-size: 13px; border: 1px solid var(--line); }
 .space-tab svg { flex: none; }
 .space-tab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -61,7 +62,8 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 720px) {
     .workspace { padding: 16px 14px 60px; }
     .topbar-inner { padding: 8px 14px; gap: 8px; }
-    .topbar .primary-nav button { padding-inline: 8px; }
+    .topbar .primary-nav { gap: 4px; }
+    .topbar .primary-nav button { padding-inline: 6px; font-size: 13px; }
     .topbar .brand { font-size: 13px; }
     .section { padding: 16px 0; }
     .compass-cell { padding: 7px; }

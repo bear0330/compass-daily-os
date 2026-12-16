@@ -23,10 +23,13 @@ export class SpaceSwitcherPage {
 
     async select(name: string) {
         const tab = this.group.getByRole("button", { name, exact: true });
+        const other = this.group.getByRole("combobox", { name: "其他空間", exact: true });
+        await expect.poll(async () => await tab.isVisible() || await other.getByRole("option", { name, exact: true }).count() > 0).toBe(true);
+
         if (await tab.isVisible()) {
             await tab.click();
         } else {
-            await this.group.getByRole("combobox", { name: "其他空間", exact: true }).selectOption({ label: name });
+            await other.selectOption({ label: name });
         }
 
         await expect(this.page.locator(".workspace-eyebrow")).toHaveText(name + " · 工作空間");

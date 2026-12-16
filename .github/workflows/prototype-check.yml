@@ -2,7 +2,7 @@ name: Focused prototype scenario
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'fix/**']
+    branches: [main, 'fix/**', 'feat/**']
     paths:
       - 'src/**'
       - 'tests/**'

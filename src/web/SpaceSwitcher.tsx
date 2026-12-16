@@ -8,35 +8,24 @@ class SpaceTabLayout {
             return spaces.map(space => space.id);
         }
 
-        const visible: number[] = [];
+        const selectedIndex = spaces.findIndex(space => space.id === selectedId);
+        const visible = new Set<number>();
         let remaining = available - overflowWidth;
+
+        if (selectedIndex >= 0 && widths[selectedIndex] + gap <= remaining) {
+            visible.add(spaces[selectedIndex].id);
+            remaining -= widths[selectedIndex] + gap;
+        }
+
         for (const [index, space] of spaces.entries()) {
             const required = widths[index] + gap;
-            if (required > remaining) {
-                break;
+            if (!visible.has(space.id) && required <= remaining) {
+                visible.add(space.id);
+                remaining -= required;
             }
-
-            visible.push(space.id);
-            remaining -= required;
         }
 
-        const selectedIndex = spaces.findIndex(space => space.id === selectedId);
-        if (selectedIndex < 0 || visible.includes(spaces[selectedIndex].id)) {
-            return visible;
-        }
-
-        const required = widths[selectedIndex] + gap;
-        while (visible.length && required > remaining) {
-            const removedIndex = visible.length - 1;
-            visible.pop();
-            remaining += widths[removedIndex] + gap;
-        }
-
-        if (required <= remaining) {
-            visible.push(spaces[selectedIndex].id);
-        }
-
-        return visible;
+        return spaces.filter(space => visible.has(space.id)).map(space => space.id);
     }
 }
 
@@ -87,9 +76,11 @@ export function SpaceSwitcher({ spaces, selectedId, onSelect, disabled }: {
     const selectedOverflow = overflow.find(space => space.id === selectedId);
 
     return <div ref={container} className="space-switcher" role="group" aria-label="管理空間">
-        <div className="space-switcher-measure" ref={measurement} aria-hidden="true" inert>
-            {spaces.map(space => <SpaceTab key={space.id} space={space} selected={false} onSelect={onSelect}/>)}
-            <select className="space-overflow" tabIndex={-1} defaultValue=""><option value="">其他</option></select>
+        <div className="space-switcher-measure-clip" aria-hidden="true" inert>
+            <div className="space-switcher-measure" ref={measurement}>
+                {spaces.map(space => <SpaceTab key={space.id} space={space} selected={false} onSelect={onSelect}/>)}
+                <select className="space-overflow" tabIndex={-1} defaultValue=""><option value="">其他</option></select>
+            </div>
         </div>
         {visible.map(space => <SpaceTab key={space.id} space={space} selected={space.id === selectedId} onSelect={onSelect} disabled={disabled}/>)}
         {overflow.length > 0 && <select className="space-overflow" aria-label="其他空間" title={selectedOverflow?.name ?? "其他空間"} data-selected={!!selectedOverflow} disabled={disabled} value={selectedOverflow?.id ?? ""} onChange={event => {
