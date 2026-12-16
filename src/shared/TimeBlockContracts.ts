@@ -18,6 +18,11 @@ export const timeBlockSchema = blockFields.extend({ id, date: z.iso.date() });
 export type TimeBlockInput = z.infer<typeof timeBlockInputSchema>;
 export type TimeBlock = z.infer<typeof timeBlockSchema>;
 
+export const personalTimeBlockInputSchema = timeBlockInputSchema.safeExtend({ spaceId: id.nullable() }).refine(value => value.spaceId !== null || (value.objectiveId === null && value.executionId === null), "Linked blocks require a source space");
+export const personalTimeBlockSchema = timeBlockSchema.extend({ spaceId: id.nullable() });
+export type PersonalTimeBlockInput = z.infer<typeof personalTimeBlockInputSchema>;
+export type PersonalTimeBlock = z.infer<typeof personalTimeBlockSchema>;
+
 export const timePlanUpdateSchema = z.strictObject({
     expectedBlocks: z.array(timeBlockSchema).max(1000),
     upserts: z.array(timeBlockInputSchema.safeExtend({ id: id.optional() }).strict()).max(100),

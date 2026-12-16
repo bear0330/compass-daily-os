@@ -1,3 +1,5 @@
+import type { PersonalDailyState, PersonalDailyUpdate } from "../shared/PersonalDailyContracts.ts";
+import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { ActionWorkInput, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
@@ -60,6 +62,30 @@ export class HTTPClient {
 
     updateCompass(spaceId: number, id: number, input: CompassInput) {
         return this.request<Compass>(this.spacePath(spaceId, "compasses/" + id), "PUT", input);
+    }
+
+    readPersonalDaily(date: string) {
+        return this.request<PersonalDailyState>("/api/v1/personal/daily-entries/" + date);
+    }
+
+    savePersonalDaily(date: string, value: PersonalDailyUpdate) {
+        return this.request<PersonalDailyState>("/api/v1/personal/daily-entries/" + date, "PUT", value);
+    }
+
+    listPersonalTimeBlocks(date: string) {
+        return this.request<PersonalTimeBlock[]>("/api/v1/personal/time-blocks/" + date);
+    }
+
+    savePersonalTimeBlock(date: string, value: PersonalTimeBlockInput, id?: number) {
+        return this.request<PersonalTimeBlock>("/api/v1/personal/time-blocks/" + date + (id === undefined ? "" : "/" + id), id === undefined ? "POST" : "PUT", value);
+    }
+
+    deletePersonalTimeBlock(date: string, id: number) {
+        return this.request<{ id: number }>("/api/v1/personal/time-blocks/" + date + "/" + id, "DELETE");
+    }
+
+    readPersonalComparison(date: string) {
+        return this.request<DailyComparison>("/api/v1/personal/daily-comparison/" + date);
     }
 
     readDaily(spaceId: number, date: string) {
