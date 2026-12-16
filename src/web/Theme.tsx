@@ -7,7 +7,7 @@ enum Theme {
 }
 
 const themes = {
-    [Theme.Atlas]: { key: "atlas", label: "Atlas · 純白" },
+    [Theme.Atlas]: { key: "atlas", label: "Atlas · 清新青綠" },
     [Theme.Paper]: { key: "paper", label: "Paper · 手帳" },
     [Theme.Night]: { key: "night", label: "Night · 深色" },
 };

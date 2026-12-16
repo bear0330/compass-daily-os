@@ -1,29 +1,34 @@
 /* Theme tokens are the only palette and typography source. */
 :root, :root[data-theme="atlas"] {
     color-scheme: light;
-    --paper: #ffffff;
+    --paper: #f2f6f7;
     --surface: #ffffff;
-    --ink: #232323;
-    --muted: #737373;
-    --line: #e8e8e8;
-    --accent: #343434;
-    --accent-hover: #111111;
-    --accent-soft: #f5f5f5;
-    --focus: #777777;
+    --ink: #203b45;
+    --muted: #526b76;
+    --line: #d5e3e7;
+    --accent: #176a69;
+    --accent-hover: #115354;
+    --accent-soft: #e3f1ef;
+    --focus: #267e89;
     --error: #a12c3c;
     --white: #ffffff;
     --header: #ffffff;
-    --header-ink: #232323;
-    --header-muted: #737373;
-    --hero: #fafafa;
-    --grid-line: #e3e3e3;
-    --shadow: 0 12px 40px #0000000d;
+    --header-ink: #203b45;
+    --header-muted: #526b76;
+    --hero: #e5f3ef;
+    --grid-line: #d5e3e7;
+    --shadow: 0 8px 25px #284d5910;
     --font: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
     --display-font: "Noto Serif TC Variable", "Songti TC", "PMingLiU", Georgia, serif;
     --radius: 12px;
-    --star: #a66a16;
-    --modal-overlay: #17171755;
+    --star: #926117;
+    --modal-overlay: #17334066;
     --max-width: 1320px;
+    --tone-teal: #176a69;
+    --tone-blue: #365e96;
+    --tone-violet: #67508f;
+    --tone-amber: #9a542e;
+    --success: #27734f;
 }
 :root[data-theme="paper"] {
     --paper: #f8f3e9;
@@ -31,7 +36,7 @@
     --ink: #3b3027;
     --muted: #725f50;
     --line: #dacbb5;
-    --accent: #956035;
+    --accent: #82502d;
     --accent-hover: #734622;
     --accent-soft: #f1e2c8;
     --focus: #96663d;
@@ -39,9 +44,14 @@
     --header: #fffaf1;
     --header-ink: #3b3027;
     --header-muted: #725f50;
-    --hero: #e9dcc7;
+    --hero: #f0e5d3;
     --grid-line: #ded1bd;
     --shadow: 0 5px 20px #57422a14;
+    --tone-teal: #556c4c;
+    --tone-blue: #476a81;
+    --tone-violet: #785675;
+    --tone-amber: #92512c;
+    --success: #41633b;
 }
 :root[data-theme="night"] {
     color-scheme: dark;
@@ -64,4 +74,9 @@
     --shadow: 0 6px 22px #00000030;
     --star: #f0c576;
     --modal-overlay: #00000088;
+    --tone-teal: #8bd5c3;
+    --tone-blue: #a1c8ff;
+    --tone-violet: #d0b6f4;
+    --tone-amber: #f4bd88;
+    --success: #9bdbad;
 }

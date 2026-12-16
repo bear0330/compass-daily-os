@@ -14,6 +14,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
     await login.initializeOwner("owner@example.test", "local-test-password-123", "local-test-initialization-token");
     await expect(page.locator(".compass-cell")).toHaveCount(9);
+    await daily.verifyCompassAppearance();
     await expect(page.locator("#journal")).toHaveValue("");
 
     await page.getByText("此空間的目標與筆記", { exact: true }).click();
@@ -62,6 +63,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
     await daily.addAction("Prepare meeting notes");
+    await daily.verifyCompactExecution("Prepare meeting notes");
     await daily.verifySearchableExistingRecord("Prepare meeting notes");
 
     const compassSettings = new SettingsPage(page);
@@ -245,6 +247,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
     await switcher.select("企業");
+    await daily.verifyCompassAppearance();
     await daily.verify("Business reflection", "Draft started");
     await daily.verifyCleanDailyView(date, businessId, "Business reflection");
     await switcher.select("企業");

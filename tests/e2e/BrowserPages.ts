@@ -201,6 +201,67 @@ export class DailyPage {
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
     }
 
+    async verifyCompassAppearance() {
+        const cells = this.page.locator(".compass-cell");
+        await expect(cells).toHaveCount(9);
+        const colors = await cells.evaluateAll(items => items.map(item => getComputedStyle(item).borderTopColor));
+
+        expect(new Set(colors).size, "Compass cells use distinct theme accent colors").toBe(4);
+        expect(colors[4], "The center has a distinct highlight").not.toBe(colors[1]);
+        const backgrounds = await cells.evaluateAll(items => items.map(item => getComputedStyle(item).backgroundColor));
+        expect(new Set(backgrounds).size, "The palette is visible in the card surfaces").toBe(4);
+    }
+
+    async verifyCompactExecution(title: string) {
+        const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
+        const cell = this.page.locator(".compass-cell").filter({ has: task });
+        const note = "Detailed execution notes with multiple observations. ".repeat(28).trim();
+        const before = (await cell.boundingBox())!.height;
+
+        await task.getByRole("button", { name: "編輯 " + title, exact: true }).click();
+        await this.page.getByRole("button", { name: "執行結果與數值 ↗" }).click();
+        const editor = this.page.getByRole("dialog");
+        await editor.getByLabel("執行結果／備註").fill(note);
+        await editor.getByRole("button", { name: "儲存執行記錄" }).click();
+        await expect(editor).toHaveCount(0);
+
+        const detail = task.getByRole("button", { name: "查看執行記錄：" + title, exact: true });
+        await expect(detail).toBeVisible();
+        await expect(cell.getByText(note, { exact: true })).toHaveCount(0);
+        expect((await cell.boundingBox())!.height, "Long notes must not expand the compass row").toBeLessThan(before + 60);
+        await detail.focus();
+        await detail.press("Enter");
+        const preview = this.page.getByRole("dialog");
+        await expect(preview.getByText(note, { exact: true })).toBeVisible();
+        await preview.getByRole("button", { name: "關閉", exact: true }).click();
+        await expect(detail).toBeFocused();
+        const completion = task.getByRole("checkbox", { name: "完成 " + title });
+        await completion.click();
+        await expect(completion).toBeChecked();
+        await expect(task.getByText("已完成", { exact: true })).toBeVisible();
+        await expect(detail).toBeVisible();
+        await detail.click();
+        await expect(this.page.getByRole("dialog").getByText(note, { exact: true })).toBeVisible();
+        await this.page.getByRole("dialog").press("Escape");
+        await expect(detail).toBeFocused();
+        await completion.click();
+        await expect(completion).not.toBeChecked();
+
+        const viewport = this.page.viewportSize()!;
+        await this.page.setViewportSize({ width: 390, height: viewport.height });
+        try {
+            await detail.click();
+            const mobile = this.page.getByRole("dialog");
+            await expect(mobile.getByText(note, { exact: true })).toBeVisible();
+            const bounds = (await mobile.boundingBox())!;
+            expect(bounds.x).toBeGreaterThanOrEqual(0);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+            await mobile.getByRole("button", { name: "關閉", exact: true }).click();
+        } finally {
+            await this.page.setViewportSize(viewport);
+        }
+    }
+
     async createLabeledDailyGoal(title: string, labelName: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
         await this.page.getByRole("button", { name: "新增日目標", exact: true }).click();
