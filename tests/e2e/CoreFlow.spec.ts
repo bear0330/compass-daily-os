@@ -234,6 +234,26 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(cleared.history.some((item: { objectiveId: number }) => item.objectiveId === quickGoal.id), "Cleared commitment remains in history").toBe(true);
     expect(cleared.checkpoints.find((item: { objectiveId: number }) => item.objectiveId === quickGoal.id)?.status, "Clearing cancels the pending checkpoint").toBe(CheckpointStatus.Cancelled);
 
+    const editorCredential = await settings.issueAssistantToken("Objective editor", "企業", ["修改既有正式目標"]);
+    const objectiveEditor = new RemoteMCPClient(endpoint, editorCredential);
+    try {
+        await objectiveEditor.connect();
+        expect(await objectiveEditor.tools(), "Goal write permission exposes its MCP tool").toContain("compass_update_objective");
+        const plan = await objectiveEditor.call("compass_objectives");
+        const goal = plan.goals.find((item: { id: number }) => item.id === quickGoal.id);
+        const changes = { title: "Review revised priorities", description: goal.description + "\nhttps://example.test/card/123" };
+
+        const updated = await objectiveEditor.call("compass_update_objective", { objectiveId: goal.id, expectedRevision: plan.revision, changes });
+        expect(updated.goals.find((item: { id: number }) => item.id === goal.id), "The same objective receives only the requested changes").toEqual({ ...goal, ...changes });
+        expect(updated.goals.filter((item: { id: number }) => item.id !== goal.id), "Other objectives remain unchanged").toEqual(plan.goals.filter((item: { id: number }) => item.id !== goal.id));
+
+        await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: plan.revision, changes }, "Compass API returned HTTP 409");
+        await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: updated.revision, changes: { customFields: [] } }, "Compass API returned HTTP 403");
+        expect(await objectiveEditor.call("compass_objectives"), "The successful edit persists and rejected edits do not change it").toEqual(updated);
+    } finally {
+        await objectiveEditor.close();
+    }
+
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();
     await expect(page.locator("#sign-in")).toBeVisible();
