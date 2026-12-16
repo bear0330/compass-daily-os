@@ -54,7 +54,7 @@ export class PlanningPage {
         await expect(this.page.locator("#goal-dimension").locator("option:checked")).toHaveText("Service validation");
 
         await this.page.getByText("自訂欄位集合", { exact: true }).click();
-        await this.page.locator(".planning-editor").getByLabel("套用欄位集合").selectOption({ label: "工作必要性評估" });
+        await this.page.getByRole("combobox", { name: "套用欄位集合", exact: true }).selectOption({ label: "工作必要性評估" });
         await this.page.getByRole("button", { name: "套用集合", exact: true }).click();
         await expect(this.page.getByText("現在做的必要性與延後成本", { exact: true })).toBeVisible();
         await this.page.getByRole("button", { name: "確認修改" }).click();

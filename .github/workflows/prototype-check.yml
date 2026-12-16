@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - tests/e2e/**
+      - tests/**
       - src/mcp/**
       - src/index.ts
       - src/api/WorkspaceAPI.ts
@@ -13,6 +13,8 @@ on:
       - src/web/GoalEditor.tsx
       - src/web/CompassEditor.tsx
       - src/infrastructure/CompassDimensionMigration.ts
+      - src/infrastructure/WorkAssessmentSeed.ts
+      - src/shared/Contracts.ts
       - src/infrastructure/CompassDimensionRepository.ts
       - src/infrastructure/WorkspaceRepository.ts
       - src/infrastructure/PlanningRepository.ts

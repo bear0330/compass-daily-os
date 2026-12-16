@@ -49,7 +49,7 @@ export type DailyEntry = DailyInput & { id: number | null; date: string };
 const compassItemSchema = z.object({
     id: z.number().int().positive(),
     dimensionId: z.number().int().positive(),
-    label: titleSchema,
+    label: z.string().trim().min(1).max(120),
 });
 const compassPositionSchema = z.number().int().min(1).max(9);
 
