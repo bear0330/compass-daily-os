@@ -48,7 +48,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | 資源（相對於空間前綴） | 功能 |
 | --- | --- |
 | compasses、compasses/{id} | GET 羅盤與 PUT 設定 |
-| daily-entries、daily-entries/{date} | GET 日期區間與 GET/PUT 每日記錄 |
+| daily-entries、daily-entries/{date} | GET 日期區間及空間筆記／舊紀錄（完整舊寫入已退役） |
 | dimensions、labels 及各自的 {id} | POST 新增、PUT 修改、DELETE 封存 |
 | objectives | GET 正式規劃、POST 配置新目標 ID |
 | planning-draft | GET/PUT 規劃草稿 |
@@ -75,7 +75,22 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | period-reviews | GET 摘要、PUT 回顧內容 |
 | exports | GET 所選期間私人 JSON 匯出 |
 
-帳號層資源包含 /api/v1/spaces（GET/POST）、/api/v1/custom-field-sets（GET/POST，子資源支援修改與封存）及 /api/v1/access-tokens（GET/POST，DELETE /{id} 撤銷）。認證資源由 Better Auth 管理。
+個人資源前綴為 /api/v1/personal/：
+
+| 資源 | 功能 |
+| --- | --- |
+| daily-entries、daily-entries/{date} | GET 日期索引／共用日記，PUT revision 與空間筆記原子儲存（擁有者） |
+| time-blocks/{date}、time-blocks/{date}/{id} | GET/POST、PUT/DELETE 統一時間表個別行程（擁有者） |
+| time-plan/{date} | GET 授權時間表、PUT 快照比對批次更新 |
+| daily-summary/{date} | GET 授權共用欄位 |
+| daily-focus/{date} | GET 授權跨空間核心狀態、PUT 擁有者整理舊核心 |
+| authorized-spaces | GET 授權空間 |
+| daily-comparison/{date} | GET 跨空間 P/D 對照（擁有者） |
+| period-reviews、exports | GET 整體回顧及私人匯出、PUT 回顧文字（擁有者） |
+
+個人資源與空間資源共享領域服務與資料表；權限依 [API_ACCESS.md](API_ACCESS.md) 驗證。共用每日狀態的唯一資料來源及遷移見 [DATA_MODEL.md](DATA_MODEL.md)。
+
+帳號層資源包含 /api/v1/spaces（GET/POST，PUT /{spaceId} 重新命名）、/api/v1/custom-field-sets（GET/POST，子資源支援修改與封存）及 /api/v1/access-tokens（GET/POST，DELETE /{id} 撤銷）。認證資源由 Better Auth 管理。
 
 API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)。執行期請求及回應的鍵採 camelCase，日期區間等 URL 查詢參數採 snake_case。共享輸入驗證與資料型別由 src/shared 的 Contracts 模組維護，路由由 src/api 登錄。OpenAPI 3.1 規格由實際路由註冊與共享 Zod 資料契約產生，於 /api/openapi.json 取得；此端點只包含介面規格。
 
