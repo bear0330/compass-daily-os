@@ -140,6 +140,38 @@ export class DailyPage {
         await expect(this.page.locator("#success"), "Success journal remains editable").toBeEditable();
     }
 
+    async verifySearchableCompassReference(title: string) {
+        const cell = this.page.locator(".compass-cell").last();
+        await cell.getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("button", { name: "已有目標", exact: true }).click();
+        const search = dialog.getByRole("combobox", { name: "選擇目標", exact: true });
+        await search.fill("no such goal");
+        await expect(dialog.getByText("找不到符合的選項")).toBeVisible();
+        await search.fill(title.slice(0, 10));
+        await dialog.getByRole("option", { name: new RegExp(title) }).click();
+        await dialog.getByRole("button", { name: "新增", exact: true }).click();
+        await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
+    }
+
+    async verifyCleanDailyView(date: string, spaceId: number, journal: string) {
+        const path = "/api/v1/personal/daily-entries/" + date;
+        const pattern = "**" + path;
+        await this.page.route(pattern, async route => {
+            const response = await route.fetch();
+            const day = await response.json();
+            await route.fulfill({ response, json: { ...day, sources: [{ entryId: 1, spaceId, spaceName: "企業", value: day.value }] } });
+        });
+
+        try {
+            await this.page.reload();
+            await expect(this.page.locator("#journal")).toHaveValue(journal);
+            await expect(this.page.getByText(/改版前的每日資料來源/)).toHaveCount(0);
+        } finally {
+            await this.page.unroute(pattern);
+        }
+    }
+
     async verifySearchableGoalPicker(title: string) {
         await this.page.locator(".space-execution-list").filter({ has: this.page.getByRole("heading", { name: "企業", exact: true }) }).getByRole("button", { name: "＋ 新增執行記錄" }).click();
         const dialog = this.page.getByRole("dialog");

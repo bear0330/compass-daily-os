@@ -54,6 +54,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await planning.publish();
     await planning.verifyEditorDialog("Publish service introduction");
     await planning.returnToday();
+    await daily.verifySearchableCompassReference("Publish service introduction");
     await daily.verifySearchableGoalPicker("Publish service introduction");
 
     await focus.commit("Complete an article draft");
@@ -242,6 +243,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
     await switcher.select("企業");
     await daily.verify("Business reflection", "Draft started");
+    await daily.verifyCleanDailyView(date, businessId, "Business reflection");
     await expect(page.getByText("Complete an article draft", { exact: true })).toBeVisible();
 
     await daily.createLabeledDailyGoal("Review tomorrow's priorities", "Operational");
