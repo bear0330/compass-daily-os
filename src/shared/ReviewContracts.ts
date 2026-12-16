@@ -35,6 +35,6 @@ export type ReviewSummary = {
     completedEvents: number;
     recordedEvents: number;
     effortMinutes: number | null;
-    goals: { goal: GoalSnapshot; achievements: Achievement[] }[];
-    records: ExecutionRecord[];
+    goals: { goal: GoalSnapshot; achievements: Achievement[]; spaceId?: number; spaceName?: string }[];
+    records: (ExecutionRecord & { spaceId?: number; spaceName?: string })[];
 };

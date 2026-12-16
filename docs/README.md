@@ -40,3 +40,5 @@ flowchart TD
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 開發規範、測試策略、交付流程與文件寫作規則 |
 
 各文件引用相關規格；同一項規則由其責任文件維護。實作入口見根目錄 [AGENTS.md](../AGENTS.md)。
+
+跨空間共用資料的上線驗收及遷移檢核見 [PERSON_CENTERED_WORKSPACE.md](PERSON_CENTERED_WORKSPACE.md)；長期行為規格由上表各責任文件維護。

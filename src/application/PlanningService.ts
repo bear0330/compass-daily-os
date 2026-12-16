@@ -7,6 +7,7 @@ import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 export interface PlanningRepository {
     listSpaces(): Space[];
     createSpace(value: { name: string; sourceDimensionId: number | null }): Space;
+    renameSpace(spaceId: number, name: string): Space;
     createDimension(spaceId: number, name: string): Dimension;
     updateDimension(spaceId: number, id: number, name: string, position?: number): Dimension;
     archiveDimension(spaceId: number, id: number): void;
@@ -29,6 +30,10 @@ export class PlanningService {
 
     createSpace(input: unknown) {
         return this.repository.createSpace(spaceInputSchema.parse(input));
+    }
+
+    renameSpace(spaceId: number, input: unknown) {
+        return this.repository.renameSpace(spaceId, spaceInputSchema.pick({ name: true }).parse(input).name);
     }
 
     createDimension(spaceId: number, input: unknown) {

@@ -1,54 +1,56 @@
 import { ActionWorkDialog, ActionWorkSummary } from "./ActionWorkDialog.tsx";
 import { useEffect, useState } from "react";
-import { Completion, AchievementStatus, type Achievement, type CompassGoal, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
-import type { GoalSnapshot, Dimension, Focus, Label } from "../shared/PlanningContracts.ts";
+import { Completion, AchievementStatus, type Achievement, type ExecutionRecord } from "../shared/ExecutionContracts.ts";
+import type { GoalSnapshot, Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { ExecutionEditor } from "./ExecutionEditor.tsx";
 import { Notice } from "./Fields.tsx";
 import { Modal } from "./Modal.tsx";
 import { CompassActionDialog } from "./CompassActionDialog.tsx";
 
-export function useDailyExecution(client: HTTPClient, spaceId: number, date: string, externalRevision: number) {
-    const [goals, setGoals] = useState<GoalSnapshot[]>([]);
-    const [dimensions, setDimensions] = useState<Dimension[]>([]);
-    const [labels, setLabels] = useState<Label[]>([]);
-    const [focus, setFocus] = useState<Focus | null>(null);
-    const [metrics, setMetrics] = useState<Metric[]>([]);
-    const [links, setLinks] = useState<CompassGoal[]>([]);
-    const [records, setRecords] = useState<ExecutionRecord[]>([]);
-    const [schedule, setSchedule] = useState<GoalSnapshot[]>([]);
+class DailyExecutionReader {
+    static async read(client: HTTPClient, spaceId: number, date: string) {
+        const [plan, metrics, links, records, schedule, current] = await Promise.all([
+            client.readPlanning(spaceId, false), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date),
+            client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date),
+        ]);
+
+        return { goals: plan.goals, dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
+    }
+}
+
+type DailyExecutionSnapshot = Awaited<ReturnType<typeof DailyExecutionReader.read>>;
+export type DailyExecutionData = DailyExecutionSnapshot & { error: string; revision: number; refresh: () => void };
+
+export function useDailyExecutions(client: HTTPClient, spaces: Space[], date: string, externalRevision: number) {
+    const [snapshots, setSnapshots] = useState(new Map<number, DailyExecutionSnapshot>());
     const [error, setError] = useState("");
     const [revision, setRevision] = useState(0);
 
     useEffect(() => {
         let active = true;
-        Promise.all([client.readPlanning(spaceId, false), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date), client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date)]).then(([plan, measures, references, events, planned, current]) => {
-            if (!active) {
-                return;
+
+        Promise.all(spaces.map(async space => [space.id, await DailyExecutionReader.read(client, space.id, date)] as const)).then(entries => {
+            if (active) {
+                setSnapshots(new Map(entries));
+                setError("");
             }
-            setGoals(plan.goals);
-            setDimensions(plan.dimensions);
-            setLabels(plan.labels);
-            setFocus(current.focus);
-            setMetrics(measures);
-            setLinks(references);
-            setRecords(events);
-            setSchedule(planned);
-            setError("");
         }).catch(reason => {
             console.error("Daily execution load failed", reason);
             if (active) {
                 setError("無法讀取目標或執行記錄");
             }
         });
+
         return () => { active = false; };
-    }, [client, spaceId, date, revision, externalRevision]);
+    }, [client, spaces, date, revision, externalRevision]);
 
     function refresh() {
         setRevision(previous => previous + 1);
     }
 
-    return { goals, dimensions, labels, focus, metrics, links, records, schedule, error, revision: revision + externalRevision, refresh };
+    const data = new Map<number, DailyExecutionData>([...snapshots].map(([id, snapshot]) => [id, { ...snapshot, error, revision: revision + externalRevision, refresh }]));
+    return { data, error, refresh, revision: revision + externalRevision };
 }
 
 export function GoalProgress({ client, spaceId, goal, date, revision }: {
@@ -59,6 +61,7 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
 
     useEffect(() => {
         let active = true;
+
         client.readAchievement(spaceId, goal.id, date).then(value => {
             if (active) {
                 setResults(value);
@@ -85,7 +88,7 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
 
 export function CompassExecution({ client, spaceId, date, itemId, itemLabel, itemDimensionId, data, onCore }: {
     client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string; itemDimensionId: number;
-    data: ReturnType<typeof useDailyExecution>; onCore: (goal: GoalSnapshot) => Promise<void>;
+    data: DailyExecutionData; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
@@ -169,8 +172,8 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
     </div>;
 }
 
-export function DailyExecutionList({ client, spaceId, date, data, onCore }: {
-    client: HTTPClient; spaceId: number; date: string; data: ReturnType<typeof useDailyExecution>; onCore: (goal: GoalSnapshot) => Promise<void>;
+export function DailyExecutionList({ client, spaceId, spaceName, date, data, onCore }: {
+    client: HTTPClient; spaceId: number; spaceName: string; date: string; data: DailyExecutionData; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
     const [editing, setEditing] = useState<{ objectiveId?: number; record?: ExecutionRecord }>();
     const [working, setWorking] = useState<{ title: string; objectiveId?: number; record?: ExecutionRecord }>();
@@ -209,8 +212,8 @@ export function DailyExecutionList({ client, spaceId, date, data, onCore }: {
         }
     }
 
-    return <section className="section">
-        <h2>其他今日安排與記錄</h2>
+    return <div className="space-execution-list">
+        <h3>{spaceName}</h3>
         {data.error && <Notice error>{data.error}</Notice>}
         {unassignedSchedule.map(goal => <article className="goal-card" key={goal.id}><div className="compass-task"><strong className="compass-task-body">{goal.title}</strong><button type="button" className="task-star" aria-label={(data.focus?.objectiveId === goal.id ? "取消核心目標：" : "設為核心目標：") + goal.title} aria-pressed={data.focus?.objectiveId === goal.id} disabled={busy} onClick={() => pin(goal)}>{data.focus?.objectiveId === goal.id ? "★" : "☆"}</button></div>
             <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>
@@ -221,5 +224,5 @@ export function DailyExecutionList({ client, spaceId, date, data, onCore }: {
         {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
         <button type="button" onClick={() => setEditing({})}>＋ 新增執行記錄</button>
-    </section>;
+    </div>;
 }

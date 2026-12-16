@@ -1,6 +1,6 @@
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
 import { test, expect } from "@playwright/test";
-import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage, SpaceSwitcherPage } from "./BrowserPages.ts";
+import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage, SpaceSwitcherPage, ReviewPage } from "./BrowserPages.ts";
 import { RemoteMCPClient } from "./RemoteMCPClient.ts";
 
 test("Owner publishes an outcome, records progress and grants and revokes remote assistant access", async ({ page, request, baseURL }) => {
@@ -16,14 +16,20 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await expect(page.locator(".compass-cell")).toHaveCount(9);
     await expect(page.locator("#journal")).toHaveValue("");
 
+    await page.getByText("此空間的目標與筆記", { exact: true }).click();
+    await page.locator("#space-journal").fill("Personal-only note");
     await daily.record("Personal reflection", "Completed the morning reflection");
     const date = await page.locator("#entry-date").inputValue();
     const spaces = await (await page.request.get("/api/v1/spaces")).json();
     const personalId = spaces.find((space: { name: string }) => space.name === "個人").id;
     const businessId = spaces.find((space: { name: string }) => space.name === "企業").id;
     await switcher.verifyAllVisible(["個人", "企業"]);
+    await page.locator("#journal").fill("Unsaved shared reflection");
     await switcher.select("企業");
-    await expect(page.locator("#journal")).toHaveValue("");
+    await expect(page.locator("#journal")).toHaveValue("Unsaved shared reflection");
+    await expect(page.locator("#space-journal")).toHaveValue("");
+    await page.locator("#space-journal").fill("Business-only note");
+    await daily.record("Personal reflection", "Completed the morning reflection");
 
     const initialCompass = (await (await page.request.get("/api/v1/spaces/" + businessId + "/compasses")).json())[0];
     const initialPlan = await (await page.request.get("/api/v1/spaces/" + businessId + "/planning-draft")).json();
@@ -57,11 +63,9 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
     const compassSettings = new SettingsPage(page);
     await compassSettings.replaceCompassDimension(1, "Service validation");
-    await planning.returnToday();
     await expect(page.locator(".compass-cell").first().getByText("Service validation", { exact: true })).toBeVisible();
     await expect(page.getByText("其他面向 · 網站及系統", { exact: true }), "Unselected dimensions retain daily history").toBeVisible();
     await compassSettings.replaceCompassDimension(1, "網站及系統");
-    await planning.returnToday();
     await expect(page.locator(".compass-cell").first().getByText("Prepare meeting notes", { exact: true }), "Reselecting a dimension restores its original action references").toBeVisible();
 
     const current = await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date);
@@ -76,11 +80,20 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(records.filter((record: { id: number }) => record.id === data.checkIns[0].executionId), "Check-in creates exactly one shared execution event").toHaveLength(1);
 
     const personal = await page.request.get("/api/v1/spaces/" + personalId + "/daily-entries/" + date);
-    expect((await personal.json()).journal).toBe("Personal reflection");
+    expect((await personal.json()).journal).toBe("Personal-only note");
+    expect((await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-entries/" + date)).json()).journal).toBe("Business-only note");
 
     const settings = new SettingsPage(page);
     const token = await settings.issueAssistantToken("Scenario assistant", "企業");
     const endpoint = new URL("/mcp", baseURL);
+    const sharedDate = "2027-01-04";
+    await daily.verifyPersonalDaily(sharedDate, endpoint.origin);
+    await daily.verifyRetiredDailyWrite(sharedDate, endpoint.origin, businessId);
+    await daily.verifyPersonalTimePlan(sharedDate, endpoint.origin, personalId, businessId);
+    expect((await request.get("/api/v1/personal/daily-entries/" + sharedDate)).status(), "Anonymous clients cannot read personal daily data").toBe(401);
+    for (const resource of ["daily-entries", "time-blocks", "daily-comparison"]) {
+        expect((await request.get("/api/v1/personal/" + resource + "/" + sharedDate, { headers: { Authorization: "Bearer " + token } })).status(), "Legacy single-space tokens cannot read personal resources").toBe(401);
+    }
     const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "anonymous", version: "1" } } };
     const headers = { Accept: "application/json, text/event-stream" };
     expect((await request.post(endpoint.href, { headers, data: init })).status(), "MCP must reject anonymous initialization").toBe(401);
@@ -280,15 +293,64 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         await objectiveEditor.close();
     }
 
+    const multiToken = await settings.issueMultiSpaceToken("Unified scheduling assistant", [
+        { space: "企業", permissions: ["正式規劃與目標", "每日核心安排、檢查點及恢復點", "安排每日 P 時間表"] },
+        { space: "個人", permissions: ["正式規劃與目標"] },
+    ], ["讀取統一時間表", "安排統一時間表", "天氣、心情與健康狀態"]);
+    const multi = new RemoteMCPClient(endpoint, multiToken);
+    try {
+        await multi.connect();
+        const available = await multi.tools();
+        expect(available).toContain("compass_update_personal_time_plan");
+        expect(available).not.toContain("compass_personal_daily_focus");
+        const authorizedSpaces = await multi.call("compass_spaces");
+        expect(authorizedSpaces.map((space: { id: number }) => space.id).sort()).toEqual([personalId, businessId].sort());
+        expect((await multi.call("compass_objectives", { spaceId: businessId })).goals.length).toBeGreaterThan(0);
+        expect((await multi.call("compass_objectives", { spaceId: personalId })).goals).toEqual([]);
+        await multi.expectRejected("compass_objectives", {}, "Compass API request failed");
+
+        const current = await multi.call("compass_personal_time_plan", { date: sharedDate });
+        expect(current.blocks.map((block: { title: string }) => block.title)).toEqual(["Business meeting", "Lunch"]);
+        expect(current.busy).toEqual([{ startMinute: 600, durationMinutes: 30 }]);
+        expect(JSON.stringify(current)).not.toContain("Personal reading");
+
+        const status = await multi.call("compass_personal_daily_summary", { date: sharedDate });
+        expect(status.value).toEqual({ weather: "晴朗", mood: "好", water: 3, exercise: true });
+        expect(status).not.toHaveProperty("sources");
+
+        const ownerBlocks = await (await page.request.get("/api/v1/personal/time-blocks/" + sharedDate)).json();
+        const privateBlock = ownerBlocks.find((block: { title: string }) => block.title === "Personal reading");
+        const businessBlock = current.blocks.find((block: { title: string }) => block.title === "Business meeting");
+        const { date: omittedDate, ...upsert } = { ...businessBlock, startMinute: 630 };
+        await multi.expectRejected("compass_update_personal_time_plan", { date: sharedDate, expected: current, upserts: [upsert], removeIds: [privateBlock.id] }, "Compass API returned HTTP 403");
+        expect(await multi.call("compass_personal_time_plan", { date: sharedDate })).toEqual(current);
+
+        const updated = await multi.call("compass_update_personal_time_plan", { date: sharedDate, expected: current, upserts: [upsert, { spaceId: null, title: "Buffer", startMinute: 780, durationMinutes: 30, objectiveId: null, executionId: null }], removeIds: [] });
+        expect(updated.blocks.find((block: { id: number }) => block.id === businessBlock.id).startMinute).toBe(630);
+        expect(updated.busy).toEqual(current.busy);
+        await multi.expectRejected("compass_update_personal_time_plan", { date: sharedDate, expected: current, upserts: [], removeIds: [] }, "Compass API returned HTTP 409");
+        const persisted = await (await page.request.get("/api/v1/personal/time-blocks/" + sharedDate)).json();
+        expect(persisted.find((block: { id: number }) => block.id === privateBlock.id)).toEqual(privateBlock);
+
+        const unauthorized = await request.get("/api/v1/personal/daily-entries/" + sharedDate, { headers: { Authorization: "Bearer " + multiToken } });
+        expect(unauthorized.status(), "Shared status grant cannot access full journal or migration sources").toBe(401);
+        await settings.revokeAssistantToken("Unified scheduling assistant");
+        expect((await request.get("/api/v1/personal/time-plan/" + sharedDate, { headers: { Authorization: "Bearer " + multiToken } })).status()).toBe(401);
+    } finally {
+        await multi.close();
+    }
+
+    await new ReviewPage(page).verifySharedAndSpaceReviews(switcher);
+
     const extraSpaces = ["Learning and research", "Long-term creative projects"];
     for (const name of extraSpaces) {
         await settings.createSpace(name);
     }
-    await switcher.verifyResponsive(["個人", "企業", ...extraSpaces], extraSpaces[1]);
     await planning.returnToday();
+    await switcher.verifyResponsive(["個人", "企業", ...extraSpaces], extraSpaces[1]);
     await expect(page.locator("#journal")).toHaveValue("Business reflection");
     await switcher.select("個人");
-    await expect(page.locator("#journal")).toHaveValue("Personal reflection");
+    await expect(page.locator("#journal")).toHaveValue("Business reflection");
 
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();

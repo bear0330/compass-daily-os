@@ -13,21 +13,21 @@ flowchart LR
     S --> D[(私人 SQLite)]
 ```
 
-Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請求驗證憑證，從憑證取得唯一空間與授權範圍，只註冊已授權的工具。工具透過內部 Durable Object fetch 呼叫現有 HTTP API，API 再驗證同一憑證及權限；不直接存取 SQLite。無需獨立 MCP 服務、資料庫、安裝程序或助理端 Node.js。
+Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請求驗證憑證，從憑證取得各空間與個人共用授權範圍，只註冊已授權的工具。工具透過內部 Durable Object fetch 呼叫現有 HTTP API，API 再驗證同一憑證及權限；不直接存取 SQLite。無需獨立 MCP 服務、資料庫、安裝程序或助理端 Node.js。
 
 ## 連線設定
 
-1. 登入 Compass Daily OS，在設定 → 外部助理建立憑證，選擇空間、所需權限與有效期限。
+1. 登入 Compass Daily OS，在設定 → 外部助理建立憑證，選擇各空間的所需權限、個人共用權限與有效期限。
 2. 在助理宿主設定 Remote MCP，傳輸方式選 Streamable HTTP。
 3. URL 使用 Compass Worker origin 加上 `/mcp`，HTTP Header 為 `Authorization: Bearer <TOKEN>`。Token 由宿主的安全憑證儲存提供，不放在 URL、公開設定檔或對話紀錄。
 
-憑證綁定單一空間；不須另外設定 Space ID。多空間使用各自的憑證及連線設定。撤銷或到期後，每次新請求都會拒絕。支援自訂 Bearer Header 的遠端 MCP Client 可使用此入口；僅支援 OAuth 授權流程的宿主需要另行整合 OAuth。權限細節見 [API_ACCESS.md](API_ACCESS.md)。
+單一憑證可明確授權多個空間。以 compass_spaces 查詢授權空間及其 ID；多空間憑證呼叫空間工具時必須傳入 spaceId，單一空間憑證可省略。共用工具不需要 spaceId。既有單空間憑證不自動擴權。撤銷或到期後，每次新請求都會拒絕。支援自訂 Bearer Header 的遠端 MCP Client 可使用此入口；僅支援 OAuth 授權流程的宿主需要另行整合 OAuth。權限細節見 [API_ACCESS.md](API_ACCESS.md)。
 
 ### 更新授權及工具清單
 
 工具清單由目前使用的 Token 授權範圍決定。啟用新的寫入能力須建立包含對應權限的新憑證，在助理宿主更新憑證並重新整理或重新連線，再確認工具清單包含所需工具。僅更改 URL 查詢參數不會增加既有 Token 權限；宿主若快取工具清單，依其重新整理機制處理。
 
-共享連接器可能讓其他獲授權的使用者透過同一憑證存取資料。個人與企業空間應分開授權；只在確有需要且宿主使用範圍適當時開放日記等私人內容，詳見 [API_ACCESS.md](API_ACCESS.md)。
+共享連接器可能讓其他獲授權的使用者透過同一憑證存取資料。個人與企業權限應分別設定；只在確有需要且宿主使用範圍適當時開放日記等私人內容，詳見 [API_ACCESS.md](API_ACCESS.md)。
 
 ## 工具使用情境
 
@@ -65,11 +65,23 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 
 工具只保存檢查時刻，不產生回報、執行紀錄或工時，也不改變核心目標、最低成果、期限或時間預算。助理須依成功回傳的 dueAt 更新自己的喚起排程；見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
-## 每日 P 時間表
+## 共用資料工具
+
+| 工具 | 使用方式 |
+| --- | --- |
+| compass_spaces | 取得可存取的空間 ID |
+| compass_personal_time_plan | 以 date 讀取統一時間表，回應 blocks 與不透明 busy 區間 |
+| compass_update_personal_time_plan | 以 date、expected、upserts、removeIds 原子更新授權行程 |
+| compass_personal_daily_summary | 以 date 讀取獨立授權的共用每日欄位 |
+| compass_personal_daily_focus | 以 date 讀取授權來源的核心承諾；以 hasPrivateFocus 與 needsResolution 表示不可見承諾及遷移衝突 |
+
+助理應先讀統一時間表及相關授權空間目標，再安排時間。expected 必須原樣帶回最近一次 compass_personal_time_plan 的 blocks 和 busy。upserts 每項含 spaceId（自由共用行程為 null，且兩個關聯 ID 都為 null），其他欄位沿用下方時間區塊格式。省略的區塊不變。未授權來源只顯示占用時間，不得猜測名稱或修改；操作未授權區塊回傳 403，快照過期回傳 409。寫入需要共用時間寫入權限，另對有來源的行程檢查來源與目的空間的寫入權限。更完整的權限界線由 [API_ACCESS.md](API_ACCESS.md) 維護。
+
+## 每日 P 時間表（指定空間）
 
 使用者另勾選「安排每日 P 時間表」及每日核心安排權限；讀取九宮格、目標及待辦還須授予對應的日記、規劃與執行資料權限。檢查點寫入權限與 P 時間表寫入權限獨立。
 
-助理先透過 `compass_time_blocks` 讀取完整時間表，再讀取已授權的九宮格、正式目標、待辦、核心成果和外部行事曆，自行安排優先次序。使用 `compass_update_time_plan`：
+指定空間工具供既有單空間工作流程使用。助理先透過 `compass_time_blocks` 讀取該空間的完整區塊清單，再讀取已授權的九宮格、正式目標、待辦、核心成果和外部行事曆，自行安排優先次序。使用 `compass_update_time_plan`：
 
 | 參數 | 語意 |
 | --- | --- |

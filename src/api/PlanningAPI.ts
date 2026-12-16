@@ -13,6 +13,7 @@ export class PlanningAPI {
 
         router.get(root, { summary: "List spaces", response: z.array(R.space) }, context => context.json(service.listSpaces()));
         router.post(root, { summary: "Create space", response: R.space, body: spaceInputSchema, status: 201 }, async context => context.json(service.createSpace(await context.req.json()), 201));
+        router.put(space, { summary: "Rename a management space", response: R.space, body: spaceInputSchema.pick({ name: true }) }, async context => context.json(service.renameSpace(id.parse(context.req.param("spaceId")), await context.req.json())));
         router.post(space + "/dimensions", { summary: "Create dimension", response: R.dimension, body: dimensionInputSchema, status: 201 }, async context => context.json(service.createDimension(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
         router.put(space + "/dimensions/:id", { summary: "Update dimension", response: R.dimension, body: dimensionInputSchema }, async context => context.json(service.updateDimension(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
         router.delete(space + "/dimensions/:id", { summary: "Archive dimension", response: R.identifier }, context => context.json(service.archiveDimension(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));

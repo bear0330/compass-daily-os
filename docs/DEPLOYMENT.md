@@ -28,7 +28,7 @@ flowchart TD
 
 ## 持續整合與部署
 
-GitHub Actions 是在 GitHub 執行專案建置與部署的服務。依 [DEVELOPMENT.md](DEVELOPMENT.md#開發階段與啟用條件) 的開發階段規定，目前 main 分支更新或手動執行 workflow 時，安裝依賴、完成建置後直接進入正式部署。部署工作設定十分鐘上限。正式測試階段啟用後，再加入測試關卡。
+GitHub Actions 是在 GitHub 執行專案建置與部署的服務。依 [DEVELOPMENT.md](DEVELOPMENT.md#開發階段與啟用條件)，正式測試階段先驗證 PR 最新 commit 的單元測試、建置及完整 Core Flow，再合併。main 分支更新或手動執行部署 workflow 時，安裝依賴、建置及部署。部署工作設定十分鐘上限；含資料遷移的版本另需可回復備份或 PITR 時點確認。
 
 在個人 Cloudflare 帳戶建立部署 API token，授權範圍限定該帳戶及必要的 Workers 編輯權限。於 GitHub Repository Settings → Secrets and variables → Actions 建立以下 Secrets：
 

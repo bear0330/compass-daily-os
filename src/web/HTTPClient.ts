@@ -1,3 +1,5 @@
+import type { PersonalDailyState, PersonalDailyUpdate } from "../shared/PersonalDailyContracts.ts";
+import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { ActionWorkInput, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
@@ -5,12 +7,9 @@ import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
-import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
-
+import type { Compass, CompassInput, DailyEntry } from "../shared/Contracts.ts";
 import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput, DailyFocusState } from "../shared/PlanningContracts.ts";
-
 import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
-
 import type { ResumeInput, ResumePoint, WorkState, WorkStateInput } from "../shared/FocusContracts.ts";
 
 export class HTTPError extends Error {
@@ -28,9 +27,11 @@ export class HTTPClient {
             body: body === undefined ? undefined : JSON.stringify(body),
         });
         const data = await response.json();
+
         if (!response.ok) {
             throw new HTTPError(response.status, data.message ?? "Request failed");
         }
+
         return data as T;
     }
 
@@ -62,12 +63,36 @@ export class HTTPClient {
         return this.request<Compass>(this.spacePath(spaceId, "compasses/" + id), "PUT", input);
     }
 
-    readDaily(spaceId: number, date: string) {
-        return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date));
+    readPersonalDaily(date: string) {
+        return this.request<PersonalDailyState>("/api/v1/personal/daily-entries/" + date);
     }
 
-    saveDaily(spaceId: number, date: string, value: DailyInput) {
-        return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date), "PUT", value);
+    listPersonalDays(from: string, to: string) {
+        return this.request<{ date: string }[]>("/api/v1/personal/daily-entries?" + new URLSearchParams({ from, to, limit: "366" }));
+    }
+
+    savePersonalDaily(date: string, value: PersonalDailyUpdate) {
+        return this.request<PersonalDailyState>("/api/v1/personal/daily-entries/" + date, "PUT", value);
+    }
+
+    listPersonalTimeBlocks(date: string) {
+        return this.request<PersonalTimeBlock[]>("/api/v1/personal/time-blocks/" + date);
+    }
+
+    savePersonalTimeBlock(date: string, value: PersonalTimeBlockInput, id?: number) {
+        return this.request<PersonalTimeBlock>("/api/v1/personal/time-blocks/" + date + (id === undefined ? "" : "/" + id), id === undefined ? "POST" : "PUT", value);
+    }
+
+    deletePersonalTimeBlock(date: string, id: number) {
+        return this.request<{ id: number }>("/api/v1/personal/time-blocks/" + date + "/" + id, "DELETE");
+    }
+
+    readPersonalComparison(date: string) {
+        return this.request<DailyComparison>("/api/v1/personal/daily-comparison/" + date);
+    }
+
+    readDaily(spaceId: number, date: string) {
+        return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date));
     }
 
     listDaily(spaceId: number, from: string, to: string) {
@@ -75,6 +100,10 @@ export class HTTPClient {
     }
     listSpaces() {
         return this.request<Space[]>("/api/v1/spaces");
+    }
+
+    renameSpace(spaceId: number, name: string) {
+        return this.request<Space>("/api/v1/spaces/" + spaceId, "PUT", { name });
     }
 
     createSpace(name: string, sourceDimensionId: number | null) {
@@ -124,6 +153,7 @@ export class HTTPClient {
     spacePath(spaceId: number, resource: string) {
         return "/api/v1/spaces/" + spaceId + "/" + resource;
     }
+
     readDailyComparison(spaceId: number, date: string) {
         return this.request<DailyComparison>(this.spacePath(spaceId, "daily-comparison/" + date));
     }
@@ -138,6 +168,10 @@ export class HTTPClient {
 
     deleteTimeBlock(spaceId: number, date: string, id: number) {
         return this.request<{ id: number }>(this.spacePath(spaceId, "time-blocks/" + date + "/" + id), "DELETE");
+    }
+
+    resolvePersonalFocus(date: string, focusId: number, expectedIds: number[]) {
+        return this.request<{ id: number }>("/api/v1/personal/daily-focus/" + date, "PUT", { focusId, expectedIds });
     }
 
     readFocus(spaceId: number, date: string) {
@@ -265,16 +299,21 @@ export class HTTPClient {
     saveSpaceFields(spaceId: number, input: FieldAssignment[]) {
         return this.request<FieldAssignment[]>(this.spacePath(spaceId, "custom-fields"), "PUT", input);
     }
-    readReview(spaceId: number, period: ReviewPeriod, date: string) {
-        return this.request<ReviewSummary>(this.spacePath(spaceId, "period-reviews") + "?" + new URLSearchParams({ period: String(period), date }));
+
+    private reviewPath(spaceId: number | null, resource: string) {
+        return spaceId === null ? "/api/v1/personal/" + resource : this.spacePath(spaceId, resource);
     }
 
-    saveReview(spaceId: number, input: ReviewInput) {
-        return this.request<ReviewNote>(this.spacePath(spaceId, "period-reviews"), "PUT", input);
+    readReview(spaceId: number | null, period: ReviewPeriod, date: string) {
+        return this.request<ReviewSummary>(this.reviewPath(spaceId, "period-reviews") + "?" + new URLSearchParams({ period: String(period), date }));
     }
 
-    exportSpace(spaceId: number, period: ReviewPeriod, date: string) {
-        return this.request<unknown>(this.spacePath(spaceId, "exports") + "?" + new URLSearchParams({ period: String(period), date }));
+    saveReview(spaceId: number | null, input: ReviewInput) {
+        return this.request<ReviewNote>(this.reviewPath(spaceId, "period-reviews"), "PUT", input);
+    }
+
+    exportSpace(spaceId: number | null, period: ReviewPeriod, date: string) {
+        return this.request<unknown>(this.reviewPath(spaceId, "exports") + "?" + new URLSearchParams({ period: String(period), date }));
     }
     listAccessTokens() {
         return this.request<AccessTokenInfo[]>("/api/v1/access-tokens");

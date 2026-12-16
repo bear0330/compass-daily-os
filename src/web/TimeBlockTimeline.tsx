@@ -1,5 +1,5 @@
 import type { DragEvent, MouseEvent } from "react";
-import { DAY_PLAN_STEP, type TimeBlock } from "../shared/TimeBlockContracts.ts";
+import { DAY_PLAN_STEP, type PersonalTimeBlock } from "../shared/TimeBlockContracts.ts";
 import { TimeBlockLayout } from "./TimeBlockLayout.ts";
 
 export type TimeBlockDrag = { kind: "source"; key: string } | { kind: "block"; id: number; offset: number };
@@ -11,9 +11,9 @@ export function writeTimeBlockDrag(event: DragEvent, value: TimeBlockDrag) {
     event.dataTransfer.setData("text/plain", value.kind === "source" ? value.key : String(value.id));
 }
 
-export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, onDrop }: {
-    blocks: TimeBlock[]; editable?: boolean; onSlot?: (minute: number) => void;
-    onBlock?: (block: TimeBlock) => void; onDrop?: (value: TimeBlockDrag, minute: number) => void;
+export function TimeBlockTimeline({ blocks, spaceNames, editable = false, onSlot, onBlock, onDrop }: {
+    blocks: PersonalTimeBlock[]; spaceNames: Map<number, string>; editable?: boolean; onSlot?: (minute: number) => void;
+    onBlock?: (block: PersonalTimeBlock) => void; onDrop?: (value: TimeBlockDrag, minute: number) => void;
 }) {
     const layout = TimeBlockLayout.placements(blocks);
     const axis = new TimeBlockLayout(blocks, editable);
@@ -53,7 +53,7 @@ export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, o
                 onClick={event => { event.stopPropagation(); onBlock?.(block); }}
                 style={{ top: axis.position(block.startMinute), height: axis.heightBetween(block.startMinute, block.startMinute + block.durationMinutes), left: lane / layout.lanes * 100 + "%", width: 100 / layout.lanes + "%" }}>
                 <strong>{block.title}</strong>
-                <small>{TimeBlockLayout.format(block.startMinute)}–{TimeBlockLayout.format(block.startMinute + block.durationMinutes)}</small>
+                <small>{TimeBlockLayout.format(block.startMinute)}–{TimeBlockLayout.format(block.startMinute + block.durationMinutes)} · {block.spaceId === null ? "共用" : spaceNames.get(block.spaceId)}</small>
             </button>)}
         </div>
     </div>;

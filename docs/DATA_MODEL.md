@@ -42,10 +42,12 @@ erDiagram
 | --- | --- |
 | compass | space_id、羅盤名稱、排序、封存狀態 |
 | compass_item | compass_id、dimension_id、選填 position（1–9 為主要面向，null 為未選入）；每羅盤面向及有效格位唯一 |
-| daily_entry | space_id、日期（空間內唯一）、日記文字、天氣、心情、飲水及運動狀態 |
+| personal_daily | 日期唯一、revision、共用每日欄位 JSON、待整理欄位 JSON |
+| personal_daily_source | personal_daily_id、原 daily_entry ID（唯一）、原空間 ID 與名稱、原共用欄位快照 |
+| daily_entry | space_id、日期（空間內唯一）、空間日記與目標；保留改版前生活狀態欄位作為歷史資料 |
 | compass_entry | daily_entry_id、compass_item_id、文字 |
-| success_entry | daily_entry_id、成功事項、選填點數 |
-| pdca_entry | daily_entry_id、P/D/C/A 階段、內容、選填 ERRC |
+| success_entry | 改版前的空間成功事項與點數，原值保留；當日共用成功事項由 personal_daily 保存 |
+| pdca_entry | 改版前的空間 PDCA 原值；當日共用四階段由 personal_daily 保存 |
 | action_item | 選填 daily_entry_id、計畫中的自由行動、狀態；實際執行事件依執行記錄模型保存 |
 | period_review | space_id、週期類型、開始日、結束日、檢討文字 |
 | daily_entry_objective | daily_entry_id、objective_id |
@@ -54,6 +56,12 @@ erDiagram
 | schema_migration | migration 版本（唯一）、套用時間 |
 
 每張表皆遵循前述獨立自增 ID 規則。關聯依使用情境逐步建立，避免空目標或空指標造成假資料。新增關聯種類時採具外鍵的明確關聯表，維持參照完整性。刪除關聯只解除關係；有歷史引用的羅盤項目、目標及指標採封存，保留資料。
+
+## 個人每日資料與遷移
+
+personal_daily 是目前個人每日狀態的唯一寫入來源。共用日記儲存帶 expectedRevision，並可同交易提交各空間的原值與新筆記／羅盤文字；衝突拒絕整批寫入。原空間每日紀錄的讀取保留給既有助理及空間匯出，不代表目前共用狀態；整份空間日記的舊寫入入口退役。
+
+migration 17 將每個日期的舊空間資料匯入個人紀錄：完全一致的欄位自動合併，不同值標記待整理，原快照及來源保留。由擁有者逐欄選擇起始值、編輯並明確儲存後解除衝突，快照不刪除。migration 18 讓 time_block.space_id 可為 null，保留已存在的區塊 ID 及來源；原重疊行程不去重。migration 19 增加個別空間授權與個人共用授權，舊憑證只保有既有範圍。migration 20 增加個人整體回顧表。各 migration 使用版本記錄與 SQLite 交易，重啟不重複匯入。正式切換前的回復方案見 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ## 目標規劃資料模型
 
@@ -174,7 +182,7 @@ erDiagram
 | check_in | daily_focus_id、選填 checkpoint_id、execution_record_id（唯一）、卡點、下一步、可行性、選填完成比例；實際成果與時間由 execution_record 保存 |
 | resume_point | objective_id、選填 daily_focus_id、目前狀態、卡點、下一個動作、選填背景參照、等待原因、預計恢復時間、建立時間、選填恢復時間 |
 
-各表遵循[資料表慣例](#資料表慣例)。每空間每日期最多一筆現行核心安排；更換核心或修改承諾時保留先前安排與變更理由，原安排的檢查點及回報仍可查詢。單純記錄實際進度不建立正式規劃版本。目標期限與標籤隨 objective_state 版本保存。
+各表遵循[資料表慣例](#資料表慣例)。新操作跨空間每日期最多一筆現行核心安排；舊資料多筆現行承諾由擁有者明確整理；更換核心或修改承諾時保留先前安排與變更理由，原安排的檢查點及回報仍可查詢。單純記錄實際進度不建立正式規劃版本。目標期限與標籤隨 objective_state 版本保存。
 
 檢查時刻採 UTC 時戳並依業務時區顯示；每筆檢查點具有穩定 ID 和待回報、已回報或取消狀態，逾期由時刻及狀態推導。更新下一次檢查時保留歷史，已取消或已回報的檢查點不重複觸發。完成回報、更新檢查點、建立下一次檢查及實際事件保存採同一交易。助理可查詢現行安排、已到期檢查點及其回報。時間預算以分鐘保存；execution_record 增加選填 human_effort_minutes（實際人類投入），可後續擴充獨立計時資料，避免與量測數值及經過時間混淆。
 
@@ -210,7 +218,8 @@ erDiagram
 | 表名 | 主要欄位與責任 |
 | --- | --- |
 | period_review | space_id、period、start_date、end_date、reflection、improvement、updated_at；空間、週期與起日唯一 |
-| access_token | space_id、name、digest（唯一 SHA-256 雜湊）、scopes、created_at、expires_at、revoked_at |
+| personal_period_review | period、start_date、end_date、reflection、improvement、updated_at；週期與起日唯一 |
+| access_token | name、digest（唯一 SHA-256 雜湊）、grants（空間 ID 與權限集合）、personal_scopes、created_at、expires_at、revoked_at；舊 space_id/scopes 供遷移前憑證與歷史關聯 |
 
 回顧的文字獨立儲存，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 計算。機器憑證的權限與有效性規則見 [API_ACCESS.md](API_ACCESS.md)。兩表使用獨立自動遞增 ID；匯出資料排除憑證及認證表。
 
@@ -218,7 +227,7 @@ erDiagram
 
 ## 每日時間配置
 
-`time_block` 具有獨立自動遞增 ID，包含 space_id、business_date、title、start_minute、duration_minutes、選填 objective_id 與 execution_id，並依空間、日期、開始分鐘建立索引。兩項選填關聯採外鍵 ON DELETE SET NULL，保留行程文字與時間。產品操作及時間語意見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)。
+`time_block` 具有獨立自動遞增 ID，包含選填 space_id、business_date、title、start_minute、duration_minutes、選填 objective_id 與 execution_id，並依空間、日期、開始分鐘及全日日期建立索引。無空間行程不得關聯目標或執行記錄；有關聯時必須屬同一來源空間。兩項選填關聯採外鍵 ON DELETE SET NULL，保留行程文字與時間。產品操作及時間語意見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)。
 
 每日行動的狀態歷史由 `execution_work_state` 保存 execution_record_id、status、note、next_action、reference、created_at；最新 ID 為現行狀態。`action_continuation` 保存 space_id、source_date、target_date、source_kind、source_id、execution_record_id，空間、來源與目標日期組合唯一，指向今日的執行記錄。兩表均具獨立自動遞增 ID。跨日操作語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。
 

@@ -1,5 +1,5 @@
 import type { GoalUpdate } from "../shared/PlanningContracts.ts";
-import type { TimePlanUpdate } from "../shared/TimeBlockContracts.ts";
+import type { TimePlanUpdate, PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
@@ -28,23 +28,35 @@ export class CompassAPIClient {
     }
 
     canAccess(resource: string, method: "GET" | "PUT" = "GET") {
-        return AccessPolicy.allows(this.request(resource, {}, method), this.identity.spaceId, this.identity.scopes);
+        return this.identity.grants.some(grant => AccessPolicy.authorize(this.request(resource, {}, method, undefined, grant.spaceId), this.identity) !== null);
     }
 
-    read(resource: string, query: Query = {}) {
-        return this.send(this.request(resource, query));
+    canAccessPersonal(resource: string, method: "GET" | "PUT" = "GET") {
+        return AccessPolicy.authorize(this.personalRequest(resource, method), this.identity) !== null;
     }
 
-    updateGoal(objectiveId: number, input: GoalUpdate) {
-        return this.send(this.request("objectives/" + objectiveId, {}, "PUT", input));
+    readPersonal(resource: string) {
+        return this.send(this.personalRequest(resource));
     }
 
-    scheduleCheckpoint(date: string, input: CheckpointScheduleInput) {
-        return this.send(this.request("daily-focus/" + date + "/checkpoint", {}, "PUT", input));
+    updatePersonalPlan(date: string, input: PersonalTimePlanUpdate) {
+        return this.send(this.personalRequest("time-plan/" + date, "PUT", input));
     }
 
-    updateTimePlan(date: string, input: TimePlanUpdate) {
-        return this.send(this.request("time-blocks/" + date, {}, "PUT", input));
+    read(resource: string, query: Query = {}, spaceId?: number) {
+        return this.send(this.request(resource, query, "GET", undefined, spaceId));
+    }
+
+    updateGoal(objectiveId: number, input: GoalUpdate, spaceId?: number) {
+        return this.send(this.request("objectives/" + objectiveId, {}, "PUT", input, spaceId));
+    }
+
+    scheduleCheckpoint(date: string, input: CheckpointScheduleInput, spaceId?: number) {
+        return this.send(this.request("daily-focus/" + date + "/checkpoint", {}, "PUT", input, spaceId));
+    }
+
+    updateTimePlan(date: string, input: TimePlanUpdate, spaceId?: number) {
+        return this.send(this.request("time-blocks/" + date, {}, "PUT", input, spaceId));
     }
 
     private async send(request: Request) {
@@ -56,8 +68,21 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate) {
-        const url = new URL("/api/v1/spaces/" + this.identity.spaceId + "/" + resource, this.origin);
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate, spaceId?: number) {
+        const selected = spaceId ?? (this.identity.grants.length === 1 ? this.identity.grants[0].spaceId : undefined);
+        if (selected === undefined) {
+            throw new Error("Specify spaceId for a multi-space credential");
+        }
+
+        return this.buildRequest("/api/v1/spaces/" + selected + "/" + resource, query, method, body);
+    }
+
+    private personalRequest(resource: string, method: "GET" | "PUT" = "GET", body?: PersonalTimePlanUpdate) {
+        return this.buildRequest("/api/v1/personal/" + resource, {}, method, body);
+    }
+
+    private buildRequest(path: string, query: Query, method: "GET" | "PUT", body?: unknown) {
+        const url = new URL(path, this.origin);
         for (const [name, value] of Object.entries(query)) {
             if (value !== undefined) {
                 url.searchParams.set(name, String(value));

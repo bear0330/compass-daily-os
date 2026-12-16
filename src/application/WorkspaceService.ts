@@ -1,11 +1,10 @@
 import { DailyEntry } from "../domain/DailyEntry.ts";
-import { compassSchema, dailySchema, dateSchema, type Compass, type CompassInput, type DailyInput, type DailyEntry as DailyEntryData } from "../shared/Contracts.ts";
+import { compassSchema, dateSchema, type Compass, type CompassInput, type DailyEntry as DailyEntryData } from "../shared/Contracts.ts";
 
 export interface WorkspaceRepository {
     listCompasses(spaceId: number): Compass[];
     updateCompass(spaceId: number, id: number, value: CompassInput): Compass;
     readDaily(spaceId: number, date: string): DailyEntryData | undefined;
-    saveDaily(spaceId: number, date: string, value: DailyInput): DailyEntryData;
     listDaily(spaceId: number, from: string, to: string, limit: number): { id: number; date: string }[];
 }
 
@@ -23,10 +22,6 @@ export class WorkspaceService {
     readDaily(spaceId: number, date: string) {
         const validDate = dateSchema.parse(date);
         return this.repository.readDaily(spaceId, validDate) ?? DailyEntry.createEmpty(validDate);
-    }
-
-    saveDaily(spaceId: number, date: string, value: unknown) {
-        return this.repository.saveDaily(spaceId, dateSchema.parse(date), dailySchema.parse(value));
     }
 
     listDaily(spaceId: number, from: string, to: string, limit: number) {

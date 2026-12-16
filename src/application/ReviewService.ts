@@ -1,3 +1,4 @@
+import type { PersonalDailyService } from "./PersonalDailyService.ts";
 import type { TimeBlockService } from "./TimeBlockService.ts";
 import { Completion, EvaluationPeriod } from "../shared/ExecutionContracts.ts";
 import { reviewInputSchema, type ReviewPeriod, type ReviewSummary } from "../shared/ReviewContracts.ts";
@@ -20,6 +21,7 @@ export class ReviewService {
         private readonly focus: FocusService,
         private readonly customFields: CustomFieldService,
         private readonly timeBlocks: TimeBlockService,
+        private readonly personalDaily: PersonalDailyService,
     ) {}
 
     summary(spaceId: number, period: ReviewPeriod, date: string): ReviewSummary {
@@ -71,7 +73,32 @@ export class ReviewService {
         };
     }
 
-    save(spaceId: number, input: unknown) {
+    summaryPersonal(period: ReviewPeriod, date: string): ReviewSummary {
+        const [from, to] = ReviewCalendar.bounds(period, date);
+        const spaces = this.planning.listSpaces();
+        const summaries = spaces.map(space => ({ space, summary: this.summary(space.id, period, date) }));
+        const goals = summaries.flatMap(({ space, summary }) => summary.goals.map(goal => ({ ...goal, spaceId: space.id, spaceName: space.name })));
+        const records = summaries.flatMap(({ space, summary }) => summary.records.map(record => ({ ...record, spaceId: space.id, spaceName: space.name })));
+        const measured = records.filter(record => record.effortMinutes !== null);
+        const recordedDays = this.personalDaily.list(from, PlanningCalendar.addDays(to, 1), 366).length;
+
+        return { period, from, to, note: this.repository.read(null, period, from), recordedDays,
+            completedEvents: records.filter(record => record.completion === Completion.Done).length,
+            recordedEvents: records.length, effortMinutes: measured.length ? measured.reduce((sum, record) => sum + record.effortMinutes!, 0) : null,
+            goals, records };
+    }
+
+    exportPersonal(period: ReviewPeriod, date: string) {
+        const [from, to] = ReviewCalendar.bounds(period, date);
+        const days = this.personalDaily.list(from, PlanningCalendar.addDays(to, 1), 366);
+        return { formatVersion: 2, exportedAt: new Date().toISOString(), from, to,
+            days: days.map(({ date: day }) => ({ ...this.personalDaily.read(day), timeBlocks: this.timeBlocks.listPersonal(day) })),
+            reviews: this.repository.list(null, from, to),
+            spaces: this.planning.listSpaces().map(space => this.exportSpace(space.id, period, date)),
+        };
+    }
+
+    save(spaceId: number | null, input: unknown) {
         const value = reviewInputSchema.parse(input);
         const [from, to] = ReviewCalendar.bounds(value.period, value.date);
         return this.repository.save(spaceId, value, from, to);

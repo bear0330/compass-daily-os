@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SettingsIcon } from "./SettingsIcon.tsx";
 import type { Compass } from "../shared/Contracts.ts";
 import type { PlanningState, Space } from "../shared/PlanningContracts.ts";
 import type { FieldSet } from "../shared/CustomFieldContracts.ts";
@@ -35,9 +36,37 @@ const labels = {
     [SettingSection.Integrations]: "外部助理",
 };
 
-export function SettingsPage({ client, spaces, space, compasses, onCreated, onCompassSaved, onLogout }: {
-    client: HTTPClient; spaces: Space[]; space: Space; compasses: Compass[];
-    onCreated: (value: Space) => void; onCompassSaved: (value: Compass) => void; onLogout: () => void;
+function SpaceProfile({ client, space, onRenamed }: { client: HTTPClient; space: Space; onRenamed: (space: Space) => void }) {
+    const [name, setName] = useState(space.name);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function save() {
+        setBusy(true);
+        setError("");
+        try {
+            const updated = await client.renameSpace(space.id, name);
+            setName(updated.name);
+            onRenamed(updated);
+        } catch (reason) {
+            console.error("Space rename failed", reason);
+            setError("未能修改空間名稱");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return <fieldset disabled={busy}>
+        <label className="field">空間名稱<input value={name} onChange={event => setName(event.target.value)}/></label>
+        {error && <Notice error>{error}</Notice>}
+        <button type="button" disabled={!name.trim() || name === space.name} onClick={save}>儲存名稱</button>
+    </fieldset>;
+}
+
+export function SettingsPage({ client, spaces, space, compasses, local = false, onCreated, onCompassSaved, onLogout, onConfigure, onRenamed }: {
+    client: HTTPClient; spaces: Space[]; space: Space; compasses: Compass[]; local?: boolean;
+    onCreated?: (value: Space) => void; onCompassSaved?: (value: Compass) => void; onLogout?: () => void;
+    onConfigure?: (spaceId: number) => void; onRenamed?: (value: Space) => void;
 }) {
     const [section, setSection] = useState(SettingSection.Spaces);
     const [state, setState] = useState<PlanningState>();
@@ -45,6 +74,10 @@ export function SettingsPage({ client, spaces, space, compasses, onCreated, onCo
     const [error, setError] = useState("");
 
     useEffect(() => {
+        if (!local) {
+            return;
+        }
+
         let active = true;
         Promise.all([client.readPlanning(space.id), client.listFieldSets()]).then(([plan, sets]) => {
             if (active) {
@@ -60,25 +93,27 @@ export function SettingsPage({ client, spaces, space, compasses, onCreated, onCo
         });
 
         return () => { active = false; };
-    }, [client, space.id]);
+    }, [client, space.id, local]);
+
+    const sections = local ? [SettingSection.Spaces, SettingSection.Dimensions, SettingSection.Compasses, SettingSection.Fields, SettingSection.Metrics] : [SettingSection.Spaces, SettingSection.Appearance, SettingSection.Account, SettingSection.Integrations];
 
     return <div className="settings-layout">
         <aside className="settings-menu" aria-label="設定分類">
-            {Object.entries(labels).map(([key, label]) => <button type="button" key={key} aria-current={section === Number(key) ? "page" : undefined} onClick={() => setSection(Number(key) as SettingSection)}>{label}</button>)}
+            {sections.map(item => <button type="button" key={item} aria-current={section === item ? "page" : undefined} onClick={() => setSection(item)}>{labels[item]}</button>)}
         </aside>
         <div className="settings-content">
             <h2>{labels[section]}</h2>
             {error && <Notice error>{error}</Notice>}
-            {section === SettingSection.Spaces && <>
-                <ul className="settings-list">{spaces.map(item => <li key={item.id}><strong>{item.name}</strong>{item.id === space.id && <span className="muted">目前空間</span>}</li>)}</ul>
-                <SpaceCreation client={client} space={space} onCreated={onCreated}/>
-            </>}
+            {section === SettingSection.Spaces && (local ? <SpaceProfile client={client} space={space} onRenamed={onRenamed!}/> : <>
+                <ul className="settings-list">{spaces.map(item => <li key={item.id}><strong>{item.name}</strong><button type="button" className="settings-trigger" aria-label={"設定空間：" + item.name} title={"設定 " + item.name} onClick={() => onConfigure!(item.id)}><SettingsIcon/></button></li>)}</ul>
+                <SpaceCreation client={client} space={space} onCreated={onCreated!}/>
+            </>)}
             {section === SettingSection.Dimensions && state && <SpaceSettings client={client} space={space} state={state} onChange={setState}/>}
-            {section === SettingSection.Compasses && state && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} dimensions={state.dimensions} client={client} spaceId={space.id} onSaved={onCompassSaved}/>)}
+            {section === SettingSection.Compasses && state && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} dimensions={state.dimensions} client={client} spaceId={space.id} onSaved={onCompassSaved!}/>)}
             {section === SettingSection.Fields && definitions && <CustomFieldSettings client={client} spaceId={space.id} definitions={definitions} onDefinitions={setDefinitions}/>}
             {section === SettingSection.Metrics && <MetricSettings client={client} spaceId={space.id}/>}
             {section === SettingSection.Appearance && <section className="section settings-form"><ThemePicker/><p className="muted">主題偏好保存在這個瀏覽器。</p></section>}
-            {section === SettingSection.Account && <AccountSettings client={client} onLogout={onLogout}/>}
+            {section === SettingSection.Account && <AccountSettings client={client} onLogout={onLogout!}/>}
             {section === SettingSection.Integrations && <AccessPanel client={client} spaces={spaces}/>}
         </div>
     </div>;

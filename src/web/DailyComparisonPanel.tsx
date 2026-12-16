@@ -45,8 +45,8 @@ function EvidenceList({ items }: { items: DailyComparisonEvidence[] }) {
     </li>)}</ul>;
 }
 
-export function DailyComparisonPanel({ client, spaceId, date, revision, notes, onNotes }: {
-    client: HTTPClient; spaceId: number; date: string; revision: number; notes: string; onNotes: (value: string) => void;
+export function DailyComparisonPanel({ client, date, revision, notes, onNotes }: {
+    client: HTTPClient; date: string; revision: number; notes: string; onNotes: (value: string) => void;
 }) {
     const [comparison, setComparison] = useState<DailyComparison>();
     const [error, setError] = useState("");
@@ -54,7 +54,7 @@ export function DailyComparisonPanel({ client, spaceId, date, revision, notes, o
 
     useEffect(() => {
         let active = true;
-        client.readDailyComparison(spaceId, date).then(value => {
+        client.readPersonalComparison(date).then(value => {
             if (active) {
                 setComparison(value);
                 setError("");
@@ -67,7 +67,7 @@ export function DailyComparisonPanel({ client, spaceId, date, revision, notes, o
         });
 
         return () => { active = false; };
-    }, [client, spaceId, date, revision, reload]);
+    }, [client, date, revision, reload]);
 
     const pending = comparison?.pending ?? [];
 

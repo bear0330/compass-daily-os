@@ -69,6 +69,15 @@ export class SQLitePlanningRepository implements PlanningRepository {
         });
     }
 
+    renameSpace(spaceId: number, name: string) {
+        const row = this.sql.exec<Space>("UPDATE space SET name=? WHERE id=? RETURNING id,name,source_dimension_id AS sourceDimensionId", name, spaceId).toArray()[0];
+        if (!row) {
+            throw new RangeError("Space not found");
+        }
+
+        return row;
+    }
+
     private readDimensions(spaceId: number) {
         return this.sql.exec<{ id: number; name: string; archived: number; position: number }>("SELECT id,name,archived,position FROM dimension WHERE space_id=? ORDER BY position,id", spaceId).toArray().map(row => ({ ...row, archived: Boolean(row.archived) }));
     }

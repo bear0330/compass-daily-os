@@ -5,7 +5,7 @@ import { compassResponseSchema, dailySchema } from "../shared/Contracts.ts";
 import { goalSchema, draftSchema, dimensionInputSchema, labelInputSchema, spaceInputSchema, focusSchema, checkInSchema } from "../shared/PlanningContracts.ts";
 import { metricInputSchema, executionInputSchema, targetSchema, AchievementStatus, compassGoalInputSchema, compassExecutionSchema } from "../shared/ExecutionContracts.ts";
 import { checkpointSchema, resumeInputSchema, workStateSchema } from "../shared/FocusContracts.ts";
-import { accessInputSchema } from "../shared/AccessContracts.ts";
+import { accessGrantsSchema } from "../shared/AccessContracts.ts";
 import { assignmentsSchema, fieldSetSchema } from "../shared/CustomFieldContracts.ts";
 import { reviewInputSchema } from "../shared/ReviewContracts.ts";
 
@@ -39,9 +39,9 @@ export class APIResponses {
     static readonly review = z.object({
         period: reviewInputSchema.shape.period, from: this.date, to: this.date, note: this.reviewNote.nullable(),
         recordedDays: z.number().int(), completedEvents: z.number().int(), recordedEvents: z.number().int(), effortMinutes: z.number().nullable(),
-        goals: z.array(z.object({ goal: this.goal, achievements: z.array(this.achievement) })), records: z.array(this.execution),
+        goals: z.array(z.object({ goal: this.goal, achievements: z.array(this.achievement), spaceId: this.id.optional(), spaceName: z.string().optional() })), records: z.array(this.execution.extend({ spaceId: this.id.optional(), spaceName: z.string().optional() })),
     });
-    static readonly token = accessInputSchema.omit({ validDays: true }).extend({ id: this.id, createdAt: this.timestamp, expiresAt: this.timestamp, revokedAt: this.timestamp.nullable() });
+    static readonly token = accessGrantsSchema.extend({ legacy: z.boolean(), id: this.id, createdAt: this.timestamp, expiresAt: this.timestamp, revokedAt: this.timestamp.nullable() });
     static readonly issuedToken = this.token.extend({ token: z.string() });
     static readonly spaceExport = z.object({
         formatVersion: z.number().int(), exportedAt: this.timestamp, space: this.space, from: this.date, to: this.date,

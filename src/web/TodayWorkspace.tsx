@@ -1,0 +1,52 @@
+import { useEffect } from "react";
+import type { Space } from "../shared/PlanningContracts.ts";
+import { HTTPClient } from "./HTTPClient.ts";
+import { usePersonalWorkday } from "./usePersonalWorkday.ts";
+import { DailyEditor } from "./DailyEditor.tsx";
+import { DailyStatus } from "./StatusIcons.tsx";
+import { Notice } from "./Fields.tsx";
+import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
+import { PersonalDailyReview, PersonalDailySources } from "./PersonalDailyReview.tsx";
+
+export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number;
+    onSelectSpace: (id: number) => void; onSettings: () => void; onChangeDate: (date: string) => void;
+    onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
+}) {
+    const workday = usePersonalWorkday(client, date, spaces, settingsRevision);
+    const { day, compasses, dirty, busy } = workday;
+    const current = day?.spaces.get(spaceId);
+    const blocked = !!day?.state.conflictFields.length && !day.resolved;
+    const ready = !!day && !!current && compasses.size === spaces.length && !workday.loadError;
+
+    useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+    useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+
+    return <>
+        <div className="page-heading">
+            <div><p className="workspace-eyebrow">個人管理</p><h1>今日工作台</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
+            <div className="day-actions"><label className="field date-field">日期<input id="entry-date" type="date" value={date} disabled={busy} onChange={event => onChangeDate(event.target.value)}/></label>
+                <button type="button" className="primary" disabled={busy || !dirty || blocked || !ready} onClick={workday.save}>{busy ? "儲存中…" : "儲存"}</button>
+            </div>
+        </div>
+        {workday.message && <Notice error={workday.error}>{workday.message}</Notice>}
+        {workday.loadError && <><Notice error>{workday.loadError}</Notice><button type="button" onClick={workday.reload}>重新讀取</button></>}
+        {!ready && !workday.loadError && <Notice>正在讀取今日工作台…</Notice>}
+        {ready && <>
+            <section aria-label="個人共用"><p className="workspace-eyebrow">個人共用</p><DailyStatus value={day.value} disabled={busy || blocked} onChange={value => workday.update({ ...day.value, ...value })}/></section>
+            {blocked && <PersonalDailyReview key={day.state.revision} state={day.state} value={day.value} onResolve={workday.resolve}/>}
+            <div className="daily-entry">
+                <fieldset disabled={busy || blocked}>
+                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision}
+                        value={day.value} spaceValue={current.value} compasses={compasses.get(spaceId)!} allCompasses={compasses}
+                        spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
+                        onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>
+                </fieldset>
+                <PersonalDailySources state={day.state}/>
+                <div className="savebar"><span className="muted">{blocked ? "請先整理原有紀錄" : dirty ? "有未儲存的變更" : day.state.revision ? "已儲存" : "尚未建立今日紀錄"}</span>
+                    <button className="primary" id="save-daily" type="button" onClick={workday.save} disabled={busy || blocked}>{busy ? "儲存中…" : "儲存今日紀錄"}</button>
+                </div>
+            </div>
+        </>}
+    </>;
+}

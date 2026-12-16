@@ -1,8 +1,12 @@
+import { PersonalDailyAPI } from "./PersonalDailyAPI.ts";
+import { PersonalDailyConflict } from "../domain/PersonalDailyConflict.ts";
+import type { PersonalDailyService } from "../application/PersonalDailyService.ts";
+import { PersonalTimeForbidden } from "../domain/PersonalTimeForbidden.ts";
 import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
-import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
+import type { AuthorizedAccess } from "../shared/AccessContracts.ts";
 import { DailyComparisonAPI } from "./DailyComparisonAPI.ts";
 import type { DailyComparisonService } from "../application/DailyComparisonService.ts";
 import { TimeBlockAPI } from "./TimeBlockAPI.ts";
@@ -10,7 +14,7 @@ import type { TimeBlockService } from "../application/TimeBlockService.ts";
 import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
-import { compassSchema, dailySchema } from "../shared/Contracts.ts";
+import { compassSchema } from "../shared/Contracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessAPI } from "./AccessAPI.ts";
 import type { AccessService } from "../application/AccessService.ts";
@@ -31,14 +35,14 @@ import type { FocusService } from "../application/FocusService.ts";
 
 declare module "hono" {
     interface ContextVariableMap {
-        assistantToken: AccessTokenInfo | null;
+        assistantToken: AuthorizedAccess | null;
     }
 }
 
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService, comparison: DailyComparisonService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService, comparison: DailyComparisonService, personalDaily: PersonalDailyService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -84,8 +88,6 @@ export class WorkspaceAPI {
         routes.put(spacePath + "/compasses/:id", { summary: "Update compass", response: R.compass, body: compassSchema }, async context => context.json(
             service.updateCompass(spaceIdSchema.parse(context.req.param("spaceId")), z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
         routes.get(spacePath + "/daily-entries/:date", { summary: "Read daily entry", response: R.daily }, context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
-        routes.put(spacePath + "/daily-entries/:date", { summary: "Save daily entry", response: R.daily, body: dailySchema }, async context => context.json(
-            service.saveDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
         routes.get(spacePath + "/daily-entries", { summary: "List daily entries (exclusive end date)", response: z.array(R.dailyIndex), query: APIQueries.daily }, context => {
             const query = APIQueries.daily.parse(context.req.query());
             return context.json(service.listDaily(spaceIdSchema.parse(context.req.param("spaceId")), query.from, query.to, query.limit));
@@ -99,6 +101,7 @@ export class WorkspaceAPI {
         AccessAPI.register(routes, access);
         TimeBlockAPI.register(routes, timeBlocks);
         DailyComparisonAPI.register(routes, comparison);
+        PersonalDailyAPI.register(routes, personalDaily, timeBlocks, comparison, planning, focus);
 
         this.router.get("/api/openapi.json", context => context.json(routes.document()));
 
@@ -106,11 +109,11 @@ export class WorkspaceAPI {
             if (error instanceof ZodError || error instanceof SyntaxError) {
                 return context.json({ message: "Invalid input" }, 400);
             }
-            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict) {
+            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict || error instanceof PersonalDailyConflict) {
                 return context.json({ message: error.message }, 409);
             }
 
-            if (error instanceof GoalUpdateForbidden) {
+            if (error instanceof GoalUpdateForbidden || error instanceof PersonalTimeForbidden) {
                 return context.json({ message: error.message }, 403);
             }
 

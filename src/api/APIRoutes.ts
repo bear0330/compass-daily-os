@@ -1,7 +1,7 @@
 import { Hono, type Handler } from "hono";
 import { z } from "zod";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
-import { AccessScope } from "../shared/AccessContracts.ts";
+import { AccessScope, PersonalScope } from "../shared/AccessContracts.ts";
 import { APIResponses } from "./APIResponses.ts";
 
 type RouteContract = {
@@ -46,9 +46,13 @@ export class APIRoutes {
     private static security(method: HTTPMethod, path: string) {
         const security: Record<string, string[]>[] = [{ ownerSession: [] }, { secureOwnerSession: [] }];
         const example = path.replace(/:date\b/g, "2027-01-01").replace(/:\w+/g, "1");
-        if (AccessPolicy.allows(new Request("https://example.invalid" + example, { method }), 1, this.scopes)) {
+        const personalScopes = Object.values(PersonalScope).filter((value): value is PersonalScope => typeof value === "number");
+        const identity = { id: 1, name: "Example", legacy: false, grants: [{ spaceId: 1, scopes: this.scopes }], personalScopes, createdAt: "", expiresAt: "", revokedAt: null };
+
+        if (AccessPolicy.authorize(new Request("https://example.invalid" + example, { method }), identity)) {
             security.push({ assistantToken: [] });
         }
+
         return security;
     }
 
@@ -96,13 +100,13 @@ export class APIRoutes {
 
         return {
             openapi: "3.1.0",
-            info: { title: "Compass Daily OS", version: "1.0.0", description: "Private workspace API. Assistant tokens are limited to explicitly granted scopes and one space." },
+            info: { title: "Compass Daily OS", version: "1.0.0", description: "Private workspace API. Assistant tokens are limited to explicitly granted personal and per-space scopes." },
             servers: [{ url: "/" }],
             paths,
             components: { securitySchemes: {
                 ownerSession: { type: "apiKey", in: "cookie", name: "better-auth.session_token" },
                 secureOwnerSession: { type: "apiKey", in: "cookie", name: "__Secure-better-auth.session_token" },
-                assistantToken: { type: "http", scheme: "bearer", description: "Revocable, space-scoped machine credential with explicit permissions." },
+                assistantToken: { type: "http", scheme: "bearer", description: "Revocable machine credential with explicit permissions." },
             } },
         };
     }

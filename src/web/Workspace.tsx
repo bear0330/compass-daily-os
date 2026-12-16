@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import type { Space } from "../shared/PlanningContracts.ts";
-import type { Compass, DailyEntry } from "../shared/Contracts.ts";
+import type { Compass } from "../shared/Contracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassMark, Notice } from "./Fields.tsx";
-import { DailyEditor } from "./DailyEditor.tsx";
 import { PlanningBoard } from "./PlanningBoard.tsx";
 import { SettingsPage } from "./SettingsPage.tsx";
-import { DailyStatus } from "./StatusIcons.tsx";
 import { SettingsIcon } from "./SettingsIcon.tsx";
 import { ReviewPanel } from "./ReviewPanel.tsx";
-import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
+import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
+import { TodayWorkspace } from "./TodayWorkspace.tsx";
+import { Modal } from "./Modal.tsx";
 
 enum Page { Today = 1, Settings = 2, History = 3, Planning = 5, Review = 6 }
 
@@ -20,73 +20,106 @@ function today() {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
+function SpaceSettingsDialog({ client, spaces, space, onRenamed, onClose }: {
+    client: HTTPClient; spaces: Space[]; space: Space; onRenamed: (space: Space) => void; onClose: () => void;
+}) {
+    const [compasses, setCompasses] = useState<Compass[]>();
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+        client.listCompasses(space.id).then(items => {
+            if (active) {
+                setCompasses(items);
+            }
+        }).catch(reason => {
+            console.error("Space settings load failed", reason);
+            if (active) {
+                setError("無法讀取空間設定");
+            }
+        });
+
+        return () => { active = false; };
+    }, [client, space.id]);
+
+    return <Modal title={space.name + " · 空間設定"} wide onClose={onClose}>
+        {error && <Notice error>{error}</Notice>}
+        {!compasses && !error && <Notice>正在讀取空間設定…</Notice>}
+        {compasses && <SettingsPage client={client} spaces={spaces} space={space} compasses={compasses} local onRenamed={onRenamed}
+            onCompassSaved={value => setCompasses(items => items?.map(item => item.id === value.id ? value : item))}/>}
+    </Modal>;
+}
+
 export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: () => void }) {
     const [spaces, setSpaces] = useState<Space[]>([]);
-    const [spaceId, setSpaceId] = useState<number>();
+    const [selections, setSelections] = useState<Partial<Record<Page, number>>>({});
     const [page, setPage] = useState(Page.Today);
     const [date, setDate] = useState(today);
-    const [compasses, setCompasses] = useState<Compass[]>([]);
-    const [entry, setEntry] = useState<DailyEntry>();
-    const [history, setHistory] = useState<{ id: number; date: string }[]>([]);
+    const [history, setHistory] = useState<{ date: string }[]>([]);
     const [dirty, setDirty] = useState(false);
     const [planningDirty, setPlanningDirty] = useState(false);
+    const [reviewDirty, setReviewDirty] = useState(false);
+    const [personalReview, setPersonalReview] = useState(true);
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState("");
-    const [error, setError] = useState(false);
-    const [reload, setReload] = useState(0);
-    const [executionRevision, setExecutionRevision] = useState(0);
+    const [settingsSpaceId, setSettingsSpaceId] = useState<number>();
+    const [settingsRevision, setSettingsRevision] = useState(0);
+
+    const spaceId = selections[page] ?? selections[Page.Today] ?? spaces[0]?.id;
+    const selectedSpace = spaces.find(space => space.id === spaceId);
+    const settingsSpace = spaces.find(space => space.id === settingsSpaceId);
 
     useEffect(() => {
-        client.listSpaces().then(items => {
-            setSpaces(items);
-            setSpaceId(items[0]?.id);
-        }).catch(reason => {
-            console.error("Workspace spaces failed", reason);
-            setError(true);
-            setNotice("無法讀取空間");
-            setLoading(false);
-        });
-    }, [client]);
-
-    useEffect(() => {
-        if (spaceId === undefined) {
-            return;
-        }
-
         let active = true;
-        setLoading(true);
-        setEntry(undefined);
-        setNotice("");
-
-        Promise.all([client.listCompasses(spaceId), client.readDaily(spaceId, date)]).then(([items, value]) => {
+        client.listSpaces().then(items => {
             if (active) {
-                setCompasses(items);
-                setEntry(value);
-                setDirty(false);
+                setSpaces(items);
                 setLoading(false);
             }
-        }).catch(() => {
+        }).catch(reason => {
+            console.error("Workspace spaces failed", reason);
             if (active) {
-                setError(true);
-                setNotice("無法讀取工作台，請確認登入狀態後重試。");
+                setNotice("無法讀取空間");
                 setLoading(false);
             }
         });
 
         return () => { active = false; };
-    }, [client, date, reload, spaceId]);
+    }, [client]);
+
+    useEffect(() => {
+        if (page !== Page.History) {
+            return;
+        }
+
+        let active = true;
+        const year = date.slice(0, 4);
+        client.listPersonalDays(year + "-01-01", Number(year) + 1 + "-01-01").then(items => {
+            if (active) {
+                setHistory(items);
+            }
+        }).catch(reason => {
+            console.error("History request failed", reason);
+            if (active) {
+                setNotice("無法讀取歷史紀錄");
+            }
+        });
+
+        return () => { active = false; };
+    }, [client, page, date]);
 
     useEffect(() => {
         const prevent = (event: BeforeUnloadEvent) => {
-            if (dirty) {
+            if (dirty || planningDirty || reviewDirty) {
                 event.preventDefault();
                 event.returnValue = "";
             }
         };
         window.addEventListener("beforeunload", prevent);
+
         return () => window.removeEventListener("beforeunload", prevent);
-    }, [dirty]);
+    }, [dirty, planningDirty, reviewDirty]);
 
     function canLeave() {
         if (planningDirty) {
@@ -94,127 +127,98 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             return false;
         }
 
-        return !dirty || window.confirm("目前有尚未儲存的變更，確定離開？");
+        return !(dirty || reviewDirty) || window.confirm("目前有尚未儲存的變更，確定離開？");
     }
 
-    async function navigate(next: Page) {
+    function navigate(next: Page) {
         if (busy || next === page || !canLeave()) {
             return;
         }
-        if (dirty) {
-            setDirty(false);
-            setReload(value => value + 1);
-        }
+
+        setSelections(previous => ({ ...previous, [page]: previous[page] ?? spaceId, [next]: previous[next] ?? spaceId }));
+        setDirty(false);
+        setReviewDirty(false);
         setPage(next);
         setNotice("");
-        if (next === Page.Today) {
-            setReload(value => value + 1);
-        }
-        if (next !== Page.History || spaceId === undefined) {
-            return;
-        }
-
-        try {
-            const year = date.slice(0, 4);
-            setHistory(await client.listDaily(spaceId, year + "-01-01", Number(year) + 1 + "-01-01"));
-        } catch (error) {
-            console.error("History request failed");
-            setError(true);
-            setNotice("無法讀取歷史紀錄。");
-        }
     }
 
     function changeDate(next: string) {
         if (busy || !next || !canLeave()) {
             return;
         }
+
         setDate(next);
         setPage(Page.Today);
         setDirty(false);
+        setReviewDirty(false);
     }
 
-    async function save() {
-        if (!entry || spaceId === undefined) {
+    function selectSpace(next: number) {
+        if (busy || next === spaceId || (page !== Page.Today && !canLeave())) {
             return;
         }
-        setBusy(true);
-        setNotice("");
 
-        try {
-            setEntry(await client.saveDaily(spaceId, date, entry));
-            setDirty(false);
-            setError(false);
-            setNotice("今日紀錄已儲存");
-        } catch (error) {
-            console.error("Daily save failed");
-            setError(true);
-            setNotice("儲存失敗。你的輸入仍保留，請重試。");
-        } finally {
-            setBusy(false);
-        }
+        setSelections(previous => ({ ...previous, [page]: next }));
+        setReviewDirty(false);
     }
 
     async function logout() {
         if (busy || !canLeave()) {
             return;
         }
+
         try {
             await client.signOut();
             onLogout();
-        } catch (error) {
-            console.error("Logout failed");
-            setError(true);
+        } catch (reason) {
+            console.error("Logout failed", reason);
             setNotice("登出失敗，請重試。");
         }
     }
 
-    function selectSpace(next: number) {
-        if (busy || next === spaceId || !canLeave()) {
-            return;
-        }
-
-        setEntry(undefined);
-        setCompasses([]);
-        setHistory([]);
-        setDirty(false);
-        setSpaceId(next);
-        if (page === Page.History) {
-            setPage(Page.Today);
-        }
+    function renameSpace(space: Space) {
+        setSpaces(previous => previous.map(item => item.id === space.id ? space : item));
     }
 
-    const selectedSpace = spaces.find(space => space.id === spaceId);
+    function closeSpaceSettings() {
+        setSettingsSpaceId(undefined);
+        setSettingsRevision(previous => previous + 1);
+    }
+
+    const spaceControl = selectedSpace && <SpaceSectionBar spaces={spaces} selectedId={selectedSpace.id} onSelect={selectSpace} onSettings={() => setSettingsSpaceId(selectedSpace.id)} disabled={busy || planningDirty}/>;
 
     return <>
         <header className="topbar"><div className="topbar-inner">
             <div className="brand"><CompassMark/> Compass Daily OS</div>
-            <SpaceSwitcher spaces={spaces} selectedId={spaceId} onSelect={selectSpace} disabled={busy}/>
             <nav className="primary-nav" aria-label="主選單">{primaryPages.map(item =>
                 <button key={item} aria-current={item === page ? "page" : undefined} onClick={() => navigate(item)}>{pageLabels[item]}</button>)}</nav>
-            <button type="button" className="settings-trigger" aria-label="設定" title="設定" aria-current={page === Page.Settings ? "page" : undefined} onClick={() => navigate(Page.Settings)}><SettingsIcon/></button>
+            <button type="button" className="settings-trigger" aria-label="設定" title="全站設定" aria-current={page === Page.Settings ? "page" : undefined} onClick={() => navigate(Page.Settings)}><SettingsIcon/></button>
         </div></header>
         <main className="workspace">
-            <div className="page-heading">
-                <div><p className="workspace-eyebrow">{selectedSpace?.name ?? "Compass"} · 工作空間</p><h1>{page === Page.Today ? "今日工作台" : pageLabels[page]}</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
-                {page === Page.Today && <div className="day-actions"><label className="field date-field">日期<input id="entry-date" type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>{entry && <button type="button" className="primary" disabled={busy || !dirty} onClick={save}>{busy ? "儲存中…" : "儲存"}</button>}</div>}
-            </div>
-            {notice && <Notice error={error}>{notice}</Notice>}
-            {loading && <Notice>正在讀取工作台…</Notice>}
-            {!loading && page === Page.Today && entry && <DailyStatus value={entry} disabled={busy} onChange={value => { setEntry({ ...entry, ...value }); setDirty(true); setNotice(""); }}/>}
-            {!loading && page === Page.Today && entry && spaceId !== undefined && <div className="daily-entry">
-                <fieldset disabled={busy}>
-                    <DailyEditor client={client} spaceId={spaceId} onExecutionChanged={() => setExecutionRevision(value => value + 1)} executionRevision={executionRevision} value={entry} compasses={compasses} onChange={value => { setEntry(value); setDirty(true); setNotice(""); }}/>
-                </fieldset>
-                <div className="savebar"><span className="muted">{dirty ? "有未儲存的變更" : entry.id ? "已儲存" : "尚未建立今日紀錄"}</span><button className="primary" id="save-daily" type="button" onClick={save} disabled={busy}>{busy ? "儲存中…" : "儲存今日紀錄"}</button></div>
-            </div>}
-            {!loading && page === Page.Today && !entry && <button onClick={() => setReload(value => value + 1)}>重新讀取</button>}
-            {page === Page.Planning && selectedSpace && <PlanningBoard key={selectedSpace.id} client={client} space={selectedSpace} date={date} onDirtyChange={setPlanningDirty}/>}
-            {page === Page.Settings && selectedSpace && !loading && <SettingsPage key={selectedSpace.id} client={client} spaces={spaces} space={selectedSpace} compasses={compasses} onCreated={space => { setSpaces(previous => [...previous, space]); selectSpace(space.id); }} onCompassSaved={value => setCompasses(items => items.map(item => item.id === value.id ? value : item))} onLogout={logout}/>}
-            {page === Page.Review && spaceId !== undefined && <ReviewPanel key={spaceId} client={client} spaceId={spaceId} initialDate={date}/>}
+            {notice && <Notice error>{notice}</Notice>}
+            {loading && <Notice>正在讀取空間…</Notice>}
+            {page !== Page.Today && <div className="page-heading"><div><p className="workspace-eyebrow">個人管理</p><h1>{pageLabels[page]}</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div></div>}
+            {page === Page.Today && selectedSpace && <TodayWorkspace key={date} client={client} spaces={spaces} spaceId={selectedSpace.id} date={date}
+                settingsRevision={settingsRevision} onSelectSpace={selectSpace} onSettings={() => setSettingsSpaceId(selectedSpace.id)}
+                onChangeDate={changeDate} onDirtyChange={setDirty} onBusyChange={setBusy}/>}
+            {page === Page.Planning && selectedSpace && <>{spaceControl}<PlanningBoard key={selectedSpace.id + ":" + settingsRevision} client={client} space={selectedSpace} date={date} onDirtyChange={setPlanningDirty}/></>}
+            {page === Page.Settings && selectedSpace && <SettingsPage client={client} spaces={spaces} space={selectedSpace} compasses={[]} onCreated={space => {
+                setSpaces(previous => [...previous, space]);
+                setSelections(previous => ({ ...previous, [Page.Settings]: space.id }));
+            }} onConfigure={setSettingsSpaceId} onLogout={logout}/>}
+            {page === Page.Review && selectedSpace && <>
+                <div className="tabs" aria-label="回顧範圍">
+                    <button type="button" aria-pressed={personalReview} onClick={() => { if (!personalReview && canLeave()) { setReviewDirty(false); setPersonalReview(true); } }}>整體回顧</button>
+                    <button type="button" aria-pressed={!personalReview} onClick={() => { if (personalReview && canLeave()) { setReviewDirty(false); setPersonalReview(false); } }}>個別空間</button>
+                </div>
+                {!personalReview && spaceControl}
+                <ReviewPanel key={personalReview ? "personal" : selectedSpace.id} client={client} spaceId={personalReview ? null : selectedSpace.id} initialDate={date} onDirtyChange={setReviewDirty}/>
+            </>}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>
-                {history.length ? <ul className="history-list">{history.map(item => <li key={item.id}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}
+                {history.length ? <ul className="history-list">{history.map(item => <li key={item.date}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}
             </section>}
         </main>
+        {settingsSpace && <SpaceSettingsDialog key={settingsSpace.id} client={client} spaces={spaces} space={settingsSpace} onRenamed={renameSpace} onClose={closeSpaceSettings}/>}
     </>;
 }
