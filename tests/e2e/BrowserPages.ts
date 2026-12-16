@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { LocalWorkspaceFixture } from "./LocalWorkspaceFixture.ts";
 
 export class LoginPage {
     constructor(private readonly page: Page) {}
@@ -154,22 +155,29 @@ export class DailyPage {
         await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
     }
 
-    async verifyCleanDailyView(date: string, spaceId: number, journal: string) {
-        const path = "/api/v1/personal/daily-entries/" + date;
-        const pattern = "**" + path;
-        await this.page.route(pattern, async route => {
-            const response = await route.fetch();
-            const day = await response.json();
-            await route.fulfill({ response, json: { ...day, sources: [{ entryId: 1, spaceId, spaceName: "企業", value: day.value }] } });
-        });
+    async verifySearchableExistingRecord(title: string) {
+        const cell = this.page.locator(".compass-cell").nth(1);
+        await cell.getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("button", { name: "已有記錄", exact: true }).click();
+        await dialog.getByRole("combobox", { name: "選擇今日記錄", exact: true }).fill(title.slice(0, 10));
+        await dialog.getByRole("option", { name: title, exact: true }).click();
+        await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    }
 
-        try {
-            await this.page.reload();
-            await expect(this.page.locator("#journal")).toHaveValue(journal);
-            await expect(this.page.getByText(/改版前的每日資料來源/)).toHaveCount(0);
-        } finally {
-            await this.page.unroute(pattern);
-        }
+    async verifyCleanDailyView(date: string, spaceId: number, journal: string) {
+        await new LocalWorkspaceFixture(this.page.request).addDailySource(date, spaceId);
+        const response = await this.page.request.get("/api/v1/personal/daily-entries/" + date);
+        expect(response.ok()).toBe(true);
+        const state = await response.json();
+        expect(state.sources).toHaveLength(1);
+        expect(state.conflictFields).toEqual([]);
+
+        await this.page.reload();
+        await expect(this.page.locator("#journal")).toHaveValue(journal);
+        await expect(this.page.getByText(/改版前的每日資料來源/)).toHaveCount(0);
+        await expect(this.page.getByRole("heading", { name: "確認每日紀錄", exact: true })).toHaveCount(0);
     }
 
     async verifySearchableGoalPicker(title: string) {
@@ -181,6 +189,8 @@ export class DailyPage {
         await search.fill(title.slice(0, 10));
         await dialog.getByRole("option", { name: title, exact: true }).click();
         await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+        await dialog.getByRole("heading", { name: "執行記錄", exact: true }).click();
+        await expect(dialog.getByRole("listbox")).toHaveCount(0);
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 

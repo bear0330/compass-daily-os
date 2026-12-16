@@ -33,7 +33,7 @@ function SearchableControl<T extends Key, Multi extends boolean>({ label, ...pro
     return <div className="field searchable-select">
         <label htmlFor={id}>{label}</label>
         <Select<Option<T>, Multi> inputId={id} instanceId={id} classNamePrefix="search-select" styles={pickerStyles<T, Multi>()}
-            isSearchable menuPlacement="auto" menuPosition="fixed" maxMenuHeight={240}
+            isSearchable menuPlacement="auto" maxMenuHeight={240}
             getOptionValue={option => String(option.value)} placeholder="搜尋或選擇…" noOptionsMessage={() => "找不到符合的選項"}
             {...props}/>
     </div>;
