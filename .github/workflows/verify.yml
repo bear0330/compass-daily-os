@@ -43,7 +43,7 @@ jobs:
           secretsFile="$(mktemp "$RUNNER_TEMP/compass-secrets.XXXXXX.json")"
           trap 'rm -f "$secretsFile"' EXIT
           node --input-type=module -e 'import { writeFileSync } from "node:fs"; const keys = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "OWNER_EMAIL", "OWNER_SETUP_TOKEN"]; writeFileSync(process.argv[1], JSON.stringify(Object.fromEntries(keys.map(key => [key, process.env[key]]))));' "$secretsFile"
-          npm run deploy -- --force --secrets-file "$secretsFile"
+          npm run deploy -- --secrets-file "$secretsFile"
       - name: Verify private API rejects anonymous access
         env:
           BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
