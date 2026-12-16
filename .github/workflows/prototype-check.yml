@@ -2,40 +2,13 @@ name: Focused prototype scenario
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/daily-workflow-feedback]
+    branches: [main, 'fix/**']
     paths:
-      - tests/**
-      - src/mcp/**
-      - src/index.ts
-      - src/api/WorkspaceAPI.ts
-      - src/web/DailyEditor.tsx
-      - src/web/PlanningBoard.tsx
-      - src/web/GoalEditor.tsx
-      - src/web/CompassEditor.tsx
-      - src/infrastructure/CompassDimensionMigration.ts
-      - src/infrastructure/WorkAssessmentSeed.ts
-      - src/shared/Contracts.ts
-      - src/infrastructure/CompassDimensionRepository.ts
-      - src/infrastructure/WorkspaceRepository.ts
-      - src/infrastructure/PlanningRepository.ts
-      - src/web/FocusPanel.tsx
-      - src/web/AccessPanel.tsx
-      - package.json
-      - src/application/AccessService.ts
-      - src/application/FocusService.ts
-      - src/api/FocusAPI.ts
-      - src/infrastructure/FocusRepository.ts
-      - src/infrastructure/CheckpointMigration.ts
-      - src/shared/FocusContracts.ts
-      - src/shared/TimeBlockContracts.ts
-      - src/application/TimeBlockService.ts
-      - src/infrastructure/TimeBlockRepository.ts
-      - src/api/TimeBlockAPI.ts
-      - src/web/DailyTimePlan.tsx
-      - src/web/TimeBlockEditor.tsx
-      - src/shared/AccessContracts.ts
-      - src/domain/AccessPolicy.ts
-      - .github/workflows/prototype-check.yml
+      - 'src/**'
+      - 'tests/**'
+      - 'cloudflare.config.ts'
+      - 'package*.json'
+      - '.github/workflows/**'
 permissions:
   contents: read
 jobs:

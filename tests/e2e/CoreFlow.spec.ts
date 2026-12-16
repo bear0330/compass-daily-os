@@ -225,11 +225,11 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const quickGoal = published.goals.find((goal: { title: string }) => goal.title === "Review tomorrow's priorities");
     const operational = published.labels.find((label: { name: string }) => label.name === "Operational");
     expect(quickGoal, "Quick goal is published").toBeDefined();
-    expect.soft(quickGoal.labelIds, "Quick goal persists the selected label").toContain(operational.id);
+    expect(quickGoal.labelIds, "Quick goal persists the selected label").toContain(operational.id);
 
     await daily.selectAndClearCore("Review tomorrow's priorities");
     const cleared = await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date)).json();
-    expect.soft(cleared.focus, "Clearing the core persists an empty current focus").toBeNull();
+    expect(cleared.focus, "Clearing the core persists an empty current focus").toBeNull();
     expect(cleared.checkIns[0].outcome, "Previous check-ins survive clearing the focus").toBe("Outline completed");
     expect(cleared.history.some((item: { objectiveId: number }) => item.objectiveId === quickGoal.id), "Cleared commitment remains in history").toBe(true);
     expect(cleared.checkpoints.find((item: { objectiveId: number }) => item.objectiveId === quickGoal.id)?.status, "Clearing cancels the pending checkpoint").toBe(CheckpointStatus.Cancelled);
@@ -250,6 +250,21 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: plan.revision, changes }, "Compass API returned HTTP 409");
         await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: updated.revision, changes: { customFields: [] } }, "Compass API returned HTTP 403");
         expect(await objectiveEditor.call("compass_objectives"), "The successful edit persists and rejected edits do not change it").toEqual(updated);
+
+        const priorVersion = plan.versions.find((item: { setKey: string }) => item.setKey === "day:" + date.slice(0, 7));
+        const historical = await objectiveEditor.call("compass_plan_version", { versionId: priorVersion.id });
+        expect(historical.goals.find((item: { id: number }) => item.id === goal.id), "Previous publication remains immutable").toEqual(goal);
+
+        await planning.open();
+        const ownerDescription = changes.description + "\nOwner's draft note";
+        await planning.editDailyDescription(changes.title, ownerDescription);
+
+        const withDraft = await objectiveEditor.call("compass_objectives");
+        expect(withDraft.hasDraft, "Assistant can detect an active owner draft").toBe(true);
+        await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: withDraft.revision, changes: { description: "Conflicting edit" } }, "Compass API returned HTTP 409");
+        await planning.publish();
+        const ownerPublished = await objectiveEditor.call("compass_objectives");
+        expect(ownerPublished.goals.find((item: { id: number }) => item.id === goal.id).description, "Owner draft survives the assistant conflict and publishes").toBe(ownerDescription);
     } finally {
         await objectiveEditor.close();
     }
