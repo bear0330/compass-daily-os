@@ -1,12 +1,13 @@
+import type { Space } from "../shared/PlanningContracts.ts";
 import { useState } from "react";
-import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type TimeBlock, type TimeBlockInput } from "../shared/TimeBlockContracts.ts";
+import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import { TimeBlockLayout } from "./TimeBlockLayout.ts";
 
-export type TimeBlockSource = { key: string; title: string; caption: string; objectiveId: number | null; executionId: number | null };
+export type TimeBlockSource = { key: string; title: string; caption: string; spaceId: number; objectiveId: number | null; executionId: number | null };
 
-export function TimeBlockEditor({ initial, sources, busy, onSave, onRemove, onCancel }: {
-    initial: TimeBlockInput & { id?: number }; sources: TimeBlockSource[]; busy: boolean;
-    onSave: (value: TimeBlockInput, id?: number) => void; onRemove: (id: number) => void; onCancel: () => void;
+export function TimeBlockEditor({ initial, sources, spaces, busy, onSave, onRemove, onCancel }: {
+    initial: PersonalTimeBlockInput & { id?: number }; sources: TimeBlockSource[]; spaces: Space[]; busy: boolean;
+    onSave: (value: PersonalTimeBlockInput, id?: number) => void; onRemove: (id: number) => void; onCancel: () => void;
 }) {
     const [value, setValue] = useState(initial);
     const selected = sources.find(source => source.objectiveId === value.objectiveId && source.executionId === value.executionId);
@@ -18,7 +19,7 @@ export function TimeBlockEditor({ initial, sources, busy, onSave, onRemove, onCa
             return;
         }
         const source = sources.find(item => item.key === key);
-        setValue(previous => ({ ...previous, objectiveId: source?.objectiveId ?? null, executionId: source?.executionId ?? null, title: source?.title ?? previous.title }));
+        setValue(previous => ({ ...previous, spaceId: source?.spaceId ?? null, objectiveId: source?.objectiveId ?? null, executionId: source?.executionId ?? null, title: source?.title ?? previous.title }));
     }
 
     return <fieldset disabled={busy} className="time-editor">
@@ -26,8 +27,9 @@ export function TimeBlockEditor({ initial, sources, busy, onSave, onRemove, onCa
         <label className="field">關聯目標／行動（選填）<select value={selected?.key ?? (value.executionId !== null || value.objectiveId !== null ? "current" : "")} onChange={event => selectSource(event.target.value)}>
             <option value="">自由行程</option>
             {!selected && (value.executionId !== null || value.objectiveId !== null) && <option value="current">保留原有關聯</option>}
-            {sources.map(source => <option key={source.key} value={source.key}>{source.title}</option>)}
+            {sources.map(source => <option key={source.key} value={source.key}>{source.caption} · {source.title}</option>)}
         </select></label>
+        {value.objectiveId === null && value.executionId === null && <label className="field">行程歸屬<select value={value.spaceId ?? ""} onChange={event => setValue(previous => ({ ...previous, spaceId: event.target.value ? Number(event.target.value) : null }))}><option value="">個人共用</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>}
         <div className="planning-form-grid">
             <label className="field" htmlFor="time-block-start">開始時間<select id="time-block-start" value={value.startMinute} onChange={event => {
                 const startMinute = Number(event.target.value);

@@ -35,7 +35,7 @@ function IconChoices({ label, value, options, onChange }: {
 }
 
 export function DailyStatus({ value, onChange, disabled }: {
-    value: DailyInput; onChange: (value: Pick<DailyInput, "weather" | "mood" | "water" | "exercise">) => void; disabled: boolean;
+    value: Pick<DailyInput, "weather" | "mood" | "water" | "exercise">; onChange: (value: Pick<DailyInput, "weather" | "mood" | "water" | "exercise">) => void; disabled: boolean;
 }) {
     function update<K extends "weather" | "mood" | "water" | "exercise">(key: K, next: DailyInput[K]) {
         onChange({ weather: value.weather, mood: value.mood, water: value.water, exercise: value.exercise, [key]: next });

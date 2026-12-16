@@ -71,7 +71,7 @@ export class TimeBlockLayout {
         return Math.max(DAY_PLAN_START, Math.min(DAY_PLAN_END - duration, Math.round(minutes / DAY_PLAN_STEP) * DAY_PLAN_STEP));
     }
 
-    static placements(blocks: TimeBlock[]) {
+    static placements<T extends TimeBlock>(blocks: T[]) {
         const ends: number[] = [];
         const result = [...blocks].sort((a, b) => a.startMinute - b.startMinute || a.id - b.id).map(block => {
             let lane = ends.findIndex(end => end <= block.startMinute);

@@ -1,61 +1,62 @@
+import type { PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
+import { TimeBlockSources } from "./TimeBlockSources.ts";
 import { ContinuationPanel } from "./ContinuationPanel.tsx";
 import { DailyComparisonPanel } from "./DailyComparisonPanel.tsx";
-import { useState } from "react";
-import { Phase, phaseLabels, type Compass, type DailyEntry, type DailyInput } from "../shared/Contracts.ts";
+import { useState, type ReactNode } from "react";
+import { Phase, phaseLabels, type Compass } from "../shared/Contracts.ts";
 import { TextField, Notice } from "./Fields.tsx";
-import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
+import type { GoalSnapshot, Space } from "../shared/PlanningContracts.ts";
 import { FocusPanel } from "./FocusPanel.tsx";
 import { DailyTimePlan } from "./DailyTimePlan.tsx";
 import { Modal } from "./Modal.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
-import { CompassExecution, DailyExecutionList, useDailyExecution } from "./CompassExecution.tsx";
+import { CompassExecution, DailyExecutionList, useDailyExecutions } from "./CompassExecution.tsx";
 
-export function DailyEditor({ client, spaceId, executionRevision, value, compasses, onChange, onExecutionChanged }: {
-    client: HTTPClient; spaceId: number; executionRevision: number;
-    value: DailyEntry; compasses: Compass[]; onChange: (value: DailyEntry) => void; onExecutionChanged: () => void;
+export function DailyEditor({ client, spaces, spaceId, date, executionRevision, value, spaceValue, compasses, allCompasses, spaceControl, onChange, onSpaceChange, onExecutionChanged }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; executionRevision: number;
+    value: PersonalDailyValue; spaceValue: SpaceDailyValue; compasses: Compass[]; allCompasses: Map<number, Compass[]>;
+    spaceControl: ReactNode; onChange: (value: PersonalDailyValue) => void; onSpaceChange: (value: SpaceDailyValue) => void; onExecutionChanged: () => void;
 }) {
-    const data = useDailyExecution(client, spaceId, value.date, executionRevision);
+    const executions = useDailyExecutions(client, spaces, date, executionRevision);
+    const data = executions.data.get(spaceId);
     const [planRevision, setPlanRevision] = useState(0);
     const [focusSelectionRevision, setFocusSelectionRevision] = useState(0);
     const [choosing, setChoosing] = useState(false);
     const [coreId, setCoreId] = useState<number>();
     const [coreError, setCoreError] = useState("");
     const [coreBusy, setCoreBusy] = useState(false);
-    const [compassId, setCompassId] = useState(compasses[0]?.id);
+    const [compassIds, setCompassIds] = useState<Record<number, number>>({});
+    const compassId = compassIds[spaceId] ?? compasses[0]?.id;
     const compass = compasses.find(item => item.id === compassId);
+    const candidates = spaces.flatMap(space => (executions.data.get(space.id)?.goals ?? []).map(goal => ({ space, goal })));
+    const active = spaces.flatMap(space => {
+        const focus = executions.data.get(space.id)?.focus;
+        return focus ? [{ space, focus }] : [];
+    });
 
-    async function chooseCore(goal: GoalSnapshot) {
-        const selected = data.focus;
-        if (selected?.objectiveId === goal.id) {
-            // Editing the daily commitment may have created a newer focus ID.
-            const { focus: current } = await client.readFocus(spaceId, value.date);
-            if (current && current.objectiveId !== goal.id) {
-                data.refresh();
-                throw new Error("The current core objective has changed");
-            }
-
-            if (current) {
-                await client.clearFocus(spaceId, value.date, current.id);
-            }
+    async function chooseCore(sourceSpaceId: number, goal: GoalSnapshot) {
+        const { focus: current } = await client.readFocus(sourceSpaceId, date);
+        if (current?.objectiveId === goal.id) {
+            await client.clearFocus(sourceSpaceId, date, current.id);
         } else {
-            await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
+            await client.saveFocus(sourceSpaceId, date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
         }
 
         setFocusSelectionRevision(previous => previous + 1);
-        data.refresh();
+        executions.refresh();
         onExecutionChanged();
     }
 
     async function selectCore() {
-        const goal = data.goals.find(item => item.id === coreId);
-        if (!goal) {
+        const candidate = candidates.find(item => item.goal.id === coreId);
+        if (!candidate) {
             return;
         }
 
         setCoreBusy(true);
         setCoreError("");
         try {
-            await chooseCore(goal);
+            await chooseCore(candidate.space.id, candidate.goal);
             setChoosing(false);
         } catch (reason) {
             console.error("Core choice failed", reason);
@@ -65,51 +66,88 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         }
     }
 
-    function update<K extends keyof DailyInput>(key: K, next: DailyInput[K]) {
+    async function resolveCore(focusId: number) {
+        setCoreBusy(true);
+        setCoreError("");
+        try {
+            await client.resolvePersonalFocus(date, focusId, active.map(item => item.focus.id));
+            setFocusSelectionRevision(previous => previous + 1);
+            executions.refresh();
+            onExecutionChanged();
+        } catch (reason) {
+            console.error("Core migration resolution failed", reason);
+            setCoreError("未能整理原有核心目標");
+        } finally {
+            setCoreBusy(false);
+        }
+    }
+
+    function update<K extends keyof PersonalDailyValue>(key: K, next: PersonalDailyValue[K]) {
         onChange({ ...value, [key]: next });
     }
 
     function updateReflection(itemId: number, content: string) {
-        update("reflections", [...value.reflections.filter(item => item.itemId !== itemId), { itemId, content }]);
+        onSpaceChange({ ...spaceValue, reflections: [...spaceValue.reflections.filter(item => item.itemId !== itemId), { itemId, content }] });
     }
+
+    if (!data || executions.data.size !== spaces.length) {
+        return <>{spaceControl}<Notice error={!!executions.error}>{executions.error || "正在讀取各空間目標與安排…"}</Notice>{executions.error && <button type="button" onClick={executions.refresh}>重新讀取</button>}</>;
+    }
+
+    const sources = TimeBlockSources.collect(spaces, allCompasses, executions.data);
+    const focusSpaceId = active[0]?.space.id ?? spaces[0].id;
 
     return <>
         <section className="section compass-section">
-            <div className="section-heading"><h2>方向羅盤</h2><ContinuationPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} compasses={compasses} revision={data.revision} onSaved={data.refresh}/><button className="plain core-picker" type="button" onClick={() => { setCoreId(data.focus?.objectiveId); setChoosing(true); }}>☆ 選擇核心目標</button></div>
+            <div className="section-heading"><h2>方向羅盤</h2><ContinuationPanel key={spaceId + ":" + date} client={client} spaceId={spaceId} date={date} compasses={compasses} revision={data.revision} onSaved={data.refresh}/><button className="plain core-picker" type="button" onClick={() => { setCoreId(active.length === 1 ? active[0].focus.objectiveId : undefined); setChoosing(true); }}>☆ 選擇核心目標</button></div>
+            {spaceControl}
             <div className="tabs" aria-label="羅盤">
-                {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassId(item.id)}>{item.name}</button>)}
+                {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassIds(previous => ({ ...previous, [spaceId]: item.id }))}>{item.name}</button>)}
             </div>
             {compass && <div className="compass-grid">
                 {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
-                    <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
-                    <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={chooseCore}/>
+                    <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                    <CompassExecution client={client} spaceId={spaceId} date={date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={goal => chooseCore(spaceId, goal)}/>
                 </div>)}
             </div>}
-            {compass?.inactiveItems.filter(item => value.reflections.some(record => record.itemId === item.id && record.content) || data.links.some(link => link.itemId === item.id) || data.records.some(record => record.compassItemIds.includes(item.id))).map(item => <details key={item.id} className="planning-editor"><summary>其他面向 · {item.label}</summary>
-                <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
-                <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={chooseCore}/>
+            {compass?.inactiveItems.filter(item => spaceValue.reflections.some(record => record.itemId === item.id && record.content) || data.links.some(link => link.itemId === item.id) || data.records.some(record => record.compassItemIds.includes(item.id))).map(item => <details key={item.id} className="planning-editor"><summary>其他面向 · {item.label}</summary>
+                <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                <CompassExecution client={client} spaceId={spaceId} date={date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={goal => chooseCore(spaceId, goal)}/>
             </details>)}
+            <details className="planning-editor">
+                <summary>此空間的目標與筆記</summary>
+                <TextField id="space-goal" label="空間目標" value={spaceValue.goal} onChange={goal => onSpaceChange({ ...spaceValue, goal })}/>
+                <TextField id="space-journal" label="空間自由筆記" value={spaceValue.journal} onChange={journal => onSpaceChange({ ...spaceValue, journal })}/>
+            </details>
         </section>
         {choosing && <Modal title="選擇今日核心目標" onClose={() => {
             if (!coreBusy) {
                 setChoosing(false);
             }
         }}>
-            <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+            <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{spaces.map(space => <optgroup key={space.id} label={space.name}>{candidates.filter(item => item.space.id === space.id).map(({ goal }) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</optgroup>)}</select></label>
             {coreError && <Notice error>{coreError}</Notice>}
-            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && coreId === data.focus?.objectiveId ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>
+            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && active.some(item => item.focus.objectiveId === coreId) ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>
         </Modal>}
-        <FocusPanel key={spaceId + ":" + value.date + ":" + focusSelectionRevision} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
+        {active.length > 1 ? <section className="section">
+            <h2>★ 今日核心目標</h2>
+            <Notice error>原本不同空間各有核心目標，請選擇保留一個；其他承諾及回報會留在歷史紀錄。</Notice>
+            {active.map(({ space, focus }) => <article className="goal-card" key={focus.id}><strong>{space.name} · {focus.outcome}</strong><button type="button" disabled={coreBusy} onClick={() => resolveCore(focus.id)}>保留此核心目標</button></article>)}
+            {coreError && <Notice error>{coreError}</Notice>}
+        </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} executionRevision={executions.revision} onExecutionChanged={() => { executions.refresh(); onExecutionChanged(); }}/>} 
         <section className="section">
             <h2>今日目標與自由筆記</h2>
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>
             <TextField id="journal" label="自由筆記" value={value.journal} onChange={text => update("journal", text)} rows={5}/>
         </section>
-        <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>
+        <section className="section">
+            <h2>其他今日安排與記錄</h2>
+            {spaces.map(space => <DailyExecutionList key={space.id} client={client} spaceId={space.id} spaceName={space.name} date={date} data={executions.data.get(space.id)!} onCore={goal => chooseCore(space.id, goal)}/>)}
+        </section>
         <section className="section">
             <h2>每日 PDCA</h2>
-            <DailyTimePlan key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} data={data} compasses={compasses} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
-            <DailyComparisonPanel key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} revision={data.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
+            <DailyTimePlan key={date} client={client} spaces={spaces} date={date} sources={sources} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
+            <DailyComparisonPanel key={date} client={client} date={date} revision={executions.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>
