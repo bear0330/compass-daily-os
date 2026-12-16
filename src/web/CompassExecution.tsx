@@ -7,6 +7,7 @@ import { ExecutionEditor } from "./ExecutionEditor.tsx";
 import { Notice } from "./Fields.tsx";
 import { Modal } from "./Modal.tsx";
 import { CompassActionDialog } from "./CompassActionDialog.tsx";
+import { ExecutionRecordDetails } from "./ExecutionRecordDetails.tsx";
 
 class DailyExecutionReader {
     static async read(client: HTTPClient, spaceId: number, date: string) {
@@ -141,7 +142,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
                         void run(() => client.saveExecution(spaceId, { date, title: goal.title, content: "", checklist: true, completion: Completion.Done, objectiveIds: [goal.id], measurements: [], compassItemIds: [itemId] }));
                     }
                 }}/>
-                <div className="compass-task-body"><strong>{goal?.title ?? "歷史目標 #" + link.objectiveId}</strong>{goal && <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>}<ActionWorkSummary record={matching}/></div>
+                <div className="compass-task-body" data-done={matching?.completion === Completion.Done}><strong>{goal?.title ?? "歷史目標 #" + link.objectiveId}</strong>{goal && <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>}<ExecutionRecordDetails record={matching} title={goal?.title ?? "目標"} metrics={data.metrics}/></div>
                 {goal && <button type="button" className="task-star" aria-label={(isCore ? "取消核心目標：" : "設為核心目標：") + goal.title} aria-pressed={isCore} disabled={busy} title={isCore ? "取消今日核心目標" : "設為今日核心目標"} onClick={() => run(() => onCore(goal))}>{isCore ? "★" : "☆"}</button>}
                 <button type="button" className="icon-button task-detail" title="工作狀態與記錄" aria-label="工作狀態與記錄" onClick={() => setWorking({ title: goal?.title ?? "", record: matching, objectiveId: link.objectiveId })}>···</button>
                 <button type="button" className="icon-button task-detail" title="解除目標關聯" aria-label="解除目標關聯" disabled={busy} onClick={() => run(() => client.unlinkCompassGoal(spaceId, link.id))}>×</button>
@@ -154,10 +155,8 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
                 {record.checklist && <input type="checkbox" aria-label={"完成 " + record.title} checked={record.completion === Completion.Done} disabled={busy} onChange={() => toggle(record)}/>}
                 <div className="compass-task-body" data-done={record.checklist && record.completion === Completion.Done}>
                     <span>{record.title || "執行記錄"}</span>
-                    {parents.length > 0 && <small className="task-parent">{parents.join("、")}</small>}
-                    <ActionWorkSummary record={record}/>
-                    {record.content && <p className="muted">{record.content}</p>}
-                    {record.measurements.map((log, index) => <p className="muted" key={index}>{data.metrics.find(metric => metric.id === log.metricId)?.name}：{log.value} {data.metrics.find(metric => metric.id === log.metricId)?.unit}</p>)}
+                    {parents.length > 0 && <small className="task-parent" title={parents.join("、")}>{parents.join("、")}</small>}
+                    <ExecutionRecordDetails record={record} title={record.title || "執行記錄"} metrics={data.metrics}/>
                 </div>
                 {record.checklist && <button type="button" className="task-star" aria-pressed={isCore} aria-label={(isCore ? "取消核心目標：" : "設為核心目標：") + record.title} title={isCore ? "取消今日核心目標" : "設為今日核心目標"} disabled={busy} onClick={() => pin(record)}>{isCore ? "★" : "☆"}</button>}
                 {!record.isCheckIn && <button type="button" className="icon-button task-detail" title="編輯記錄" aria-label={"編輯 " + record.title} onClick={() => record.checklist ? setWorking({ title: record.title, record }) : setEditing({ record })}>···</button>}

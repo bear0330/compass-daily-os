@@ -1,7 +1,7 @@
 .modal { width: min(560px,calc(100vw - 28px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .modal::backdrop { background: var(--modal-overlay); }
-.modal-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 12px; border-bottom: 1px solid var(--line); }
-.modal-heading h2 { font-family: var(--display-font); font-size: 21px; margin: 0; }
+.modal-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 12px; border-bottom: 1px solid var(--line); background: var(--hero); }
+.modal-heading h2 { color: var(--accent); font-family: var(--display-font); font-size: 21px; margin: 0; }
 .modal-body { padding: 22px 24px; }
 .modal-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
 .modal-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; font-size: 13px; }

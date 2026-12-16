@@ -5,9 +5,9 @@
 .planning-board[data-scale="1"], .planning-board[data-scale="2"] { grid-template-columns: minmax(0,1fr); }
 .planning-board[data-scale="4"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .planning-board[data-scale="5"], .planning-board[data-scale="6"] { grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); }
-.planning-column { min-width: 0; min-height: 155px; padding: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.planning-column { min-width: 0; min-height: 155px; padding: 13px; background: color-mix(in srgb, var(--tone-blue) 4%, var(--surface)); border: 1px solid var(--line); border-top: 3px solid var(--tone-blue); border-radius: var(--radius); }
 .planning-column h3 { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); font-family: var(--display-font); font-size: 19px; }
-.goal-card { background: var(--surface); margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 7px; cursor: default; }
+.goal-card { background: var(--surface); margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 9px; cursor: default; }
 .goal-card h3 { font-family: var(--font); font-size: 15px; border: 0; padding: 0; overflow-wrap: anywhere; }
 .goal-actions { margin-top: 8px; }
 .goal-actions button { min-height: 36px; padding: 4px 9px; font-size: 12px; }
@@ -16,7 +16,7 @@
 .planning-editor { background: transparent; padding: 14px 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .goal-card[draggable="true"] { cursor: grab; }
 .planning-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.focus-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.focus-panel { background: color-mix(in srgb, var(--tone-amber) 5%, var(--surface)); border: 1px solid var(--line); border-left: 4px solid var(--star); border-radius: var(--radius); padding: 20px; }
 .quiet-disclosure { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .quiet-disclosure > summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .focus-summary { font-family: var(--display-font); font-size: 23px; font-weight: 700; margin-bottom: 10px; }
@@ -41,21 +41,21 @@
 }
 
 .compass-execution { margin-top: 8px; }
-.compass-add { background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; padding: 4px 0; min-height: 36px; text-align: left; }
+.compass-add { background: transparent; border-color: transparent; color: var(--cell-tone, var(--accent)); font-size: 12px; padding: 4px 0; min-height: 36px; text-align: left; }
 .compass-execution .goal-card { cursor: default; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 8px 0; overflow-wrap: anywhere; }
 .compass-execution .goal-actions { gap: 4px; }
 .execution-editor { padding: 10px; margin-top: 8px; border: 1px solid var(--line); border-radius: 7px; }
 .execution-editor select[multiple] { min-height: 70px; }
 
 .compass-add:hover { color: var(--ink); }
-.compass-task { display: flex; align-items: flex-start; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.compass-task { display: flex; align-items: flex-start; gap: 4px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .compass-task > input { flex: 0 0 auto; margin: 5px 0 0; width: 16px; min-height: 16px; }
 .compass-task-body { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
-.compass-task-body[data-done="true"] > span { text-decoration: line-through; color: var(--muted); }
-.task-parent { display: block; color: var(--muted); font-size: 11px; }
+.compass-task-body[data-done="true"] > :is(span,strong) { text-decoration: line-through; color: var(--muted); }
+.task-parent { display: block; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-star, .icon-button { flex: 0 0 auto; background: transparent; border: 0; min-height: 32px; min-width: 26px; padding: 0 3px; color: var(--muted); font-size: 18px; }
 .task-star[aria-pressed="true"] { opacity: 1; color: var(--star); }
-.compass-task[data-core="true"] { border-bottom-color: var(--star); }
+.compass-task[data-core="true"] { background: color-mix(in srgb, var(--star) 8%, transparent); border-bottom-color: var(--star); border-radius: 5px; }
 .task-detail { font-size: 16px; }
 .core-picker { color: var(--muted); font-size: 13px; }
 .focus-tools { padding-top: 0; border-top: 0; }
