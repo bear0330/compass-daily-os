@@ -134,7 +134,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             <Notice error>原本不同空間各有核心目標，請選擇保留一個；其他承諾及回報會留在歷史紀錄。</Notice>
             {active.map(({ space, focus }) => <article className="goal-card" key={focus.id}><strong>{space.name} · {focus.outcome}</strong><button type="button" disabled={coreBusy} onClick={() => resolveCore(focus.id)}>保留此核心目標</button></article>)}
             {coreError && <Notice error>{coreError}</Notice>}
-        </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} executionRevision={executions.revision} onExecutionChanged={() => { executions.refresh(); onExecutionChanged(); }}/>} 
+        </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} executionRevision={executions.revision} onExecutionChanged={() => { executions.refresh(); onExecutionChanged(); }}/>}
         <section className="section">
             <h2>今日目標與自由筆記</h2>
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>

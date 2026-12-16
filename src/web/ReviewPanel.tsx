@@ -25,7 +25,7 @@ class PrivateExport {
     }
 }
 
-export function ReviewPanel({ client, spaceId, initialDate }: { client: HTTPClient; spaceId: number; initialDate: string }) {
+export function ReviewPanel({ client, spaceId, initialDate, onDirtyChange }: { client: HTTPClient; spaceId: number; initialDate: string; onDirtyChange: (dirty: boolean) => void }) {
     const [date, setDate] = useState(initialDate);
     const [period, setPeriod] = useState(ReviewPeriod.Week);
     const [summary, setSummary] = useState<ReviewSummary>();
@@ -35,6 +35,7 @@ export function ReviewPanel({ client, spaceId, initialDate }: { client: HTTPClie
     const [error, setError] = useState(false);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
+    useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
     useEffect(() => {
         let active = true;

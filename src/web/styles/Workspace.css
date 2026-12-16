@@ -1,17 +1,19 @@
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; white-space: nowrap; letter-spacing: .015em; }
 .topbar { background: var(--header); color: var(--header-ink); border-bottom: 1px solid var(--line); }
-.topbar-inner { max-width: var(--max-width); margin: auto; padding: 12px 24px; display: grid; grid-template-columns: max-content minmax(0,1fr) max-content 44px; align-items: center; gap: 18px; }
+.topbar-inner { max-width: var(--max-width); margin: auto; padding: 12px 24px; display: grid; grid-template-columns: max-content minmax(0,1fr) 44px; align-items: center; gap: 18px; }
 nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.primary-nav { flex-wrap: nowrap; }
+.primary-nav { flex-wrap: nowrap; justify-content: center; }
+.space-section-bar { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: center; gap: 10px; margin: 12px 0 16px; }
+.space-section-bar .settings-trigger { background: transparent; }
 .space-switcher, .space-switcher-measure { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .space-switcher { position: relative; }
 .space-switcher-measure-clip { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 .space-switcher-measure { width: max-content; }
-.topbar .space-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 180px; min-height: 38px; padding: 5px 9px; font-size: 13px; border: 1px solid var(--line); }
+.space-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 180px; min-height: 38px; padding: 5px 9px; font-size: 13px; border: 1px solid var(--line); }
 .space-tab svg { flex: none; }
 .space-tab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.topbar .space-tab[aria-pressed="true"], .topbar .space-overflow[data-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.topbar .space-overflow { flex: none; width: 78px; min-height: 38px; font-size: 13px; padding: 4px 6px; color: var(--header-ink); background: var(--header); }
+.space-tab[aria-pressed="true"], .space-overflow[data-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.space-overflow { flex: none; width: 78px; min-height: 38px; font-size: 13px; padding: 4px 6px; color: var(--ink); background: var(--surface); }
 .topbar button { color: inherit; background: transparent; border-color: transparent; padding-inline: 12px; }
 .topbar button:hover, .topbar button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
 .topbar .theme-picker { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--header-muted); }
@@ -55,8 +57,7 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .topbar-inner { grid-template-columns: minmax(0,1fr) 44px; gap: 8px; }
     .topbar .brand { grid-column: 1; grid-row: 1; }
     .topbar .settings-trigger { grid-column: 2; grid-row: 1; }
-    .topbar .space-switcher { grid-column: 1 / -1; grid-row: 2; }
-    .topbar .primary-nav { grid-column: 1 / -1; grid-row: 3; justify-content: space-between; }
+    .topbar .primary-nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
     .pdca-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 720px) {
@@ -81,3 +82,9 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .compass-grid { grid-template-columns: minmax(0,1fr); }
     .compass-cell[data-center="true"] { grid-column: auto; }
 }
+
+.space-execution-list { margin: 16px 0 22px; }
+.space-execution-list h3 { color: var(--muted); }
+.migration-field { border: 1px solid var(--line); padding: 12px; margin: 12px 0; border-radius: var(--radius); }
+.migration-choice { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; }
+.migration-value { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin: 5px 0; }
