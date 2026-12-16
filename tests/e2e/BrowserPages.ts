@@ -201,6 +201,17 @@ export class DailyPage {
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
     }
 
+    async verifyCompassAppearance() {
+        const cells = this.page.locator(".compass-cell");
+        await expect(cells).toHaveCount(9);
+        const colors = await cells.evaluateAll(items => items.map(item => getComputedStyle(item).borderTopColor));
+
+        expect(new Set(colors).size, "Compass cells use distinct theme accent colors").toBe(4);
+        expect(colors[4], "The center has a distinct highlight").not.toBe(colors[1]);
+        const backgrounds = await cells.evaluateAll(items => items.map(item => getComputedStyle(item).backgroundColor));
+        expect(new Set(backgrounds).size, "The palette is visible in the card surfaces").toBe(4);
+    }
+
     async verifyCompactExecution(title: string) {
         const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
         const cell = this.page.locator(".compass-cell").filter({ has: task });
@@ -225,12 +236,27 @@ export class DailyPage {
         await preview.getByRole("button", { name: "關閉", exact: true }).click();
         await expect(detail).toBeFocused();
         await task.getByRole("checkbox", { name: "完成 " + title }).check();
+        await expect(task.getByText("已完成", { exact: true })).toBeVisible();
         await expect(detail).toBeVisible();
         await detail.click();
         await expect(this.page.getByRole("dialog").getByText(note, { exact: true })).toBeVisible();
         await this.page.getByRole("dialog").press("Escape");
         await expect(detail).toBeFocused();
         await task.getByRole("checkbox", { name: "完成 " + title }).uncheck();
+
+        const viewport = this.page.viewportSize()!;
+        await this.page.setViewportSize({ width: 390, height: viewport.height });
+        try {
+            await detail.click();
+            const mobile = this.page.getByRole("dialog");
+            await expect(mobile.getByText(note, { exact: true })).toBeVisible();
+            const bounds = (await mobile.boundingBox())!;
+            expect(bounds.x).toBeGreaterThanOrEqual(0);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+            await mobile.getByRole("button", { name: "關閉", exact: true }).click();
+        } finally {
+            await this.page.setViewportSize(viewport);
+        }
     }
 
     async createLabeledDailyGoal(title: string, labelName: string) {
