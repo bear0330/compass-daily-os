@@ -9,6 +9,12 @@ import { MetadataMigration } from "../src/infrastructure/MetadataMigration.ts";
 import { CompassDimensionMigration } from "../src/infrastructure/CompassDimensionMigration.ts";
 import { CompassDimensionRepository } from "../src/infrastructure/CompassDimensionRepository.ts";
 import { SQLiteWorkspaceRepository } from "../src/infrastructure/WorkspaceRepository.ts";
+import { PersonalDailyMigration } from "../src/infrastructure/PersonalDailyMigration.ts";
+import { PersonalDailyRepository } from "../src/infrastructure/PersonalDailyRepository.ts";
+import { PersonalTimeBlockMigration } from "../src/infrastructure/PersonalTimeBlockMigration.ts";
+import { TimeBlockMigration } from "../src/infrastructure/TimeBlockMigration.ts";
+import { TimeBlockRepository } from "../src/infrastructure/TimeBlockRepository.ts";
+import { PersonalDailyConflict } from "../src/domain/PersonalDailyConflict.ts";
 
 class MigrationDatabase {
     private readonly database = new DatabaseSync(":memory:");
@@ -86,6 +92,59 @@ test("Migrating a configured compass preserves existing reflections, goal refere
         CompassDimensionMigration.run(storage);
         assert.equal(repository.list(spaceId)[0].items[0].id, itemId, "Reselecting and restarting preserve the original identity");
         assert.equal(sql.exec("PRAGMA foreign_key_check").toArray().length, 0, "All historical references remain valid");
+    } finally {
+        database.close();
+    }
+});
+
+test("A shared day preserves conflicting legacy inputs and existing time block identities through migration", () => {
+    const database = new MigrationDatabase();
+    const { storage, sql } = database;
+    try {
+        Migration.run(storage);
+        PlanningMigration.run(storage);
+        SpaceJournalMigration.run(storage);
+        ExecutionMigration.run(storage);
+        MetadataMigration.run(storage);
+        CompassDimensionMigration.run(storage);
+        TimeBlockMigration.run(storage);
+
+        const [personal, business] = sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id").toArray();
+        const date = "2026-12-15";
+        const legacy = new SQLiteWorkspaceRepository(storage);
+        const first = sql.exec<{ id: number }>("INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,'','晴朗','好',2,0) RETURNING id", personal.id, date, "Personal note").one();
+        const second = sql.exec<{ id: number }>("INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,'','晴朗','低落',4,0) RETURNING id", business.id, date, "Business note").one();
+        const blockId = sql.exec<{ id: number }>("INSERT INTO time_block(space_id,business_date,title,start_minute,duration_minutes) VALUES (?,?,?,?,?) RETURNING id", business.id, date, "Existing meeting", 600, 30).one().id;
+
+        PersonalDailyMigration.run(storage);
+        PersonalTimeBlockMigration.run(storage);
+        const days = new PersonalDailyRepository(storage);
+        const imported = days.read(date);
+
+        assert.equal(imported.value.weather, "晴朗", "Identical weather is merged automatically");
+        assert.deepEqual(imported.conflictFields.sort(), ["journal", "mood", "water"], "Different values require an explicit owner decision");
+        assert.deepEqual(imported.sources.map(source => [source.entryId, source.value.journal, source.value.water]), [[first.id, "Personal note", 2], [second.id, "Business note", 4]], "Every source value remains available");
+        assert.throws(() => days.save(date, { expectedRevision: imported.revision, value: imported.value, resolveMigration: false }), PersonalDailyConflict, "An unresolved day cannot silently discard differing data");
+
+        const value = { ...imported.value, journal: "Personal note\nBusiness note", mood: "好", water: 4 };
+        const saved = days.save(date, { expectedRevision: imported.revision, value, resolveMigration: true });
+        assert.deepEqual(saved.value, value, "Owner explicitly resolves the shared day");
+        assert.deepEqual(saved.conflictFields, [], "Resolution closes the migration conflict");
+        assert.deepEqual(saved.sources, imported.sources, "Resolution retains the original snapshots");
+        assert.equal(legacy.readDaily(personal.id, date)?.journal, "Personal note");
+        assert.equal(legacy.readDaily(business.id, date)?.journal, "Business note");
+
+        const timeline = new TimeBlockRepository(storage);
+        assert.deepEqual(timeline.listPersonal(date, date).map(block => [block.id, block.spaceId]), [[blockId, business.id]], "Migration keeps the existing time block and its source");
+        const free = timeline.savePersonal(date, { spaceId: null, title: "Lunch", startMinute: 720, durationMinutes: 60, objectiveId: null, executionId: null });
+        assert.equal(free.spaceId, null, "A personal appointment does not require a space");
+        assert.equal(timeline.list(business.id, date, date).length, 1, "Space reads exclude unassigned personal activities");
+
+        PersonalDailyMigration.run(storage);
+        PersonalTimeBlockMigration.run(storage);
+        assert.deepEqual(days.read(date), saved, "Migration is idempotent after the owner resolves a conflict");
+        assert.equal(timeline.listPersonal(date, date).length, 2, "Restart does not duplicate appointments");
+        assert.equal(sql.exec("PRAGMA foreign_key_check").toArray().length, 0, "Migration retains referential integrity");
     } finally {
         database.close();
     }

@@ -100,7 +100,7 @@ export class DailyPage {
             { spaceId: businessId, title: "Business meeting", startMinute: 570, durationMinutes: 30, objectiveId: null, executionId: null },
             { spaceId: null, title: "Lunch", startMinute: 720, durationMinutes: 60, objectiveId: null, executionId: null },
         ];
-        const blocks = [];
+        const blocks: { id: number; spaceId: number | null; startMinute: number }[] = [];
         for (const entry of entries) {
             const response = await this.page.request.post(path, { headers: { Origin: origin }, data: entry });
             expect(response.status(), "Owner can plan across spaces and without a space").toBe(201);
