@@ -3,6 +3,10 @@ import { DEFAULT_ACCESS_DAYS, AccessScope, AccessScopeRequirements, accessScopeL
 import type { Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
+import { PermissionGroup, PermissionSelection } from "./PermissionGroup.tsx";
+
+const spaceOptions = PermissionSelection.options<AccessScope>(accessScopeLabels);
+const personalOptions = PermissionSelection.options<PersonalScope>(personalScopeLabels);
 
 export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Space[] }) {
     const [tokens, setTokens] = useState<AccessTokenInfo[]>([]);
@@ -51,6 +55,13 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
         }
     }
 
+    const allSelected = spaces.every(space => PermissionSelection.allSelected(spaceOptions, spaceScopes[space.id] ?? [])) && PermissionSelection.allSelected(personalOptions, personalScopes);
+
+    function toggleAll() {
+        setSpaceScopes(allSelected ? {} : Object.fromEntries(spaces.map(space => [space.id, PermissionSelection.all(spaceOptions)])));
+        setPersonalScopes(allSelected ? [] : PermissionSelection.all(personalOptions));
+    }
+
     const grants = spaces.flatMap(space => spaceScopes[space.id]?.length ? [{ spaceId: space.id, scopes: spaceScopes[space.id] }] : []);
     const valid = (grants.length > 0 || personalScopes.length > 0) && grants.every(grant => AccessScopeRequirements.isValid(grant.scopes)) && PersonalScopeRequirements.isValid(personalScopes);
 
@@ -62,13 +73,14 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
         {loading && <p role="status" className="muted">載入憑證清單…</p>}
         <fieldset disabled={busy || loading}>
             <label className="field" htmlFor="assistant-name">憑證名稱<input id="assistant-name" value={name} onChange={event => setName(event.target.value)}/></label>
-            <h3>空間權限</h3>
-            {spaces.map(space => <fieldset key={space.id} aria-label={space.name} className="planning-editor"><legend>{space.name}</legend>
-                {Object.entries(accessScopeLabels).map(([id, label]) => <label key={id} className="check-field"><input type="checkbox" checked={(spaceScopes[space.id] ?? []).includes(Number(id) as AccessScope)} onChange={event => setSpaceScopes(previous => ({ ...previous, [space.id]: event.target.checked ? [...(previous[space.id] ?? []), Number(id) as AccessScope] : (previous[space.id] ?? []).filter(scope => scope !== Number(id)) }))}/>{label}</label>)}
-            </fieldset>)}
-            <fieldset aria-label="個人共用權限" className="planning-editor"><legend>個人共用權限</legend>
-                {Object.entries(personalScopeLabels).map(([id, label]) => <label key={id} className="check-field"><input type="checkbox" checked={personalScopes.includes(Number(id) as PersonalScope)} onChange={event => setPersonalScopes(previous => event.target.checked ? [...previous, Number(id) as PersonalScope] : previous.filter(scope => scope !== Number(id)))}/>{label}</label>)}
-            </fieldset>
+            <div className="permission-heading">
+                <h3>空間權限</h3>
+                <button type="button" onClick={toggleAll}>{allSelected ? "取消全選所有權限" : "全選所有權限"}</button>
+            </div>
+            <p className="muted">全選所有權限包含目前所有空間與個人共用的讀取及寫入授權。</p>
+            {spaces.map(space => <PermissionGroup key={space.id} name={space.name} options={spaceOptions} value={spaceScopes[space.id] ?? []}
+                onChange={value => setSpaceScopes(previous => ({ ...previous, [space.id]: value }))}/>)}
+            <PermissionGroup name="個人共用權限" options={personalOptions} value={personalScopes} onChange={setPersonalScopes}/>
             <p className="muted">預設不授權。統一時間表寫入需要讀取權限；空間內寫入仍需該空間的對應權限。「調整下一次檢查時刻」與「安排每日 P 時間表」是獨立寫入授權，皆需要每日核心安排權限。「修改既有正式目標」另需正式規劃權限。「新增及修改執行記錄」需要執行記錄讀取權限。週期回顧需正式規劃與執行記錄，自訂欄位需正式規劃。</p>
             <label className="check-field"><input type="checkbox" checked={unlimited} onChange={event => setUnlimited(event.target.checked)}/>永久有效（直到撤銷）</label>
             <label className="field">有效天數（1–90）<input type="number" min={1} max={90} disabled={unlimited} value={validDays} onChange={event => setValidDays(Number(event.target.value))}/></label>
