@@ -28,6 +28,7 @@ export class DailyPage {
         const sections = ["方向羅盤", "★ 今日核心目標", "今日目標與自由筆記", "其他今日安排與記錄", "每日 PDCA", "成功日記"];
         await expect(this.page.getByRole("heading", { name: "★ 今日核心目標", exact: true })).toBeVisible();
         await expect(this.page.locator("h2").filter({ hasText: /^(方向羅盤|★ 今日核心目標|今日目標與自由筆記|其他今日安排與記錄|每日 PDCA|成功日記)$/ })).toHaveText(sections);
+
         await expect(this.page.locator("#points"), "Success points are no longer an input").toHaveCount(0);
         await expect(this.page.locator("#success"), "Success journal remains editable").toBeEditable();
     }
@@ -55,6 +56,7 @@ export class DailyPage {
     async selectAndClearCore(title: string) {
         const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
         const star = task.locator(".task-star");
+
         await star.click();
         await expect(star, "Selected objective is marked as today's core").toHaveAttribute("aria-pressed", "true");
 
@@ -103,6 +105,7 @@ export class PlanningPage {
     private async openEditor(title: string) {
         const card = this.page.locator(".goal-card").filter({ has: this.page.getByRole("heading", { name: title, exact: true }) });
         const edit = card.getByRole("button", { name: "編輯", exact: true });
+
         await expect(edit.locator("svg"), "Edit uses a pencil icon").toBeVisible();
         await edit.click();
 
@@ -116,6 +119,7 @@ export class PlanningPage {
         const dialog = await this.openEditor(title);
         await dialog.locator("#goal-title").fill("Unconfirmed change");
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
+
         await expect(dialog, "Cancel closes the editor").toHaveCount(0);
         await expect(this.page.locator(".goal-card").getByRole("heading", { name: title, exact: true }), "Cancel preserves the title").toBeVisible();
     }
@@ -125,6 +129,7 @@ export class PlanningPage {
         const dialog = await this.openEditor(title);
         await dialog.locator("#goal-description").fill(description);
         await dialog.getByRole("button", { name: "確認修改", exact: true }).click();
+
         await expect(dialog, "Confirmation closes the daily goal dialog").toHaveCount(0);
         await expect(this.page.getByText("草稿已儲存", { exact: true }), "Owner's edit is automatically saved").toBeVisible();
     }

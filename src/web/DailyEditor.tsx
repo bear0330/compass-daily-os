@@ -90,7 +90,11 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
                 <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={chooseCore}/>
             </details>)}
         </section>
-        {choosing && <Modal title="選擇今日核心目標" onClose={() => { if (!coreBusy) { setChoosing(false); } }}>
+        {choosing && <Modal title="選擇今日核心目標" onClose={() => {
+            if (!coreBusy) {
+                setChoosing(false);
+            }
+        }}>
             <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
             {coreError && <Notice error>{coreError}</Notice>}
             <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && coreId === data.focus?.objectiveId ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>

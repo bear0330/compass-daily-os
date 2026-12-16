@@ -26,6 +26,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
     async function save() {
         setBusy(true);
         setError("");
+
         try {
             if (mode === "action") {
                 await client.saveExecution(spaceId, {
@@ -43,6 +44,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             } else if (mode === "record" && recordId !== undefined) {
                 await client.linkCompassExecution(spaceId, itemId, recordId);
             }
+
             onSaved();
             onClose();
         } catch (reason) {
@@ -62,7 +64,11 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
         { value: "record", label: "已有記錄" },
     ];
 
-    return <Modal title={itemLabel + " · 新增"} onClose={() => { if (!busy) { onClose(); } }}>
+    return <Modal title={itemLabel + " · 新增"} onClose={() => {
+        if (!busy) {
+            onClose();
+        }
+    }}>
         <fieldset disabled={busy}>
             <div className="modal-tabs">{modeOptions.map(option => <button type="button" key={option.value} aria-pressed={mode === option.value} disabled={createdGoalId !== undefined} onClick={() => {
                 setMode(option.value);

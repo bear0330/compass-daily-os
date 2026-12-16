@@ -224,6 +224,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const published = await (await page.request.get("/api/v1/spaces/" + businessId + "/objectives")).json();
     const quickGoal = published.goals.find((goal: { title: string }) => goal.title === "Review tomorrow's priorities");
     const operational = published.labels.find((label: { name: string }) => label.name === "Operational");
+
     expect(quickGoal, "Quick goal is published").toBeDefined();
     expect(quickGoal.labelIds, "Quick goal persists the selected label").toContain(operational.id);
 
@@ -239,6 +240,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     try {
         await objectiveEditor.connect();
         expect(await objectiveEditor.tools(), "Goal write permission exposes its MCP tool").toContain("compass_update_objective");
+
         const plan = await objectiveEditor.call("compass_objectives");
         const goal = plan.goals.find((item: { id: number }) => item.id === quickGoal.id);
         const changes = { title: "Review revised priorities", description: goal.description + "\nhttps://example.test/card/123" };
@@ -263,6 +265,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect(withDraft.hasDraft, "Assistant can detect an active owner draft").toBe(true);
         await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: withDraft.revision, changes: { description: "Conflicting edit" } }, "Compass API returned HTTP 409");
         await planning.publish();
+
         const ownerPublished = await objectiveEditor.call("compass_objectives");
         expect(ownerPublished.goals.find((item: { id: number }) => item.id === goal.id).description, "Owner draft survives the assistant conflict and publishes").toBe(ownerDescription);
     } finally {

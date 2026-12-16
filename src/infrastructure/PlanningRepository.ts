@@ -130,12 +130,14 @@ export class SQLitePlanningRepository implements PlanningRepository {
             if (value.executionId !== undefined && !record) {
                 throw new RangeError("Checklist action not found");
             }
+
             if (record?.goalId) {
                 const existing = published.goals.find(goal => goal.id === record.goalId);
                 if (existing) {
                     return existing;
                 }
             }
+
             if (value.parentId !== null && (!published.goals.some(goal => goal.id === value.parentId) || !draft.goals.some(goal => goal.id === value.parentId))) {
                 throw new RangeError("Parent must exist in both current plan and draft");
             }
@@ -144,6 +146,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
             const goal: Goal = { id, title: value.title, description: "", parentId: value.parentId, dimensionId: value.dimensionId, scale: Scale.Day, period: value.date, deadline: null, labelIds: value.labelIds ?? [], position: published.goals.length, customFields: [] };
             const snapshot = this.snapshot(spaceId, [...published.goals, goal]).find(item => item.id === id)!;
             this.publish(spaceId, [...published.goals, snapshot], published.collectionFields);
+
             const state = this.getDraft(spaceId);
             if (state.active) {
                 this.insertState(snapshot, null, state.id);
@@ -154,6 +157,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
                 this.sql.exec("UPDATE execution_record SET daily_objective_id=? WHERE id=?", id, record.id);
                 this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?) ON CONFLICT(execution_record_id,objective_id) DO NOTHING", record.id, id);
             }
+
             return snapshot;
         });
     }

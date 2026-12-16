@@ -117,7 +117,6 @@ export class PlanningService {
                 parentId = parent.parentId;
             }
         }
-
     }
 
     save(spaceId: number, value: unknown, publish: boolean) {

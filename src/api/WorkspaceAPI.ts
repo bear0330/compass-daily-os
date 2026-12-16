@@ -109,9 +109,11 @@ export class WorkspaceAPI {
             if (error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict) {
                 return context.json({ message: error.message }, 409);
             }
+
             if (error instanceof GoalUpdateForbidden) {
                 return context.json({ message: error.message }, 403);
             }
+
             if (error instanceof RangeError) {
                 return context.json({ message: "Resource not found" }, 404);
             }

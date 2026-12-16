@@ -228,6 +228,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                 if (goals.some(goal => goal.parentId === editor.id)) {
                     return "請先移除或重新配置子目標關聯";
                 }
+
                 if (window.confirm("從目前規劃移除此目標？正式歷史仍會保留。")) {
                     updateGoals(goals.filter(goal => goal.id !== editor.id));
                     setEditor(undefined);

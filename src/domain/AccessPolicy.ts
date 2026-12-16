@@ -21,11 +21,11 @@ export class AccessPolicy {
         }
 
         const resource = path.slice(prefix.length);
-
         const writeScope = this.getWriteScope(request);
         if (writeScope !== undefined) {
             return AccessScopeRequirements.allows(writeScope, scopes);
         }
+
         if (request.method !== "GET") {
             return false;
         }
@@ -37,9 +37,11 @@ export class AccessPolicy {
         if (/^daily-comparison\/\d{4}-\d{2}-\d{2}$/.test(resource)) {
             return scopes.includes(AccessScope.Focus) && scopes.includes(AccessScope.Execution);
         }
+
         if (resource === "execution-schedule" && !scopes.includes(AccessScope.Planning)) {
             return false;
         }
+
         return scopes.some(scope => this.paths[scope].some(pattern => pattern.test(resource)));
     }
 
@@ -56,6 +58,7 @@ export class AccessPolicy {
         if (/^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(path)) {
             return AccessScope.ScheduleCheckpoint;
         }
+
         if (/^\/api\/v1\/spaces\/\d+\/time-blocks\/\d{4}-\d{2}-\d{2}$/.test(path)) {
             return AccessScope.PlanTime;
         }
