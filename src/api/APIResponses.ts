@@ -39,7 +39,7 @@ export class APIResponses {
     static readonly review = z.object({
         period: reviewInputSchema.shape.period, from: this.date, to: this.date, note: this.reviewNote.nullable(),
         recordedDays: z.number().int(), completedEvents: z.number().int(), recordedEvents: z.number().int(), effortMinutes: z.number().nullable(),
-        goals: z.array(z.object({ goal: this.goal, achievements: z.array(this.achievement) })), records: z.array(this.execution),
+        goals: z.array(z.object({ goal: this.goal, achievements: z.array(this.achievement), spaceId: this.id.optional(), spaceName: z.string().optional() })), records: z.array(this.execution.extend({ spaceId: this.id.optional(), spaceName: z.string().optional() })),
     });
     static readonly token = accessGrantsSchema.extend({ legacy: z.boolean(), id: this.id, createdAt: this.timestamp, expiresAt: this.timestamp, revokedAt: this.timestamp.nullable() });
     static readonly issuedToken = this.token.extend({ token: z.string() });

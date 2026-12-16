@@ -303,16 +303,20 @@ export class HTTPClient {
     saveSpaceFields(spaceId: number, input: FieldAssignment[]) {
         return this.request<FieldAssignment[]>(this.spacePath(spaceId, "custom-fields"), "PUT", input);
     }
-    readReview(spaceId: number, period: ReviewPeriod, date: string) {
-        return this.request<ReviewSummary>(this.spacePath(spaceId, "period-reviews") + "?" + new URLSearchParams({ period: String(period), date }));
+    private reviewPath(spaceId: number | null, resource: string) {
+        return spaceId === null ? "/api/v1/personal/" + resource : this.spacePath(spaceId, resource);
     }
 
-    saveReview(spaceId: number, input: ReviewInput) {
-        return this.request<ReviewNote>(this.spacePath(spaceId, "period-reviews"), "PUT", input);
+    readReview(spaceId: number | null, period: ReviewPeriod, date: string) {
+        return this.request<ReviewSummary>(this.reviewPath(spaceId, "period-reviews") + "?" + new URLSearchParams({ period: String(period), date }));
     }
 
-    exportSpace(spaceId: number, period: ReviewPeriod, date: string) {
-        return this.request<unknown>(this.spacePath(spaceId, "exports") + "?" + new URLSearchParams({ period: String(period), date }));
+    saveReview(spaceId: number | null, input: ReviewInput) {
+        return this.request<ReviewNote>(this.reviewPath(spaceId, "period-reviews"), "PUT", input);
+    }
+
+    exportSpace(spaceId: number | null, period: ReviewPeriod, date: string) {
+        return this.request<unknown>(this.reviewPath(spaceId, "exports") + "?" + new URLSearchParams({ period: String(period), date }));
     }
     listAccessTokens() {
         return this.request<AccessTokenInfo[]>("/api/v1/access-tokens");

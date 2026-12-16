@@ -59,6 +59,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     const [dirty, setDirty] = useState(false);
     const [planningDirty, setPlanningDirty] = useState(false);
     const [reviewDirty, setReviewDirty] = useState(false);
+    const [personalReview, setPersonalReview] = useState(true);
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState("");
@@ -205,7 +206,14 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                 setSpaces(previous => [...previous, space]);
                 setSelections(previous => ({ ...previous, [Page.Settings]: space.id }));
             }} onConfigure={setSettingsSpaceId} onLogout={logout}/>}
-            {page === Page.Review && selectedSpace && <>{spaceControl}<ReviewPanel key={selectedSpace.id} client={client} spaceId={selectedSpace.id} initialDate={date} onDirtyChange={setReviewDirty}/></>}
+            {page === Page.Review && selectedSpace && <>
+                <div className="tabs" aria-label="回顧範圍">
+                    <button type="button" aria-pressed={personalReview} onClick={() => { if (!personalReview && canLeave()) { setReviewDirty(false); setPersonalReview(true); } }}>整體回顧</button>
+                    <button type="button" aria-pressed={!personalReview} onClick={() => { if (personalReview && canLeave()) { setReviewDirty(false); setPersonalReview(false); } }}>個別空間</button>
+                </div>
+                {!personalReview && spaceControl}
+                <ReviewPanel key={personalReview ? "personal" : selectedSpace.id} client={client} spaceId={personalReview ? null : selectedSpace.id} initialDate={date} onDirtyChange={setReviewDirty}/>
+            </>}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>
                 {history.length ? <ul className="history-list">{history.map(item => <li key={item.date}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}
