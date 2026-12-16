@@ -71,6 +71,8 @@ jobs:
           assert "post" in spec["paths"]["/api/v1/spaces/{spaceId}/execution-records"]
           assert "assistantToken" in spec["components"]["securitySchemes"]
           assert {"assistantToken": []} in spec["paths"]["/api/v1/spaces/{spaceId}/daily-focus/{date}/checkpoint"]["put"]["security"]
+          assert {"assistantToken": []} in spec["paths"]["/api/v1/spaces/{spaceId}/time-blocks/{date}"]["put"]["security"]
+          assert {"assistantToken": []} not in spec["paths"]["/api/v1/spaces/{spaceId}/time-blocks/{date}/{id}"]["delete"]["security"]
           print("OpenAPI contract available:", len(spec["paths"]), "paths")
           PY
       - name: Verify remote MCP rejects anonymous initialization

@@ -19,6 +19,12 @@ flowchart LR
 4. 點選已安排的時間區塊，修改開始時間、長度、名稱或關聯；拖移區塊可保留長度並調整開始時間。點選空白時段或新增自由行程可直接建立臨時行程。
 5. 每次儲存、拖放或移除立即保存時間表。原 P 的假設與備註仍可編輯，隨每日紀錄儲存。
 
+## 助理協助安排
+
+使用者先整理九宮格目標及行動，再授權外部助理安排 P。助理根據已知會議、個人與企業行事曆、今日核心成果、待辦優先順序與預估工作量，將工作及固定行程安排到現有時間表。保留必要休息與緩衝；無法取得的行事曆資料不得假設為空閒。可只安排部分項目，不需把所有待辦硬塞到一天內。
+
+助理透過獨立授權的 MCP 批次更新工具儲存安排；使用者可直接從同一 P 畫面拖曳或修改，重新讀取時間表即可同步外部修改及 D。省略的既有區塊保持不變；若使用者或其他助理已改變時間表，批次更新會拒絕，重新讀取後才能繼續。技術契約見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md#每日-p-時間表)。外部行事曆由助理取得，Compass 不建立額外日曆同步機制。
+
 ## 時間配置
 
 時間區塊（Time Block）是一筆指定開始時間和預留長度的當日安排。以 Asia/Taipei 業務日期及午夜後分鐘數保存；預設顯示 07:00–24:00，每小時一列，開始時間與長度採 15 分鐘粒度，長度直接決定區塊高度。重疊的安排使用並排欄位，容許 AI 或其他外部工作平行進行。
@@ -29,7 +35,7 @@ flowchart LR
 
 ## 分層
 
-資料表與 ID 規則見 [DATA_MODEL.md](DATA_MODEL.md)；HTTP API 見 [ARCHITECTURE.md](ARCHITECTURE.md)。外部助理透過 [API_ACCESS.md](API_ACCESS.md) 的每日執行控制權限及 [MCP_INTEGRATION.md](MCP_INTEGRATION.md) 的唯讀工具取得時間配置。介面樣式依 [UI_THEMES.md](UI_THEMES.md) 維護。
+資料表與 ID 規則見 [DATA_MODEL.md](DATA_MODEL.md)；HTTP API 見 [ARCHITECTURE.md](ARCHITECTURE.md)。外部助理透過 [API_ACCESS.md](API_ACCESS.md) 的每日執行控制權限及 [MCP_INTEGRATION.md](MCP_INTEGRATION.md) 的授權工具取得及調整時間配置。介面樣式依 [UI_THEMES.md](UI_THEMES.md) 維護。
 
 ## D：事實與執行落差
 

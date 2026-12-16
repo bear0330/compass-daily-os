@@ -1,3 +1,4 @@
+import { timePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
 import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -26,6 +27,7 @@ export class CompassTools {
         this.register(server, "compass_daily_comparison", "Read PDCA D: time allocation versus execution, check-ins and pending work.", dateInput, "daily-comparison/:date");
         this.register(server, "compass_checkpoints", "Read checkpoints in an inclusive business date range.", range, "checkpoints", input => input);
         this.registerCheckpointScheduler(server);
+        this.registerTimePlanner(server);
 
         this.register(server, "compass_action_continuations", "Read unfinished actions available to continue from an earlier business date.", z.object({ date, sourceDate: date }), "action-continuations", input => ({ date: input.date, source_date: input.sourceDate }));
         this.register(server, "compass_work_states", "Read current goal work states or history for a specific goal.", z.object({ objectiveId: id.optional() }), "work-states", input => ({ objective_id: input.objectiveId }));
@@ -70,6 +72,18 @@ export class CompassTools {
             inputSchema: checkpointScheduleSchema.extend({ date: CompassTools.date }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
         }, ({ date, ...input }) => this.invoke(() => this.client.scheduleCheckpoint(date, input)));
+    }
+
+    private registerTimePlanner(server: McpServer) {
+        if (!this.client.canAccess("time-blocks/2027-01-01", "PUT")) {
+            return;
+        }
+
+        server.registerTool("compass_update_time_plan", {
+            description: "Arrange daily PDCA P time blocks around known meetings and existing commitments. First read compass_time_blocks for the date and pass its full unchanged array as expectedBlocks; read compass_daily_focus, compass_execution_records, compass_compass_goals and compass_schedule where authorized. Upserts without id create a block; with id update that block. Only explicit removeIds delete blocks; omitted blocks are preserved. Minutes are Taipei local minutes since midnight, 420–1440, in 15-minute increments. Link actual goal/action IDs or use null for free blocks. Keep existing appointments, avoid unintended overlap, and leave breaks and buffers; intentional parallel work is allowed. Never mark actions done or modify calendar events. On HTTP 409 read the latest P and reconsider. Returns the saved timeline.",
+            inputSchema: timePlanUpdateSchema.safeExtend({ date: CompassTools.date }),
+            annotations: { ...CompassTools.annotations, readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+        }, ({ date, ...input }) => this.invoke(() => this.client.updateTimePlan(date, input)));
     }
 
     private async invoke(operation: () => Promise<unknown>) {

@@ -30,6 +30,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | 理解規劃與父子關係 | compass_objectives、compass_plan_version |
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |
 | 設定或調整下一次檢查時刻（明確寫入授權） | compass_schedule_checkpoint |
+| 安排每日 P 時間表（明確寫入授權） | compass_update_time_plan |
 | 恢復暫停工作 | compass_resume_points、compass_work_states、compass_action_continuations |
 | 查詢事實、指標與評估結果 | compass_execution_records、compass_metrics、compass_achievement |
 | 查詢預定執行與 [每日時間配置](DAILY_TIME_PLAN.md) | compass_schedule、compass_time_blocks、compass_daily_comparison |
@@ -57,6 +58,23 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 
 工具只保存檢查時刻，不產生回報、執行紀錄或工時，也不改變核心目標、最低成果、期限或時間預算。助理須依成功回傳的 dueAt 更新自己的喚起排程；見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
+## 每日 P 時間表
+
+使用者另勾選「安排每日 P 時間表」及每日核心安排權限；讀取九宮格、目標及待辦還須授予對應的日記、規劃與執行資料權限。檢查點寫入權限與 P 時間表寫入權限獨立。
+
+助理先透過 `compass_time_blocks` 讀取完整時間表，再讀取已授權的九宮格、正式目標、待辦、核心成果和外部行事曆，自行安排優先次序。使用 `compass_update_time_plan`：
+
+| 參數 | 語意 |
+| --- | --- |
+| date | 台北工作日期 YYYY-MM-DD |
+| expectedBlocks | 原樣傳回最近一次 compass_time_blocks 的完整陣列，空表為 [] |
+| upserts | 新增或更新的區塊，含 title、startMinute、durationMinutes、objectiveId、executionId；有 id 時更新，無 id 時新增 |
+| removeIds | 明確要移除的區塊 ID 陣列；不移除時傳 [] |
+
+例如新增 11:00 至 12:00 的會議，startMinute=660、durationMinutes=60、objectiveId=null、executionId=null。正式目標或待辦則使用原 ID 關聯。開始及長度以午夜後分鐘與 15 分鐘粒度表示，範圍 07:00–24:00。最多每次新增或更新 100 項、移除 100 項；一個 ID 不可重複操作。整批在同一 SQLite 交易內驗證及保存，回傳完整最新時間表；未指定的區塊不變。若其他人已修改時間表，回傳 HTTP 409，重新讀取再決策，不盲目重試。
+
+助理應先保留會議及使用者既有安排，按 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) 分配工作、休息及緩衝；重疊可用於有意安排的平行工作。此工具不修改外部日曆、正式目標、核心承諾或執行成果。
+
 ## 驗證
 
-以隔離的本機 Worker、真實瀏覽器及官方 MCP Client 執行 `npm run test:e2e`。核心情境涵蓋擁有者建立資料、授權、遠端讀取、空間限制及撤銷。正式部署另檢查匿名 MCP 請求必須回傳 401，不使用私人資料或正式 Token 進行自動化測試。
+以隔離的本機 Worker、真實瀏覽器及官方 MCP Client 執行 `npm run test:e2e`。核心情境涵蓋擁有者建立資料、授權、遠端讀取、檢查點及時間表寫入、使用者手動調整、衝突、批次回滾、空間限制及撤銷。正式部署另檢查匿名 MCP 請求必須回傳 401，不使用私人資料或正式 Token 進行自動化測試。

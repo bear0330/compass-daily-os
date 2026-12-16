@@ -1,3 +1,4 @@
+import type { TimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
@@ -37,6 +38,10 @@ export class CompassAPIClient {
         return this.send(this.request("daily-focus/" + date + "/checkpoint", {}, "PUT", input));
     }
 
+    updateTimePlan(date: string, input: TimePlanUpdate) {
+        return this.send(this.request("time-blocks/" + date, {}, "PUT", input));
+    }
+
     private async send(request: Request) {
         const response = await this.workspace.fetch(request);
         if (!response.ok) {
@@ -46,7 +51,7 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput) {
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate) {
         const url = new URL("/api/v1/spaces/" + this.identity.spaceId + "/" + resource, this.origin);
         for (const [name, value] of Object.entries(query)) {
             if (value !== undefined) {

@@ -38,6 +38,9 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
             if (active) {
                 setBlocks(value);
                 setError("");
+                if (reload > 0) {
+                    onPlanChanged();
+                }
             }
         }).catch(reason => {
             console.error("Time plan read failed", reason);
@@ -125,7 +128,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
     }
 
     return <div className="day-plan">
-        <div className="section-heading"><h3><button type="button" className="plain time-plan-title" disabled={loading} onClick={() => setOpen(true)}>P · 今日時間安排</button></h3><button type="button" className="plain" disabled={loading} onClick={() => setOpen(true)}>編排時間 ↗</button></div>
+        <div className="section-heading"><h3><button type="button" className="plain time-plan-title" disabled={loading} onClick={() => setOpen(true)}>P · 今日時間安排</button></h3><div className="planning-actions"><button type="button" className="plain" disabled={loading || busy || open} onClick={() => setReload(value => value + 1)}>重新讀取時間表</button><button type="button" className="plain" disabled={loading} onClick={() => setOpen(true)}>編排時間 ↗</button></div></div>
         {error && !open && <><Notice error>{error}</Notice><button type="button" onClick={() => setReload(value => value + 1)}>重新讀取</button></>}
         <TimeBlockTimeline blocks={blocks} onBlock={block => { setEditor(block); setOpen(true); }}/>
         {notes && <details className="time-notes"><summary>假設與備註</summary><textarea aria-label="P 假設與備註" rows={3} value={notes} onChange={event => onNotes(event.target.value)}/></details>}

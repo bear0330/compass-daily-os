@@ -29,7 +29,7 @@ export function TimeBlockEditor({ initial, sources, busy, onSave, onRemove, onCa
             {sources.map(source => <option key={source.key} value={source.key}>{source.title}</option>)}
         </select></label>
         <div className="planning-form-grid">
-            <label className="field">開始時間<select value={value.startMinute} onChange={event => {
+            <label className="field" htmlFor="time-block-start">開始時間<select id="time-block-start" value={value.startMinute} onChange={event => {
                 const startMinute = Number(event.target.value);
                 setValue(previous => ({ ...previous, startMinute, durationMinutes: Math.min(previous.durationMinutes, DAY_PLAN_END - startMinute) }));
             }}>{starts.map(minute => <option key={minute} value={minute}>{TimeBlockLayout.format(minute)}</option>)}</select></label>

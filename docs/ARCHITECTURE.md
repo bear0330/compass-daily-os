@@ -64,7 +64,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | execution-records、execution-records/{id} | GET 日期區間、POST 新增、PUT 修正、DELETE 刪除事件 |
 | objectives/{id}/achievement | GET 達成情況；date、選填 version_id |
 | execution-schedule | GET 指定日期的預期執行清單 |
-| time-blocks/{date}、time-blocks/{date}/{id} | GET/POST 當日時間配置、PUT/DELETE 個別區塊；見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) |
+| time-blocks/{date}、time-blocks/{date}/{id} | GET/POST 當日時間配置、PUT 批次更新當日配置（快照驗證）、PUT/DELETE 個別區塊；見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) |
 | daily-comparison/{date} | GET [PDCA D 執行對照](DAILY_TIME_PLAN.md#d事實與執行落差) |
 | daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報 |
 | daily-focus/{date}/checkpoint | PUT 僅安排下一個檢查點，檢查當前承諾與待檢查 ID、保存來源及原因 |
@@ -91,13 +91,13 @@ API 以複數資源命名；SQL 表名規則見 [DATA_MODEL.md](DATA_MODEL.md)�
 
 ## MCP 整合
 
-MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。[Worker 遠端 MCP](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。預設唯讀，檢查點調整採獨立寫入授權與可追蹤的操作；其他寫入能力另行授權。
+MCP（Model Context Protocol）是 AI 助理與工具、資源互通的標準協定。[Worker 遠端 MCP](MCP_INTEGRATION.md) 以授權 API client 身分呼叫 HTTP API，提供例如列出目標、按空間與版本查詢規劃、查詢日期區間日記、執行記錄、各目標達成情況、當日核心安排與檢查點等工具。API 服務層是共同業務邏輯的唯一來源。預設唯讀，檢查點調整與 P 時間表更新採獨立寫入授權；其他寫入能力另行授權。
 
 ## 部署及資料安全
 
 - 個人 Cloudflare 帳戶部署 Workers、Static Assets 與 SQLite-backed Durable Object。
 - GitHub Public Repository 儲存可公開原始碼與通用文件；私人目標、實際資料、密鑰、備份與內部規範放在經授權的私人位置。
-- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。業務 API 驗證擁有者 Session 或符合範圍的機器憑證。Session 寫入檢查同源；明確授權的 Bearer Token 只允許專用檢查點寫入入口。外部助理使用獨立、可撤銷且有範圍的授權憑證，管理及授權規則見 [API_ACCESS.md](API_ACCESS.md)。
+- Better Auth 提供電子郵件與密碼登入、Session Cookie（登入狀態憑證）、密碼變更與登入頻率限制。認證和資料操作均在私人 Durable Object 內處理。首次帳號建立須同時符合部署設定的擁有者電子郵件及一次性初始化代碼，且資料庫尚無使用者；其餘公開註冊入口關閉。業務 API 驗證擁有者 Session 或符合範圍的機器憑證。Session 寫入檢查同源；明確授權的 Bearer Token 只允許明確授權的專用檢查點與 P 批次時間表寫入入口。外部助理使用獨立、可撤銷且有範圍的授權憑證，管理及授權規則見 [API_ACCESS.md](API_ACCESS.md)。
 - 私人 API 回應使用適當的禁止快取標頭，敏感文字與憑證不進入一般日誌。
 - 開發、測試與正式環境使用獨立物件及資料。
 - 個人時區預設 Asia/Taipei，可由設定管理；資料日期規則見 [DATA_MODEL.md](DATA_MODEL.md)。
