@@ -141,7 +141,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
             }
 
             const id = this.allocateGoal(spaceId);
-            const goal: Goal = { id, title: value.title, description: "", parentId: value.parentId, dimensionId: value.dimensionId, scale: Scale.Day, period: value.date, deadline: null, labelIds: [], position: published.goals.length, customFields: [] };
+            const goal: Goal = { id, title: value.title, description: "", parentId: value.parentId, dimensionId: value.dimensionId, scale: Scale.Day, period: value.date, deadline: null, labelIds: value.labelIds ?? [], position: published.goals.length, customFields: [] };
             const snapshot = this.snapshot(spaceId, [...published.goals, goal]).find(item => item.id === id)!;
             this.publish(spaceId, [...published.goals, snapshot], published.collectionFields);
             const state = this.getDraft(spaceId);

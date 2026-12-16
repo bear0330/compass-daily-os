@@ -77,6 +77,7 @@ export const quickGoalSchema = z.object({
     parentId: idSchema.nullable(),
     dimensionId: idSchema.nullable(),
     executionId: idSchema.optional(),
+    labelIds: z.array(idSchema).max(100).optional(),
 });
 export type QuickGoalInput = z.infer<typeof quickGoalSchema>;
 

@@ -144,6 +144,10 @@ export class HTTPClient {
         return this.request<DailyFocusState>(this.spacePath(spaceId, "daily-focus/" + date));
     }
 
+    clearFocus(spaceId: number, date: string, focusId: number) {
+        return this.request<{ id: number }>(this.spacePath(spaceId, "daily-focus/" + date) + "?" + new URLSearchParams({ focus_id: String(focusId) }), "DELETE");
+    }
+
     saveFocus(spaceId: number, date: string, input: FocusInput) {
         return this.request<Focus>(this.spacePath(spaceId, "daily-focus/" + date), "PUT", input);
     }

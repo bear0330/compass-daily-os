@@ -14,6 +14,8 @@ export class FocusAPI {
         router.get(root + "/daily-focus/:date", { summary: "Read daily focus and check-ins", response: R.focusState }, context => context.json(service.read(id.parse(context.req.param("spaceId")), context.req.param("date"))));
         router.put(root + "/daily-focus/:date", { summary: "Save daily focus", response: R.focus, body: focusSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
 
+        router.delete(root + "/daily-focus/:date", { summary: "Clear daily focus and cancel pending checkpoints", response: R.identifier, query: z.object({ focus_id: id }) }, context => context.json(service.clear(id.parse(context.req.param("spaceId")), context.req.param("date"), id.parse(context.req.query("focus_id")))));
+
         router.put(root + "/daily-focus/:date/checkpoint", { summary: "Schedule or replace the next checkpoint without changing the focus or recording a check-in", response: R.checkpoint, body: checkpointScheduleSchema }, async context => context.json(service.scheduleCheckpoint(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json(), context.get("assistantToken")?.id ?? null)));
 
         router.get(root + "/checkpoints", { summary: "List checkpoints (inclusive dates)", response: z.array(R.checkpoint), query: APIQueries.range }, context => {

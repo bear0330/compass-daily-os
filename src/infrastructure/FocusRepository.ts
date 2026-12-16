@@ -44,6 +44,23 @@ export class SQLiteFocusRepository implements FocusRepository {
         return { focus, history: this.readFocusHistory(spaceId, date).map(({ active, ...item }) => item), checkIns: this.readCheckIns(spaceId, date), checkpoints: this.listCheckpoints(spaceId, date, date), effortMinutes };
     }
 
+    private deactivateFocus(focusId: number) {
+        this.sql.exec("UPDATE checkpoint SET status=? WHERE daily_focus_id=? AND status=?", CheckpointStatus.Cancelled, focusId, CheckpointStatus.Pending);
+        this.sql.exec("UPDATE daily_focus SET active=0 WHERE id=?", focusId);
+    }
+
+    clear(spaceId: number, date: string, focusId: number) {
+        return this.storage.transactionSync(() => {
+            const current = this.readFocus(spaceId, date);
+            if (!current || current.id !== focusId) {
+                throw new CheckpointConflict();
+            }
+
+            this.deactivateFocus(current.id);
+            return { id: current.id };
+        });
+    }
+
     save(spaceId: number, date: string, input: FocusInput) {
         return this.storage.transactionSync(() => {
             const objective = this.sql.exec<{ id: number }>(
@@ -55,8 +72,7 @@ export class SQLiteFocusRepository implements FocusRepository {
             const current = this.readFocus(spaceId, date);
             const now = new Date().toISOString();
             if (current) {
-                this.sql.exec("UPDATE checkpoint SET status=? WHERE daily_focus_id=? AND status=?", CheckpointStatus.Cancelled, current.id, CheckpointStatus.Pending);
-                this.sql.exec("UPDATE daily_focus SET active=0 WHERE id=?", current.id);
+                this.deactivateFocus(current.id);
             }
 
             const id = this.sql.exec<{ id: number }>(

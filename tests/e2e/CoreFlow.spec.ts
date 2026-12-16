@@ -229,6 +229,8 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const cleared = await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date)).json();
     expect.soft(cleared.focus, "Clearing the core persists an empty current focus").toBeNull();
     expect(cleared.checkIns[0].outcome, "Previous check-ins survive clearing the focus").toBe("Outline completed");
+    expect(cleared.history.some((item: { objectiveId: number }) => item.objectiveId === quickGoal.id), "Cleared commitment remains in history").toBe(true);
+    expect(cleared.checkpoints.find((item: { objectiveId: number }) => item.objectiveId === quickGoal.id)?.status, "Clearing cancels the pending checkpoint").toBe(CheckpointStatus.Cancelled);
 
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();

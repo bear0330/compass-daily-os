@@ -25,11 +25,12 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
     const compass = compasses.find(item => item.id === compassId);
 
     async function chooseCore(goal: GoalSnapshot) {
-        if (data.focus?.objectiveId === goal.id) {
-            return;
+        const current = data.focus;
+        if (current?.objectiveId === goal.id) {
+            await client.clearFocus(spaceId, value.date, current.id);
+        } else {
+            await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
         }
-
-        await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
 
         setFocusSelectionRevision(previous => previous + 1);
         data.refresh();
@@ -83,7 +84,7 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         {choosing && <Modal title="選擇今日核心目標" onClose={() => { if (!coreBusy) { setChoosing(false); } }}>
             <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
             {coreError && <Notice error>{coreError}</Notice>}
-            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>設為核心目標</button></div></fieldset>
+            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && coreId === data.focus?.objectiveId ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>
         </Modal>}
         <FocusPanel key={spaceId + ":" + value.date + ":" + focusSelectionRevision} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
         <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>

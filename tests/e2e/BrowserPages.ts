@@ -52,6 +52,11 @@ export class DailyPage {
         await star.click();
         await expect(star, "Selected objective is marked as today's core").toHaveAttribute("aria-pressed", "true");
 
+        await this.page.getByRole("button", { name: "調整今日安排", exact: true }).click();
+        await this.page.getByLabel("下一次檢查（台北時間）").fill(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16));
+        await this.page.getByRole("button", { name: "確認今日安排", exact: true }).click();
+        await expect(this.page.locator("#focus-next-checkpoint")).not.toHaveText("未安排");
+
         await expect.soft(star, "A selected core objective can be cleared by clicking its star again").toBeEnabled({ timeout: 2000 });
         if (await star.isEnabled()) {
             await star.click();

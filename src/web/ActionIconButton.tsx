@@ -6,7 +6,6 @@ export enum ActionIcon {
     Refresh,
     Previous,
     Next,
-    Remove,
 }
 
 const paths: Record<ActionIcon, string> = {
@@ -15,7 +14,6 @@ const paths: Record<ActionIcon, string> = {
     [ActionIcon.Refresh]: "M20 11a8 8 0 1 0-2.3 6 M20 4v7h-7",
     [ActionIcon.Previous]: "m15 5-7 7 7 7",
     [ActionIcon.Next]: "m9 5 7 7-7 7",
-    [ActionIcon.Remove]: "m6 6 12 12 M18 6 6 18",
 };
 
 export function ActionIconButton({ icon, label, className, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "title" | "aria-label"> & {
