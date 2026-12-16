@@ -1,4 +1,4 @@
-import { AccessScope } from "../shared/AccessContracts.ts";
+import { AccessScope, AccessScopeRequirements } from "../shared/AccessContracts.ts";
 
 export class AccessPolicy {
     private static readonly paths: Record<AccessScope, RegExp[]> = {
@@ -24,15 +24,14 @@ export class AccessPolicy {
 
         const writeScope = this.getWriteScope(request);
         if (writeScope !== undefined) {
-            const required = writeScope === AccessScope.UpdateGoal ? AccessScope.Planning : AccessScope.Focus;
-            return scopes.includes(required) && scopes.includes(writeScope);
+            return AccessScopeRequirements.allows(writeScope, scopes);
         }
         if (request.method !== "GET") {
             return false;
         }
 
         // Review summaries include goal and execution data; grant all relevant scopes.
-        if (resource === "period-reviews" && ![AccessScope.Planning, AccessScope.Execution, AccessScope.Review].every(scope => scopes.includes(scope))) {
+        if (resource === "period-reviews" && !AccessScopeRequirements.allows(AccessScope.Review, scopes)) {
             return false;
         }
         if (/^daily-comparison\/\d{4}-\d{2}-\d{2}$/.test(resource)) {

@@ -1,6 +1,6 @@
 import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
-import { goalSchema, goalUpdateSchema } from "../shared/PlanningContracts.ts";
-import { quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
+import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
+import { goalUpdateSchema, quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
 import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
@@ -65,7 +65,7 @@ export class PlanningService {
     updateGoal(spaceId: number, objectiveId: number, value: unknown, allowCustomFields: boolean) {
         const input = goalUpdateSchema.parse(value);
         if (!allowCustomFields && input.changes.customFields !== undefined) {
-            throw new RangeError("Custom field permission required");
+            throw new GoalUpdateForbidden();
         }
 
         const state = this.repository.read(spaceId, false);
@@ -78,14 +78,12 @@ export class PlanningService {
             throw new RangeError("Published objective not found");
         }
 
-        const updated = goalSchema.parse({ ...current, ...input.changes });
-        const draft = draftSchema.parse({
+        const updated = { ...current, ...input.changes };
+        return this.save(spaceId, {
             revision: state.revision,
             goals: state.goals.map(goal => goal.id === objectiveId ? updated : goal),
             collectionFields: state.collectionFields,
-        });
-        this.validate(draft);
-        return this.repository.save(spaceId, draft, true);
+        }, true);
     }
 
     allocateGoal(spaceId: number) {

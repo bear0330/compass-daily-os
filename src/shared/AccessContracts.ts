@@ -12,6 +12,24 @@ export enum AccessScope {
     UpdateGoal = 9,
 }
 
+export class AccessScopeRequirements {
+    private static readonly dependencies: Partial<Record<AccessScope, AccessScope[]>> = {
+        [AccessScope.Review]: [AccessScope.Planning, AccessScope.Execution],
+        [AccessScope.CustomFields]: [AccessScope.Planning],
+        [AccessScope.ScheduleCheckpoint]: [AccessScope.Focus],
+        [AccessScope.PlanTime]: [AccessScope.Focus],
+        [AccessScope.UpdateGoal]: [AccessScope.Planning],
+    };
+
+    static allows(scope: AccessScope, granted: AccessScope[]) {
+        return granted.includes(scope) && (this.dependencies[scope] ?? []).every(required => granted.includes(required));
+    }
+
+    static isValid(granted: AccessScope[]) {
+        return granted.every(scope => this.allows(scope, granted));
+    }
+}
+
 export const accessScopeLabels = {
     [AccessScope.Planning]: "正式規劃與目標",
     [AccessScope.Execution]: "執行記錄、指標及達成情況",
