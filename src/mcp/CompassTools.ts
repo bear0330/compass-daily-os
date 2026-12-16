@@ -26,7 +26,7 @@ export class CompassTools {
         this.register(server, "compass_plan_version", "Read an immutable published planning collection version.", z.object({ versionId: id }), "plan-versions/:versionId");
 
         this.register(server, "compass_daily_focus", "Read a date's core goal, time budget, check-ins and next check time.", dateInput, "daily-focus/:date");
-        this.register(server, "compass_time_blocks", "Read planned PDCA P time blocks in Taipei local minutes after midnight.", dateInput, "time-blocks/:date");
+        this.register(server, "compass_time_blocks", "Read a specific space's P time blocks in Taipei local minutes after midnight, not the unified daily plan.", dateInput, "time-blocks/:date");
         this.register(server, "compass_daily_comparison", "Read PDCA D: time allocation versus execution, check-ins and pending work.", dateInput, "daily-comparison/:date");
         this.register(server, "compass_checkpoints", "Read checkpoints in an inclusive business date range.", range, "checkpoints", input => input);
         this.registerCheckpointScheduler(server);
@@ -41,7 +41,7 @@ export class CompassTools {
         this.register(server, "compass_schedule", "Read planned execution for a business date.", dateInput, "execution-schedule", input => input);
         this.register(server, "compass_achievement", "Evaluate a goal against current or specified published rules.", z.object({ objectiveId: id, date, versionId: id.optional() }), "objectives/:objectiveId/achievement", input => ({ date: input.date, version_id: input.versionId }));
 
-        this.register(server, "compass_daily_entry", "Read a date's journal, compass reflections and PDCA notes.", dateInput, "daily-entries/:date");
+        this.register(server, "compass_daily_entry", "Read space notes and compass reflections, plus historical pre-migration daily fields. For current shared daily fields use compass_personal_daily_summary with the corresponding grant.", dateInput, "daily-entries/:date");
         this.register(server, "compass_daily_entry_dates", "List dates with saved journal entries; end date is exclusive.", range.refine(value => value.from < value.to), "daily-entries", input => ({ ...input, limit: 366 }));
         this.register(server, "compass_compasses", "Read compass definitions and cell labels.", empty, "compasses");
         this.register(server, "compass_compass_goals", "Read goal references in the nine-grid for a date.", dateInput, "compass-goals", input => input);

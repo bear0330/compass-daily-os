@@ -23,16 +23,20 @@ export const personalTimeBlockSchema = timeBlockSchema.extend({ spaceId: id.null
 export type PersonalTimeBlockInput = z.infer<typeof personalTimeBlockInputSchema>;
 export type PersonalTimeBlock = z.infer<typeof personalTimeBlockSchema>;
 
+class TimePlanChanges {
+    static validate(value: { upserts: { id?: number }[]; removeIds: number[] }, context: z.RefinementCtx) {
+        const ids = [...value.upserts.flatMap(block => block.id === undefined ? [] : [block.id]), ...value.removeIds];
+        if (new Set(ids).size !== ids.length) {
+            context.addIssue({ code: "custom", message: "Each existing time block may be changed only once" });
+        }
+    }
+}
+
 export const timePlanUpdateSchema = z.strictObject({
     expectedBlocks: z.array(timeBlockSchema).max(1000),
     upserts: z.array(timeBlockInputSchema.safeExtend({ id: id.optional() }).strict()).max(100),
     removeIds: z.array(id).max(100),
-}).superRefine((value, context) => {
-    const ids = [...value.upserts.flatMap(block => block.id === undefined ? [] : [block.id]), ...value.removeIds];
-    if (new Set(ids).size !== ids.length) {
-        context.addIssue({ code: "custom", message: "Each existing time block may be changed only once" });
-    }
-});
+}).superRefine(TimePlanChanges.validate);
 export type TimePlanUpdate = z.infer<typeof timePlanUpdateSchema>;
 
 export const busyIntervalSchema = blockFields.pick({ startMinute: true, durationMinutes: true });
@@ -43,10 +47,5 @@ export const personalTimePlanUpdateSchema = z.strictObject({
     expected: personalTimePlanSchema,
     upserts: z.array(personalTimeBlockInputSchema.safeExtend({ id: id.optional() }).strict()).max(100),
     removeIds: z.array(id).max(100),
-}).superRefine((value, context) => {
-    const ids = [...value.upserts.flatMap(block => block.id === undefined ? [] : [block.id]), ...value.removeIds];
-    if (new Set(ids).size !== ids.length) {
-        context.addIssue({ code: "custom", message: "Each existing time block may be changed only once" });
-    }
-});
+}).superRefine(TimePlanChanges.validate);
 export type PersonalTimePlanUpdate = z.infer<typeof personalTimePlanUpdateSchema>;

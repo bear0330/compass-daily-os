@@ -14,7 +14,7 @@ import type { TimeBlockService } from "../application/TimeBlockService.ts";
 import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
-import { compassSchema, dailySchema } from "../shared/Contracts.ts";
+import { compassSchema } from "../shared/Contracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessAPI } from "./AccessAPI.ts";
 import type { AccessService } from "../application/AccessService.ts";
@@ -88,8 +88,6 @@ export class WorkspaceAPI {
         routes.put(spacePath + "/compasses/:id", { summary: "Update compass", response: R.compass, body: compassSchema }, async context => context.json(
             service.updateCompass(spaceIdSchema.parse(context.req.param("spaceId")), z.coerce.number().int().positive().parse(context.req.param("id")), await context.req.json())));
         routes.get(spacePath + "/daily-entries/:date", { summary: "Read daily entry", response: R.daily }, context => context.json(service.readDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"))));
-        routes.put(spacePath + "/daily-entries/:date", { summary: "Save daily entry", response: R.daily, body: dailySchema }, async context => context.json(
-            service.saveDaily(spaceIdSchema.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
         routes.get(spacePath + "/daily-entries", { summary: "List daily entries (exclusive end date)", response: z.array(R.dailyIndex), query: APIQueries.daily }, context => {
             const query = APIQueries.daily.parse(context.req.query());
             return context.json(service.listDaily(spaceIdSchema.parse(context.req.param("spaceId")), query.from, query.to, query.limit));

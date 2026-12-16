@@ -35,6 +35,10 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
     });
 
     async function chooseCore(sourceSpaceId: number, goal: GoalSnapshot) {
+        if (active.length > 1) {
+            throw new Error("Resolve existing daily commitments before choosing another core");
+        }
+
         const { focus: current } = await client.readFocus(sourceSpaceId, date);
         if (current?.objectiveId === goal.id) {
             await client.clearFocus(sourceSpaceId, date, current.id);
@@ -97,7 +101,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
 
     return <>
         <section className="section compass-section">
-            <div className="section-heading"><h2>方向羅盤</h2><ContinuationPanel key={spaceId + ":" + date} client={client} spaceId={spaceId} date={date} compasses={compasses} revision={data.revision} onSaved={data.refresh}/><button className="plain core-picker" type="button" onClick={() => { setCoreId(active.length === 1 ? active[0].focus.objectiveId : undefined); setChoosing(true); }}>☆ 選擇核心目標</button></div>
+            <div className="section-heading"><h2>方向羅盤</h2><ContinuationPanel key={spaceId + ":" + date} client={client} spaceId={spaceId} date={date} compasses={compasses} revision={data.revision} onSaved={data.refresh}/><button className="plain core-picker" type="button" disabled={active.length > 1} onClick={() => { setCoreId(active.length === 1 ? active[0].focus.objectiveId : undefined); setChoosing(true); }}>☆ 選擇核心目標</button></div>
             {spaceControl}
             <div className="tabs" aria-label="羅盤">
                 {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassIds(previous => ({ ...previous, [spaceId]: item.id }))}>{item.name}</button>)}

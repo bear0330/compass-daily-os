@@ -7,7 +7,7 @@ import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
-import type { Compass, CompassInput, DailyEntry, DailyInput } from "../shared/Contracts.ts";
+import type { Compass, CompassInput, DailyEntry } from "../shared/Contracts.ts";
 
 import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput, DailyFocusState } from "../shared/PlanningContracts.ts";
 
@@ -94,10 +94,6 @@ export class HTTPClient {
 
     readDaily(spaceId: number, date: string) {
         return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date));
-    }
-
-    saveDaily(spaceId: number, date: string, value: DailyInput) {
-        return this.request<DailyEntry>(this.spacePath(spaceId, "daily-entries/" + date), "PUT", value);
     }
 
     listDaily(spaceId: number, from: string, to: string) {

@@ -71,7 +71,7 @@ export class SQLiteFocusRepository implements FocusRepository {
     clear(spaceId: number, date: string, focusId: number) {
         return this.storage.transactionSync(() => {
             const current = this.readFocus(spaceId, date);
-            if (!current || current.id !== focusId) {
+            if (!current || current.id !== focusId || this.activeIds(date).length > 1) {
                 throw new CheckpointConflict();
             }
 
@@ -88,8 +88,13 @@ export class SQLiteFocusRepository implements FocusRepository {
                 throw new RangeError("Choose a published objective");
             }
 
+            const active = this.activeIds(date);
+            if (active.length > 1) {
+                throw new CheckpointConflict();
+            }
+
             const now = new Date().toISOString();
-            for (const id of this.activeIds(date)) {
+            for (const id of active) {
                 this.deactivateFocus(id);
             }
 
