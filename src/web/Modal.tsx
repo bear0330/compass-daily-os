@@ -7,8 +7,16 @@ export function Modal({ title, children, onClose, wide = false }: { title: strin
 
     useEffect(() => {
         const element = dialog.current;
+        const opener = document.activeElement;
+
         element?.showModal();
-        return () => { element?.close(); };
+
+        return () => {
+            element?.close();
+            if (opener instanceof HTMLElement && opener.isConnected) {
+                opener.focus({ preventScroll: true });
+            }
+        };
     }, []);
 
     return createPortal(<dialog ref={dialog} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={titleId} onCancel={event => {
