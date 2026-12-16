@@ -185,11 +185,14 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         await page.getByRole("button", { name: "今日", exact: true }).click();
         await timePlan.verifyBlock("11:00 至 12:00 Client meeting");
         await timePlan.verifyShortBlocks(["13:00 至 13:30 Prepare meeting notes", "13:30 至 13:45 Quick follow-up"]);
+        await timePlan.dragBlock("13:30 至 13:45 Quick follow-up", 12, "12:30 至 12:45 Quick follow-up");
         await timePlan.moveBlock("13:00 至 13:30 Prepare meeting notes", 840, "14:00 至 14:30 Prepare meeting notes");
 
         await planner.expectRejected("compass_update_time_plan", { date, expectedBlocks: planned, upserts: [upserts[0]], removeIds: [] }, "Compass API returned HTTP 409");
         const edited = await planner.call("compass_time_blocks", { date });
         expect(edited.find((block: { executionId: number }) => block.executionId === action.id), "Owner's adjustment persists and stale write did not overwrite it").toMatchObject({ startMinute: 840, durationMinutes: 30 });
+
+        expect(edited.find((block: { title: string }) => block.title === "Quick follow-up"), "Dragging into a compressed hour persists the intended time").toMatchObject({ startMinute: 750, durationMinutes: 15 });
 
         const article = edited.find((block: { title: string }) => block.title === "Article draft");
         const moved = { ...upserts[0], id: article.id, startMinute: 480 };

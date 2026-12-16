@@ -277,6 +277,23 @@ export class TimePlanPage {
         await dialog.getByRole("button", { name: "關閉", exact: true }).click();
     }
 
+    async dragBlock(label: string, hour: number, updatedLabel: string) {
+        await this.page.getByRole("button", { name: "編排時間 ↗", exact: true }).click();
+        const dialog = this.page.getByRole("dialog");
+        const timeline = dialog.locator(".time-timeline");
+        const block = timeline.getByRole("button", { name: label, exact: true });
+        const target = timeline.locator(".time-hour").nth(hour - 7);
+        const bounds = await target.boundingBox();
+
+        await block.dragTo(target, {
+            sourcePosition: { x: 12, y: 2 },
+            targetPosition: { x: 12, y: bounds!.height / 2 },
+        });
+        await this.verifyReadableBlock(timeline, updatedLabel);
+        await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+        await this.verifyBlock(updatedLabel);
+    }
+
     async moveBlock(label: string, minute: number, updatedLabel: string) {
         await this.page.locator(".day-plan").getByRole("button", { name: label, exact: true }).click();
         await this.page.locator("#time-block-start").selectOption(String(minute));
