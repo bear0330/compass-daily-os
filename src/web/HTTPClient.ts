@@ -107,6 +107,10 @@ export class HTTPClient {
         return this.request<Space[]>("/api/v1/spaces");
     }
 
+    renameSpace(spaceId: number, name: string) {
+        return this.request<Space>("/api/v1/spaces/" + spaceId, "PUT", { name });
+    }
+
     createSpace(name: string, sourceDimensionId: number | null) {
         return this.request<Space>("/api/v1/spaces", "POST", { name, sourceDimensionId });
     }
@@ -168,6 +172,10 @@ export class HTTPClient {
 
     deleteTimeBlock(spaceId: number, date: string, id: number) {
         return this.request<{ id: number }>(this.spacePath(spaceId, "time-blocks/" + date + "/" + id), "DELETE");
+    }
+
+    resolvePersonalFocus(date: string, focusId: number, expectedIds: number[]) {
+        return this.request<{ id: number }>("/api/v1/personal/daily-focus/" + date, "PUT", { focusId, expectedIds });
     }
 
     readFocus(spaceId: number, date: string) {

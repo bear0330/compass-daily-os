@@ -44,6 +44,25 @@ export class SQLiteFocusRepository implements FocusRepository {
         return { focus, history: this.readFocusHistory(spaceId, date).map(({ active, ...item }) => item), checkIns: this.readCheckIns(spaceId, date), checkpoints: this.listCheckpoints(spaceId, date, date), effortMinutes };
     }
 
+    private activeIds(date: string) {
+        return this.sql.exec<{ id: number }>("SELECT id FROM daily_focus WHERE business_date=? AND active=1 ORDER BY id", date).toArray().map(row => row.id);
+    }
+
+    resolvePersonal(date: string, focusId: number, expectedIds: number[]) {
+        return this.storage.transactionSync(() => {
+            const current = this.activeIds(date);
+            if (JSON.stringify(current) !== JSON.stringify([...expectedIds].sort((left, right) => left - right)) || !current.includes(focusId)) {
+                throw new CheckpointConflict();
+            }
+
+            for (const id of current.filter(id => id !== focusId)) {
+                this.deactivateFocus(id);
+            }
+
+            return { id: focusId };
+        });
+    }
+
     private deactivateFocus(focusId: number) {
         this.sql.exec("UPDATE checkpoint SET status=? WHERE daily_focus_id=? AND status=?", CheckpointStatus.Cancelled, focusId, CheckpointStatus.Pending);
         this.sql.exec("UPDATE daily_focus SET active=0 WHERE id=?", focusId);
@@ -69,10 +88,9 @@ export class SQLiteFocusRepository implements FocusRepository {
                 throw new RangeError("Choose a published objective");
             }
 
-            const current = this.readFocus(spaceId, date);
             const now = new Date().toISOString();
-            if (current) {
-                this.deactivateFocus(current.id);
+            for (const id of this.activeIds(date)) {
+                this.deactivateFocus(id);
             }
 
             const id = this.sql.exec<{ id: number }>(
@@ -92,6 +110,9 @@ export class SQLiteFocusRepository implements FocusRepository {
                 "SELECT id,business_date AS date,objective_id AS objectiveId FROM daily_focus WHERE id=? AND space_id=? AND active=1", input.focusId, spaceId).toArray()[0];
             if (!focus) {
                 throw new RangeError("The current focus has changed");
+            }
+            if (this.activeIds(focus.date).length !== 1) {
+                throw new CheckpointConflict();
             }
 
             const now = new Date().toISOString();
@@ -120,7 +141,7 @@ export class SQLiteFocusRepository implements FocusRepository {
     scheduleCheckpoint(spaceId: number, date: string, input: CheckpointScheduleInput, assistantTokenId: number | null) {
         return this.storage.transactionSync(() => {
             const focus = this.readFocus(spaceId, date);
-            if (!focus || focus.id !== input.focusId) {
+            if (!focus || focus.id !== input.focusId || this.activeIds(date).length !== 1) {
                 throw new CheckpointConflict();
             }
 

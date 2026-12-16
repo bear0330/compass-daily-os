@@ -11,6 +11,12 @@ export class FocusAPI {
         const id = APIQueries.id;
         const root = "/api/v1/spaces/:spaceId";
 
+        const resolution = z.strictObject({ focusId: R.id, expectedIds: z.array(R.id).min(1) });
+        router.put("/api/v1/personal/daily-focus/:date", { summary: "Resolve existing conflicting daily commitments", response: R.identifier, body: resolution }, async context => {
+            const input = resolution.parse(await context.req.json());
+            return context.json(service.resolvePersonal(context.req.param("date"), input.focusId, input.expectedIds));
+        });
+
         router.get(root + "/daily-focus/:date", { summary: "Read daily focus and check-ins", response: R.focusState }, context => context.json(service.read(id.parse(context.req.param("spaceId")), context.req.param("date"))));
         router.put(root + "/daily-focus/:date", { summary: "Save daily focus", response: R.focus, body: focusSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
         router.delete(root + "/daily-focus/:date", { summary: "Clear daily focus and cancel pending checkpoints", response: R.identifier, query: z.object({ focus_id: id }) }, context => context.json(service.clear(id.parse(context.req.param("spaceId")), context.req.param("date"), id.parse(context.req.query("focus_id")))));
