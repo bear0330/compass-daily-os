@@ -51,6 +51,13 @@ export const executionInputSchema = z.object({
     compassItemIds: z.array(id).max(100),
 }).refine(value => Boolean(value.title.trim() || value.content.trim() || value.completion !== null || value.measurements.length || value.effortMinutes != null), "Record an actual event");
 export type ExecutionInput = z.infer<typeof executionInputSchema>;
+
+const executionChangesSchema = z.strictObject(executionInputSchema.shape).omit({ date: true, checklist: true }).partial().refine(value => Object.keys(value).length > 0, "Supply at least one changed field");
+export const executionUpdateSchema = z.strictObject({
+    expected: executionInputSchema,
+    changes: executionChangesSchema,
+});
+export type ExecutionUpdate = z.infer<typeof executionUpdateSchema>;
 export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean; checklist: boolean; dailyObjectiveId: number | null; work?: ActionWork | null; continuedFrom?: string | null };
 export const compassGoalInputSchema = z.object({ date: z.iso.date(), itemId: id, objectiveId: id });
 export const compassExecutionSchema = z.object({ itemId: id, executionId: id });

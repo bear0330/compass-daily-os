@@ -1,3 +1,4 @@
+import type { ExecutionInput, ExecutionUpdate } from "../shared/ExecutionContracts.ts";
 import type { GoalUpdate } from "../shared/PlanningContracts.ts";
 import type { TimePlanUpdate, PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
@@ -27,7 +28,7 @@ export class CompassAPIClient {
         return new CompassAPIClient(workspace, origin, authorization, identity);
     }
 
-    canAccess(resource: string, method: "GET" | "PUT" = "GET") {
+    canAccess(resource: string, method: "GET" | "PUT" | "POST" = "GET") {
         return this.identity.grants.some(grant => AccessPolicy.authorize(this.request(resource, {}, method, undefined, grant.spaceId), this.identity) !== null);
     }
 
@@ -59,6 +60,14 @@ export class CompassAPIClient {
         return this.send(this.request("time-blocks/" + date, {}, "PUT", input, spaceId));
     }
 
+    createExecution(input: ExecutionInput, spaceId?: number) {
+        return this.send(this.request("execution-records", {}, "POST", input, spaceId));
+    }
+
+    updateExecution(id: number, input: ExecutionUpdate, spaceId?: number) {
+        return this.send(this.request("execution-records/" + id + "/changes", {}, "PUT", input, spaceId));
+    }
+
     private async send(request: Request) {
         const response = await this.workspace.fetch(request);
         if (!response.ok) {
@@ -68,7 +77,7 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate, spaceId?: number) {
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" | "POST" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate | ExecutionInput | ExecutionUpdate, spaceId?: number) {
         const selected = spaceId ?? (this.identity.grants.length === 1 ? this.identity.grants[0].spaceId : undefined);
         if (selected === undefined) {
             throw new Error("Specify spaceId for a multi-space credential");
@@ -81,7 +90,7 @@ export class CompassAPIClient {
         return this.buildRequest("/api/v1/personal/" + resource, {}, method, body);
     }
 
-    private buildRequest(path: string, query: Query, method: "GET" | "PUT", body?: unknown) {
+    private buildRequest(path: string, query: Query, method: "GET" | "PUT" | "POST", body?: unknown) {
         const url = new URL(path, this.origin);
         for (const [name, value] of Object.entries(query)) {
             if (value !== undefined) {

@@ -1,3 +1,5 @@
+import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
+import { executionInputSchema, type ExecutionUpdate } from "../shared/ExecutionContracts.ts";
 import { ContinuationKind, type ActionWork, type ActionWorkInput, type ContinuationCandidate } from "../shared/ActionContracts.ts";
 import { WorkStatus } from "../shared/FocusContracts.ts";
 import { Completion, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
@@ -103,6 +105,23 @@ export class ExecutionRepository {
 
     save(spaceId: number, value: ExecutionInput, id?: number) {
         return this.storage.transactionSync(() => this.saveRecord(spaceId, value, id));
+    }
+
+    update(spaceId: number, id: number, input: ExecutionUpdate) {
+        return this.storage.transactionSync(() => {
+            const row = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0];
+            const record = row && this.list(spaceId, row.date, row.date).find(item => item.id === id);
+            if (!record || record.isCheckIn) {
+                throw new RangeError("Editable execution record not found");
+            }
+
+            const current = executionInputSchema.parse(record);
+            if (JSON.stringify(current) !== JSON.stringify(input.expected)) {
+                throw new ExecutionConflict();
+            }
+
+            return this.saveRecord(spaceId, executionInputSchema.parse({ ...current, ...input.changes }), id);
+        });
     }
 
     private saveRecord(spaceId: number, value: ExecutionInput, id?: number) {

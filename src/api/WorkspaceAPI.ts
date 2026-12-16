@@ -1,3 +1,4 @@
+import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
 import { PersonalDailyAPI } from "./PersonalDailyAPI.ts";
 import { PersonalDailyConflict } from "../domain/PersonalDailyConflict.ts";
 import type { PersonalDailyService } from "../application/PersonalDailyService.ts";
@@ -109,7 +110,7 @@ export class WorkspaceAPI {
             if (error instanceof ZodError || error instanceof SyntaxError) {
                 return context.json({ message: "Invalid input" }, 400);
             }
-            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict || error instanceof PersonalDailyConflict) {
+            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict || error instanceof PersonalDailyConflict || error instanceof ExecutionConflict) {
                 return context.json({ message: error.message }, 409);
             }
 
