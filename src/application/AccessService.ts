@@ -24,8 +24,8 @@ export class AccessService {
             throw new RangeError("Custom fields require planning scope");
         }
 
-        if (input.scopes.includes(AccessScope.ScheduleCheckpoint) && !input.scopes.includes(AccessScope.Focus)) {
-            throw new RangeError("Checkpoint scheduling requires focus scope");
+        if ([AccessScope.ScheduleCheckpoint, AccessScope.PlanTime].some(scope => input.scopes.includes(scope)) && !input.scopes.includes(AccessScope.Focus)) {
+            throw new RangeError("Daily planning writes require focus scope");
         }
 
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");

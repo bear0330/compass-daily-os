@@ -1,3 +1,4 @@
+import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
 import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
 import { DailyComparisonAPI } from "./DailyComparisonAPI.ts";
@@ -40,7 +41,7 @@ export class WorkspaceAPI {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
                 request.headers.get("Origin") !== new URL(request.url).origin &&
-                !(request.headers.has("Authorization") && AccessPolicy.isCheckpointWrite(request))) {
+                !(request.headers.has("Authorization") && AccessPolicy.isAssistantWrite(request))) {
                 return context.json({ message: "Origin rejected" }, 403);
             }
             await next();
@@ -103,7 +104,7 @@ export class WorkspaceAPI {
             if (error instanceof ZodError || error instanceof SyntaxError) {
                 return context.json({ message: "Invalid input" }, 400);
             }
-            if (error instanceof CheckpointConflict) {
+            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict) {
                 return context.json({ message: error.message }, 409);
             }
             if (error instanceof RangeError) {

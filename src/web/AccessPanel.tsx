@@ -48,9 +48,9 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
             <label className="field" htmlFor="assistant-name">憑證名稱<input id="assistant-name" value={name} onChange={event => setName(event.target.value)}/></label>
             <label className="field" htmlFor="assistant-space">授權空間<select id="assistant-space" value={spaceId} onChange={event => setSpaceId(event.target.value)}><option value="">選擇空間</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
             {Object.entries(accessScopeLabels).map(([id, label]) => <label key={id} className="check-field"><input type="checkbox" checked={scopes.includes(Number(id) as AccessScope)} onChange={event => setScopes(previous => event.target.checked ? [...previous, Number(id) as AccessScope] : previous.filter(scope => scope !== Number(id)))}/>{label}</label>)}
-            <p className="muted">預設為唯讀。若要允許助理設定檢查點，須同時授權每日核心安排及「調整下一次檢查時刻」。週期回顧需正式規劃與執行記錄，自訂欄位需正式規劃。</p>
+            <p className="muted">預設為唯讀。「調整下一次檢查時刻」與「安排每日 P 時間表」是獨立寫入授權，皆需要每日核心安排權限。週期回顧需正式規劃與執行記錄，自訂欄位需正式規劃。</p>
             <label className="field">有效天數（1–90）<input type="number" min={1} max={90} value={validDays} onChange={event => setValidDays(Number(event.target.value))}/></label>
-            <button className="primary" disabled={!name.trim() || !spaceId || !scopes.length || scopes.includes(AccessScope.ScheduleCheckpoint) && !scopes.includes(AccessScope.Focus)} onClick={() => run(async () => {
+            <button className="primary" disabled={!name.trim() || !spaceId || !scopes.length || [AccessScope.ScheduleCheckpoint, AccessScope.PlanTime].some(scope => scopes.includes(scope)) && !scopes.includes(AccessScope.Focus)} onClick={() => run(async () => {
                 const token = await client.createAccessToken({ name, spaceId: Number(spaceId), scopes, validDays });
                 const { token: secret, ...info } = token;
                 setIssued(secret);

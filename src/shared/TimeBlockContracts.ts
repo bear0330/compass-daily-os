@@ -17,3 +17,15 @@ export const timeBlockInputSchema = blockFields.refine(value => value.startMinut
 export const timeBlockSchema = blockFields.extend({ id, date: z.iso.date() });
 export type TimeBlockInput = z.infer<typeof timeBlockInputSchema>;
 export type TimeBlock = z.infer<typeof timeBlockSchema>;
+
+export const timePlanUpdateSchema = z.strictObject({
+    expectedBlocks: z.array(timeBlockSchema).max(1000),
+    upserts: z.array(timeBlockInputSchema.safeExtend({ id: id.optional() }).strict()).max(100),
+    removeIds: z.array(id).max(100),
+}).superRefine((value, context) => {
+    const ids = [...value.upserts.flatMap(block => block.id === undefined ? [] : [block.id]), ...value.removeIds];
+    if (new Set(ids).size !== ids.length) {
+        context.addIssue({ code: "custom", message: "Each existing time block may be changed only once" });
+    }
+});
+export type TimePlanUpdate = z.infer<typeof timePlanUpdateSchema>;

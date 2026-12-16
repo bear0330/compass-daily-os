@@ -9,6 +9,7 @@ export class AccessPolicy {
         [AccessScope.Review]: [/^period-reviews$/],
         [AccessScope.CustomFields]: [/^custom-fields$/],
         [AccessScope.ScheduleCheckpoint]: [],
+        [AccessScope.PlanTime]: [],
     };
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
@@ -20,8 +21,9 @@ export class AccessPolicy {
 
         const resource = path.slice(prefix.length);
 
-        if (this.isCheckpointWrite(request)) {
-            return scopes.includes(AccessScope.Focus) && scopes.includes(AccessScope.ScheduleCheckpoint);
+        const writeScope = this.getWriteScope(request);
+        if (writeScope !== undefined) {
+            return scopes.includes(AccessScope.Focus) && scopes.includes(writeScope);
         }
         if (request.method !== "GET") {
             return false;
@@ -40,8 +42,23 @@ export class AccessPolicy {
         return scopes.some(scope => this.paths[scope].some(pattern => pattern.test(resource)));
     }
 
-    static isCheckpointWrite(request: Request) {
-        return request.method === "PUT" && /^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(new URL(request.url).pathname);
+    static isAssistantWrite(request: Request) {
+        return this.getWriteScope(request) !== undefined;
+    }
+
+    private static getWriteScope(request: Request) {
+        if (request.method !== "PUT") {
+            return undefined;
+        }
+
+        const path = new URL(request.url).pathname;
+        if (/^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(path)) {
+            return AccessScope.ScheduleCheckpoint;
+        }
+        if (/^\/api\/v1\/spaces\/\d+\/time-blocks\/\d{4}-\d{2}-\d{2}$/.test(path)) {
+            return AccessScope.PlanTime;
+        }
+        return undefined;
     }
 
     static project(value: unknown, scopes: AccessScope[]): unknown {

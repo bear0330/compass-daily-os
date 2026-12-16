@@ -8,6 +8,7 @@ export enum AccessScope {
     Review = 5,
     CustomFields = 6,
     ScheduleCheckpoint = 7,
+    PlanTime = 8,
 }
 
 export const accessScopeLabels = {
@@ -18,6 +19,7 @@ export const accessScopeLabels = {
     [AccessScope.Review]: "週期回顧與摘要",
     [AccessScope.CustomFields]: "私人自訂欄位及答案",
     [AccessScope.ScheduleCheckpoint]: "調整下一次檢查時刻",
+    [AccessScope.PlanTime]: "安排每日 P 時間表",
 };
 
 export const accessInputSchema = z.object({
