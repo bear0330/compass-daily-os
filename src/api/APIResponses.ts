@@ -41,7 +41,7 @@ export class APIResponses {
         recordedDays: z.number().int(), completedEvents: z.number().int(), recordedEvents: z.number().int(), effortMinutes: z.number().nullable(),
         goals: z.array(z.object({ goal: this.goal, achievements: z.array(this.achievement), spaceId: this.id.optional(), spaceName: z.string().optional() })), records: z.array(this.execution.extend({ spaceId: this.id.optional(), spaceName: z.string().optional() })),
     });
-    static readonly token = accessGrantsSchema.extend({ legacy: z.boolean(), id: this.id, createdAt: this.timestamp, expiresAt: this.timestamp, revokedAt: this.timestamp.nullable() });
+    static readonly token = accessGrantsSchema.extend({ legacy: z.boolean(), id: this.id, createdAt: this.timestamp, expiresAt: this.timestamp.nullable(), revokedAt: this.timestamp.nullable() });
     static readonly issuedToken = this.token.extend({ token: z.string() });
     static readonly spaceExport = z.object({
         formatVersion: z.number().int(), exportedAt: this.timestamp, space: this.space, from: this.date, to: this.date,

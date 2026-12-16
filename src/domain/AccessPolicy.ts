@@ -11,6 +11,7 @@ export class AccessPolicy {
         [AccessScope.ScheduleCheckpoint]: [],
         [AccessScope.PlanTime]: [],
         [AccessScope.UpdateGoal]: [],
+        [AccessScope.WriteExecution]: [],
     };
 
     static authorize(request: Request, token: AccessTokenInfo): AuthorizedAccess | null {
@@ -88,11 +89,19 @@ export class AccessPolicy {
     }
 
     private static getWriteScope(request: Request) {
+        const path = new URL(request.url).pathname;
+
+        if (request.method === "POST" && /^\/api\/v1\/spaces\/\d+\/execution-records$/.test(path)) {
+            return AccessScope.WriteExecution;
+        }
         if (request.method !== "PUT") {
             return undefined;
         }
 
-        const path = new URL(request.url).pathname;
+        if (/^\/api\/v1\/spaces\/\d+\/execution-records\/\d+\/changes$/.test(path)) {
+            return AccessScope.WriteExecution;
+        }
+
         if (/^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(path)) {
             return AccessScope.ScheduleCheckpoint;
         }

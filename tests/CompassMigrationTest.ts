@@ -189,3 +189,27 @@ test("An issued legacy credential retains exactly its previous space and scope a
         database.close();
     }
 });
+
+test("Explicit indefinite credentials survive future dates but remain revocable", () => {
+    const database = new MigrationDatabase();
+    const { storage, sql } = database;
+
+    try {
+        Migration.run(storage);
+        PlanningMigration.run(storage);
+        SpaceJournalMigration.run(storage);
+        AccessMigration.run(storage);
+        PersonalAccessMigration.run(storage);
+        const spaceId = sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id LIMIT 1").one().id;
+        const repository = new AccessRepository(storage);
+        const input = { name: "Permanent assistant", grants: [{ spaceId, scopes: [AccessScope.Execution] }], personalScopes: [], validDays: null };
+        const token = repository.create(input, "indefinite-test", "2026-12-16T00:00:00Z", null);
+
+        assert.equal(token.expiresAt, null);
+        assert.deepEqual(repository.find("indefinite-test", "2099-01-01T00:00:00Z"), token);
+        repository.revoke(token.id);
+        assert.equal(repository.find("indefinite-test", "2099-01-01T00:00:00Z"), null);
+    } finally {
+        database.close();
+    }
+});

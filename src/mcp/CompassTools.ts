@@ -1,3 +1,4 @@
+import { executionInputSchema, executionUpdateSchema } from "../shared/ExecutionContracts.ts";
 import { goalUpdateSchema } from "../shared/PlanningContracts.ts";
 import { timePlanUpdateSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
 import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
@@ -37,6 +38,7 @@ export class CompassTools {
         this.register(server, "compass_resume_points", "Read recovery points and next actions.", empty, "resume-points");
 
         this.register(server, "compass_execution_records", "Read execution events in an inclusive date range, optionally filtered by goal.", range.safeExtend({ objectiveId: id.optional() }), "execution-records", ({ objectiveId, ...dates }) => ({ ...dates, objective_id: objectiveId }));
+        this.registerExecutionWriter(server);
         this.register(server, "compass_metrics", "Read measurement definitions and units.", empty, "metrics");
         this.register(server, "compass_schedule", "Read planned execution for a business date.", dateInput, "execution-schedule", input => input);
         this.register(server, "compass_achievement", "Evaluate a goal against current or specified published rules.", z.object({ objectiveId: id, date, versionId: id.optional() }), "objectives/:objectiveId/achievement", input => ({ date: input.date, version_id: input.versionId }));
@@ -64,6 +66,26 @@ export class CompassTools {
             const resource = path.replace(/:(\w+)/g, (_, key) => encodeURIComponent(String(value[key])));
             return this.invoke(() => this.client.read(resource, query?.(value), spaceId));
         });
+    }
+
+    private registerExecutionWriter(server: McpServer) {
+        const spaceId = CompassTools.id.optional();
+
+        if (this.client.canAccess("execution-records", "POST")) {
+            server.registerTool("compass_create_execution_record", {
+                description: "Record an actual execution event or explicitly requested checklist action in an authorized space. Use Taipei business date, title, content, completion (1 not done, 2 done, null unknown), objectiveIds, measurements, compassItemIds, optional checklist and actual human effortMinutes. Use empty arrays when not linked. Do not invent completion or effort; check existing records before creating to avoid duplicates. Specify spaceId when multiple spaces are granted.",
+                inputSchema: executionInputSchema.safeExtend({ spaceId }),
+                annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
+            }, ({ spaceId, ...input }) => this.invoke(() => this.client.createExecution(input, spaceId)));
+        }
+
+        if (this.client.canAccess("execution-records/1/changes", "PUT")) {
+            server.registerTool("compass_update_execution_record", {
+                description: "Update an existing editable execution record. First read compass_execution_records, pass the returned record as expected and specify only changed fields in changes (title, content, completion, effortMinutes, objectiveIds, measurements, compassItemIds). Omitted fields stay unchanged. Date and checklist type stay unchanged; check-in records are not editable here. HTTP 409 means the record changed; reread and reconsider. No deletion. Specify spaceId when multiple spaces are granted.",
+                inputSchema: executionUpdateSchema.extend({ executionId: CompassTools.id, spaceId }),
+                annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
+            }, ({ executionId, spaceId, ...input }) => this.invoke(() => this.client.updateExecution(executionId, input, spaceId)));
+        }
     }
 
     private registerGoalUpdater(server: McpServer) {

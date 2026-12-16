@@ -3,6 +3,7 @@ import { Aggregate, Comparison, EvaluationPeriod, type Metric, type Target, type
 import type { Goal } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
+import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
 
 const aggregateLabels = {
     [Aggregate.Count]: "完成次數", [Aggregate.Sum]: "數值加總", [Aggregate.Average]: "數值平均",
@@ -32,6 +33,12 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
 
     function update(index: number, patch: Partial<Target>) {
         onTargets(targets.map((target, position) => position === index ? { ...target, ...patch } : target));
+    }
+
+    const sources = goals.map(goal => ({ value: goal.id, label: (goal.title || "目前目標") + (goal.id === goalId ? "（自身）" : "") }));
+
+    if (!sources.some(option => option.value === goalId)) {
+        sources.push({ value: goalId, label: "目前目標" });
     }
 
     return <details className="planning-editor" open={!!targets.length || !!schedule}>
@@ -65,7 +72,8 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
                     <label className="field">迄日<input type="date" value={target.to ?? ""} onChange={event => update(index, { to: event.target.value || null })}/></label>
                 </>}
             </div>
-            <label className="field">限定資料來源（選填，可多選）<select multiple value={(target.sourceObjectiveIds ?? []).map(String)} onChange={event => update(index, { sourceObjectiveIds: Array.from(event.target.selectedOptions, option => Number(option.value)) })}>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title || "目前目標"}{goal.id === goalId ? "（自身）" : ""}</option>)}{!goals.some(goal => goal.id === goalId) && <option value={goalId}>目前目標</option>}</select><small>未選擇時，完成次數使用自身事件，數值使用同空間共用指標。</small></label>
+            <SearchableMultiSelect label="限定資料來源（選填，可多選）" options={sources} value={target.sourceObjectiveIds ?? []} onChange={ids => update(index, { sourceObjectiveIds: ids })}/>
+            <p className="muted">未選擇時，完成次數使用自身事件，數值使用同空間共用指標。</p>
             <button onClick={() => onTargets(targets.filter((_target, position) => position !== index))}>移除條件</button>
         </div>)}
         <button onClick={() => onTargets([...targets, { metricId: null, aggregate: Aggregate.Count, period: EvaluationPeriod.Week, comparison: Comparison.AtLeast, threshold: 1, upper: null, from: null, to: null }])}>＋ 新增達成條件</button>

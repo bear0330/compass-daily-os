@@ -1,6 +1,6 @@
 import { actionWorkInputSchema, continuationInputSchema } from "../shared/ActionContracts.ts";
 import { z } from "zod";
-import { executionInputSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema, type Metric, type Target } from "../shared/ExecutionContracts.ts";
+import { executionInputSchema, executionUpdateSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema, type Metric, type Target } from "../shared/ExecutionContracts.ts";
 import { AchievementEvaluator } from "../domain/AchievementEvaluator.ts";
 import { ExecutionRepository } from "../infrastructure/ExecutionRepository.ts";
 import { PlanningService } from "./PlanningService.ts";
@@ -50,6 +50,10 @@ export class ExecutionService {
 
     save(spaceId: number, input: unknown, id?: number) {
         return this.repository.save(spaceId, executionInputSchema.parse(input), id);
+    }
+
+    update(spaceId: number, id: number, input: unknown) {
+        return this.repository.update(spaceId, id, executionUpdateSchema.parse(input));
     }
 
     actionWork(spaceId: number, id: number, input: unknown) {
