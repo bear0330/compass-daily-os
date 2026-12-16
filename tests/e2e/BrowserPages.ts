@@ -48,6 +48,11 @@ export class PlanningPage {
     async createGoal(title: string) {
         await this.page.locator(".planning-column").first().getByRole("button", { name: "＋ 新增目標" }).click();
         await this.page.locator("#goal-title").fill(title);
+        await this.page.getByRole("button", { name: "＋ 新增面向", exact: true }).click();
+        await this.page.getByLabel("新面向名稱").fill("Service validation");
+        await this.page.getByRole("button", { name: "建立面向", exact: true }).click();
+        await expect(this.page.locator("#goal-dimension").locator("option:checked")).toHaveText("Service validation");
+
         await this.page.getByRole("button", { name: "確認修改" }).click();
         await expect(this.page.locator(".goal-card").filter({ hasText: title })).toBeVisible();
     }
@@ -58,7 +63,6 @@ export class PlanningPage {
     }
 
     async returnToday() {
-        this.page.once("dialog", dialog => dialog.accept());
         await this.page.getByRole("button", { name: "今日", exact: true }).click();
     }
 }

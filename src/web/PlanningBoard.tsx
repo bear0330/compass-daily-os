@@ -59,6 +59,15 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         return () => window.removeEventListener("beforeunload", guard);
     }, [dirty, editor]);
 
+    useEffect(() => {
+        if (!state || !dirty || busy || editor || history || error) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => void save(false), 350);
+        return () => window.clearTimeout(timer);
+    }, [state, dirty, busy, editor, history, error, goals, collectionFields]);
+
     async function run(operation: () => Promise<void>) {
         setBusy(true);
         setMessage("");
@@ -76,6 +85,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
 
     function updateGoals(next: Goal[]) {
         setGoals(next);
+        setError(false);
         setDirty(true);
     }
 
@@ -182,7 +192,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                 </select>
             </div>
             {history && <><Notice>正在檢視不可變的正式版本。</Notice><button disabled={dirty || !!editor} onClick={restoreHistory}>還原為草稿</button>{history.customFields.map(assignment => <div key={assignment.definition.id}><h3>{assignment.definition.name}</h3>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</div>)}</>}
-            {!history && <details className="planning-editor"><summary>此規劃集合的自訂欄位</summary><AssignmentEditor definitions={definitions} value={collectionFields[key] ?? []} onChange={value => { setCollectionFields(previous => ({ ...previous, [key]: value })); setDirty(true); }}/></details>}
+            {!history && <details className="planning-editor"><summary>此規劃集合的自訂欄位</summary><AssignmentEditor definitions={definitions} value={collectionFields[key] ?? []} onChange={value => { setCollectionFields(previous => ({ ...previous, [key]: value })); setError(false); setDirty(true); }}/></details>}
             <div className="planning-board" data-scale={scale}>
                 {periods.map(({ period, title }) => <div className="planning-column" key={period ?? title} onDragOver={event => { if (!history) { event.preventDefault(); } }} onDrop={event => {
                     event.preventDefault();
@@ -206,7 +216,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                     {!history && <button onClick={() => create(period)}>＋ 新增目標</button>}
                 </div>)}
             </div>
-            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} definitions={definitions} goals={goals} dimensions={state.dimensions} labels={state.labels} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
+            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} definitions={definitions} goals={goals} dimensions={state.dimensions} labels={state.labels} onDimensionCreated={dimension => setState(previous => previous ? { ...previous, dimensions: [...previous.dimensions, dimension] } : previous)} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
                 if (goals.some(goal => goal.parentId === editor.id)) {
                     setError(true);
                     setMessage("請先移除或重新配置子目標關聯");
@@ -219,9 +229,9 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             }}/>}
             {message && <Notice error={error}>{message}</Notice>}
             <div className="planning-actions">
-                <span className="muted">{dirty ? "尚未儲存" : state.hasDraft ? "草稿已保存" : "正式規劃"}</span>
-                <button disabled={Boolean(editor || history) || !dirty} onClick={() => save(false)}>儲存草稿</button>
-                <button className="primary" disabled={Boolean(editor || history) || (!dirty && !state.hasDraft)} onClick={() => save(true)}>正式儲存</button>
+                <span className="muted" role="status">{dirty ? error ? "草稿未儲存" : "正在自動儲存草稿…" : state.hasDraft ? "草稿已保存" : "正式規劃"}</span>
+                {dirty && error && <button disabled={Boolean(editor || history)} onClick={() => save(false)}>重試自動儲存</button>}
+                <button className="primary" disabled={Boolean(editor || history) || dirty || !state.hasDraft} onClick={() => save(true)}>正式儲存</button>
             </div>
         </fieldset>
     </section>;

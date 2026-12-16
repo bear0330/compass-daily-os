@@ -9,6 +9,13 @@ on:
       - src/index.ts
       - src/api/WorkspaceAPI.ts
       - src/web/DailyEditor.tsx
+      - src/web/PlanningBoard.tsx
+      - src/web/GoalEditor.tsx
+      - src/web/CompassEditor.tsx
+      - src/infrastructure/CompassDimensionMigration.ts
+      - src/infrastructure/CompassDimensionRepository.ts
+      - src/infrastructure/WorkspaceRepository.ts
+      - src/infrastructure/PlanningRepository.ts
       - src/web/FocusPanel.tsx
       - src/web/AccessPanel.tsx
       - package.json

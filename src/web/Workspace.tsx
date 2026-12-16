@@ -88,7 +88,12 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }, [dirty]);
 
     function canLeave() {
-        return !(dirty || planningDirty) || window.confirm("目前有尚未儲存的變更，確定離開？");
+        if (planningDirty) {
+            window.alert("請先完成或取消目標編輯，並等候草稿自動儲存。");
+            return false;
+        }
+
+        return !dirty || window.confirm("目前有尚未儲存的變更，確定離開？");
     }
 
     async function navigate(next: Page) {
@@ -101,6 +106,9 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         }
         setPage(next);
         setNotice("");
+        if (next === Page.Today) {
+            setReload(value => value + 1);
+        }
         if (next !== Page.History || spaceId === undefined) {
             return;
         }

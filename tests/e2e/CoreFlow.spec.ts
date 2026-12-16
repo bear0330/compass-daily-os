@@ -24,8 +24,10 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
     await planning.open();
     await planning.createGoal("Publish service introduction");
-    await page.getByRole("button", { name: "儲存草稿", exact: true }).click();
     await expect(page.getByText("草稿已儲存", { exact: true })).toBeVisible();
+    await page.reload();
+    await planning.open();
+    await expect(page.locator(".goal-card").filter({ hasText: "Publish service introduction" }), "Automatically saved draft survives reload").toBeVisible();
 
     const before = await page.request.get("/api/v1/spaces/" + businessId + "/objectives");
     expect((await before.json()).goals).toHaveLength(0);
