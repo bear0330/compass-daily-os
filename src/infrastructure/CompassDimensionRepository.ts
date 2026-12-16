@@ -17,6 +17,7 @@ export class CompassDimensionRepository {
 
     seed(spaceId: number) {
         const id = this.sql.exec<{ id: number }>("INSERT INTO compass(name,space_id) VALUES (?,?) RETURNING id", "方向羅盤", spaceId).one().id;
+
         for (let position = 1; position <= 9; position++) {
             const dimensionId = this.sql.exec<{ id: number }>("INSERT INTO dimension(space_id,name,position) VALUES (?,?,?) RETURNING id", spaceId, position === 5 ? "核心問題" : "面向 " + position, position).one().id;
             this.sql.exec("INSERT INTO compass_item(compass_id,dimension_id,position) VALUES (?,?,?)", id, dimensionId, position);

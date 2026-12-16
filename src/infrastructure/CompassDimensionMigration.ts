@@ -26,9 +26,11 @@ export class CompassDimensionMigration {
             for (const table of ["compass_entry", "compass_entry_objective", "compass_execution"]) {
                 sql.exec("INSERT INTO " + table + "_new SELECT * FROM " + table);
             }
+
             for (const table of ["compass_execution", "compass_entry_objective", "compass_entry", "compass_item"]) {
                 sql.exec("DROP TABLE " + table);
             }
+
             for (const table of ["compass_item", "compass_entry", "compass_entry_objective", "compass_execution"]) {
                 sql.exec("ALTER TABLE " + table + "_new RENAME TO " + table);
             }

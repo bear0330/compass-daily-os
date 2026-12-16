@@ -22,6 +22,7 @@ export class WorkAssessmentSeed {
             const repository = new CustomFieldRepository(storage);
             if (!sql.exec("SELECT id FROM custom_field_set WHERE name IN (?,?)", this.name, "工作規劃核心問題").toArray().length) {
                 const definition = repository.saveSet({ name: this.name, description: "評估工作對目標的貢獻、必要性及可行方式；所有問題皆選填。" });
+
                 for (const [position, title] of this.questions.entries()) {
                     repository.saveField(definition.id, { title, description: "", type: FieldType.Multiline, options: [], position });
                 }

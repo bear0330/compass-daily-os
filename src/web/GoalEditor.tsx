@@ -28,6 +28,7 @@ export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensio
     async function createDimension() {
         setDimensionBusy(true);
         setError("");
+
         try {
             const dimension = await client.saveDimension(spaceId, dimensionName.trim());
             onDimensionCreated(dimension);
@@ -63,6 +64,7 @@ export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensio
             setError("請輸入目標名稱及有效日期");
             return;
         }
+
         const result = goalSchema.safeParse({ ...value, title: value.title.trim(), period });
         if (!result.success) {
             setError("請確認執行頻率及達成條件設定");

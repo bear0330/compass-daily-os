@@ -48,6 +48,7 @@ export class PlanningPage {
     async createGoal(title: string) {
         await this.page.locator(".planning-column").first().getByRole("button", { name: "＋ 新增目標" }).click();
         await this.page.locator("#goal-title").fill(title);
+
         await this.page.getByRole("button", { name: "＋ 新增面向", exact: true }).click();
         await this.page.getByLabel("新面向名稱").fill("Service validation");
         await this.page.getByRole("button", { name: "建立面向", exact: true }).click();
@@ -57,6 +58,7 @@ export class PlanningPage {
         await this.page.getByRole("combobox", { name: "套用欄位集合", exact: true }).selectOption({ label: "工作必要性評估" });
         await this.page.getByRole("button", { name: "套用集合", exact: true }).click();
         await expect(this.page.getByText("現在做的必要性與延後成本", { exact: true })).toBeVisible();
+
         await this.page.getByRole("button", { name: "確認修改" }).click();
         await expect(this.page.locator(".goal-card").filter({ hasText: title })).toBeVisible();
     }

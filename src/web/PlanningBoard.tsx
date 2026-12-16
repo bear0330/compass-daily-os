@@ -71,6 +71,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     async function run(operation: () => Promise<void>) {
         setBusy(true);
         setMessage("");
+
         try {
             await operation();
             setError(false);
@@ -110,6 +111,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         if (busy || !goals.some(goal => goal.id === id)) {
             return;
         }
+
         updateGoals(goals.map(goal => goal.id === id ? { ...goal, scale, period, position: goals.length } : goal));
     }
 
@@ -117,8 +119,10 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         if (!state || editor) {
             return;
         }
+
         await run(async () => {
             const value = await client.savePlanning(space.id, { revision: state.revision, goals, collectionFields }, publish);
+
             setState(value);
             setGoals(value.goals);
             setCollectionFields(value.collectionFields);
