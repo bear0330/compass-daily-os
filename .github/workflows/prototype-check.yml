@@ -50,6 +50,7 @@ jobs:
       - run: npm install
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      - run: npm run build
       - run: timeout --kill-after=5s 120s npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
