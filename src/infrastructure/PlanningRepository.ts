@@ -5,14 +5,16 @@ import { CustomFieldRepository, AssignmentScope } from "./CustomFieldRepository.
 import { CustomFieldValidation } from "../domain/CustomFieldValidation.ts";
 import { StructuredValue } from "../shared/StructuredValue.ts";
 import type { FieldAssignment } from "../shared/CustomFieldContracts.ts";
-import { SpaceJournalMigration } from "./SpaceJournalMigration.ts";
+import { CompassDimensionRepository } from "./CompassDimensionRepository.ts";
 import { goalSchema, type Goal, type GoalSnapshot, type DraftInput, type Dimension, type Label, type Space, type PlanVersion, type VersionSnapshot } from "../shared/PlanningContracts.ts";
 
 export class SQLitePlanningRepository implements PlanningRepository {
     private readonly customFields: CustomFieldRepository;
+    private readonly compasses: CompassDimensionRepository;
 
     constructor(private readonly storage: DurableObjectStorage) {
         this.customFields = new CustomFieldRepository(storage);
+        this.compasses = new CompassDimensionRepository(storage);
     }
 
     private get sql() {
@@ -62,7 +64,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
     createSpace(value: { name: string; sourceDimensionId: number | null }) {
         return this.storage.transactionSync(() => {
             const space = this.sql.exec<Space>("INSERT INTO space(name,source_dimension_id) VALUES (?,?) RETURNING id,name,source_dimension_id AS sourceDimensionId", value.name, value.sourceDimensionId).one();
-            SpaceJournalMigration.seedCompass(this.storage, space.id);
+            this.compasses.seed(space.id);
             return space;
         });
     }
@@ -93,6 +95,10 @@ export class SQLitePlanningRepository implements PlanningRepository {
     }
 
     archiveDimension(spaceId: number, id: number) {
+        if (this.compasses.isSelected(spaceId, id)) {
+            throw new RangeError("Replace the dimension in the compass before archiving");
+        }
+
         this.archiveMetadata("dimension", spaceId, id);
     }
 

@@ -11,7 +11,7 @@ test("An empty workspace permits recording immediately without objectives", () =
 });
 
 test("A compass cannot assign two items to the same position", () => {
-    const items = Array.from({ length: 9 }, (_, index) => ({ id: index + 1, label: "Item " + index, position: index + 1 }));
+    const items = Array.from({ length: 9 }, (_, index) => ({ dimensionId: index + 1, position: index + 1 }));
     items[8].position = 1;
     assert.equal(compassSchema.safeParse({ name: "Life", items }).success, false, "Duplicate positions must be rejected");
 });

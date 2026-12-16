@@ -72,9 +72,13 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             {compass && <div className="compass-grid">
                 {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
                     <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
-                    <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} data={data} onCore={chooseCore}/>
+                    <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={chooseCore}/>
                 </div>)}
             </div>}
+            {compass?.inactiveItems.filter(item => value.reflections.some(record => record.itemId === item.id && record.content) || data.links.some(link => link.itemId === item.id) || data.records.some(record => record.compassItemIds.includes(item.id))).map(item => <details key={item.id} className="planning-editor"><summary>其他面向 · {item.label}</summary>
+                <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={value.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={chooseCore}/>
+            </details>)}
         </section>
         {choosing && <Modal title="選擇今日核心目標" onClose={() => { if (!coreBusy) { setChoosing(false); } }}>
             <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>

@@ -99,6 +99,13 @@ export class SettingsPage {
         await this.page.getByRole("button", { name: section, exact: true }).click();
     }
 
+    async replaceCompassDimension(position: number, name: string) {
+        await this.open("九宮格");
+        await this.page.locator("#compass-position-" + position).selectOption({ label: name });
+        await this.page.getByRole("button", { name: "儲存羅盤設定", exact: true }).click();
+        await expect(this.page.getByText("設定已儲存", { exact: true })).toBeVisible();
+    }
+
     async issueAssistantToken(name: string, space: string, permissions: string[] = []) {
         await this.open("外部助理");
 

@@ -74,7 +74,7 @@ export function SettingsPage({ client, spaces, space, compasses, onCreated, onCo
                 <SpaceCreation client={client} space={space} onCreated={onCreated}/>
             </>}
             {section === SettingSection.Dimensions && state && <SpaceSettings client={client} space={space} state={state} onChange={setState}/>}
-            {section === SettingSection.Compasses && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} client={client} spaceId={space.id} onSaved={onCompassSaved}/>)}
+            {section === SettingSection.Compasses && state && compasses.map(compass => <CompassEditor key={compass.id} compass={compass} dimensions={state.dimensions} client={client} spaceId={space.id} onSaved={onCompassSaved}/>)}
             {section === SettingSection.Fields && definitions && <CustomFieldSettings client={client} spaceId={space.id} definitions={definitions} onDefinitions={setDefinitions}/>}
             {section === SettingSection.Metrics && <MetricSettings client={client} spaceId={space.id}/>}
             {section === SettingSection.Appearance && <section className="section settings-form"><ThemePicker/><p className="muted">主題偏好保存在這個瀏覽器。</p></section>}

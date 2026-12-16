@@ -46,21 +46,34 @@ export const dailySchema = z.object({
 
 export type DailyInput = z.infer<typeof dailySchema>;
 export type DailyEntry = DailyInput & { id: number | null; date: string };
-export type CompassItem = { id: number; label: string; position: number };
-export type Compass = { id: number; name: string; items: CompassItem[] };
+const compassItemSchema = z.object({
+    id: z.number().int().positive(),
+    dimensionId: z.number().int().positive(),
+    label: titleSchema,
+});
+const compassPositionSchema = z.number().int().min(1).max(9);
 
 export const compassSchema = z.object({
     name: titleSchema,
     items: z.array(z.object({
-        id: z.number().int().positive(),
-        label: titleSchema,
-        position: z.number().int().min(1).max(9),
+        dimensionId: z.number().int().positive(),
+        position: compassPositionSchema,
     })).length(9),
 }).superRefine((value, context) => {
-    if (new Set(value.items.map(item => item.id)).size !== 9 ||
+    if (new Set(value.items.map(item => item.dimensionId)).size !== 9 ||
         new Set(value.items.map(item => item.position)).size !== 9) {
-        context.addIssue({ code: "custom", message: "Nine unique items and positions are required" });
+        context.addIssue({ code: "custom", message: "Nine unique dimensions and positions are required" });
     }
 });
 
+const activeCompassItemSchema = compassItemSchema.extend({ position: compassPositionSchema });
+export const compassResponseSchema = z.object({
+    id: z.number().int().positive(),
+    name: titleSchema,
+    items: z.array(activeCompassItemSchema).length(9),
+    inactiveItems: z.array(compassItemSchema),
+});
+export type CompassItem = z.infer<typeof activeCompassItemSchema>;
+export type InactiveCompassItem = z.infer<typeof compassItemSchema>;
+export type Compass = z.infer<typeof compassResponseSchema>;
 export type CompassInput = z.infer<typeof compassSchema>;

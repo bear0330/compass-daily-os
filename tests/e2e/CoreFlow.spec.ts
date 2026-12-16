@@ -22,10 +22,16 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await expect(page.locator("#journal")).toHaveValue("");
     const businessId = await page.getByLabel("管理空間").inputValue();
 
+    const initialCompass = (await (await page.request.get("/api/v1/spaces/" + businessId + "/compasses")).json())[0];
+    const initialPlan = await (await page.request.get("/api/v1/spaces/" + businessId + "/planning-draft")).json();
+    expect(initialCompass.items.map((item: { label: string }) => item.label), "Enterprise compass keeps the configured order").toEqual(["網站及系統", "集客及行銷", "資金及策略", "經營品牌", "企業核心問題", "情緒習慣、思考習慣、行為習慣", "內容及商品", "使命及願景", "團隊及社群"]);
+    expect(initialCompass.items.map((item: { dimensionId: number }) => item.dimensionId).sort(), "Compass uses the same nine dimension IDs as planning").toEqual(initialPlan.dimensions.map((item: { id: number }) => item.id).sort());
+
     await planning.open();
     await planning.createGoal("Publish service introduction");
     await expect(page.getByText("草稿已儲存", { exact: true })).toBeVisible();
     await page.reload();
+    await page.getByLabel("管理空間").selectOption({ label: "企業" });
     await planning.open();
     await expect(page.locator(".goal-card").filter({ hasText: "Publish service introduction" }), "Automatically saved draft survives reload").toBeVisible();
 
@@ -39,6 +45,15 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
     await daily.addAction("Prepare meeting notes");
+
+    const compassSettings = new SettingsPage(page);
+    await compassSettings.replaceCompassDimension(1, "Service validation");
+    await planning.returnToday();
+    await expect(page.locator(".compass-cell").first().getByText("Service validation", { exact: true })).toBeVisible();
+    await expect(page.getByText("其他面向 · 網站及系統", { exact: true }), "Unselected dimensions retain daily history").toBeVisible();
+    await compassSettings.replaceCompassDimension(1, "網站及系統");
+    await planning.returnToday();
+    await expect(page.locator(".compass-cell").first().getByText("Prepare meeting notes", { exact: true }), "Reselecting a dimension restores its original action references").toBeVisible();
 
     const current = await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date);
     expect(current.ok()).toBe(true);

@@ -7,8 +7,8 @@ import { Notice } from "./Fields.tsx";
 
 type Mode = "action" | "goal" | "reference" | "record";
 
-export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, goals, dimensions, links, records, onSaved, onClose }: {
-    client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string;
+export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, itemDimensionId, goals, dimensions, links, records, onSaved, onClose }: {
+    client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string; itemDimensionId: number;
     goals: GoalSnapshot[]; dimensions: Dimension[]; links: CompassGoal[]; records: ExecutionRecord[];
     onSaved: () => void; onClose: () => void;
 }) {
@@ -16,7 +16,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
     const [title, setTitle] = useState("");
     const [goalId, setGoalId] = useState<number>();
     const [recordId, setRecordId] = useState<number>();
-    const [dimensionId, setDimensionId] = useState<number>();
+    const [dimensionId, setDimensionId] = useState<number | undefined>(itemDimensionId);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [createdGoalId, setCreatedGoalId] = useState<number>();

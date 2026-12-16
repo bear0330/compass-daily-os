@@ -81,8 +81,8 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
     </p>)}</>;
 }
 
-export function CompassExecution({ client, spaceId, date, itemId, itemLabel, data, onCore }: {
-    client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string;
+export function CompassExecution({ client, spaceId, date, itemId, itemLabel, itemDimensionId, data, onCore }: {
+    client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string; itemDimensionId: number;
     data: ReturnType<typeof useDailyExecution>; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
     const [adding, setAdding] = useState(false);
@@ -117,7 +117,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
             const parent = data.goals.find(goal => goal.id === record.objectiveIds[0]);
             const goal = current ?? await client.createDailyGoal(spaceId, {
                 date, title: record.title || "今日行動", parentId: parent?.id ?? null,
-                dimensionId: parent?.dimensionId ?? null, executionId: record.id,
+                dimensionId: itemDimensionId, executionId: record.id,
             });
             await onCore(goal);
         });
@@ -161,7 +161,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, dat
         })}
         <button type="button" className="compass-add" onClick={() => setAdding(true)}>＋ 新增目標／行動</button>
         {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} itemId={itemId} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
-        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} goals={data.goals} dimensions={data.dimensions} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
+        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} itemDimensionId={itemDimensionId} goals={data.goals} dimensions={data.dimensions} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
         {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {error && <Notice error>{error}</Notice>}
     </div>;

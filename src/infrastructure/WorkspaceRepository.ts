@@ -1,35 +1,25 @@
+import { CompassDimensionRepository } from "./CompassDimensionRepository.ts";
 import { DailyEntry } from "../domain/DailyEntry.ts";
 import type { WorkspaceRepository } from "../application/WorkspaceService.ts";
-import type { Compass, CompassInput, CompassItem, DailyInput } from "../shared/Contracts.ts";
+import type { Compass, CompassInput, DailyInput } from "../shared/Contracts.ts";
 
 export class SQLiteWorkspaceRepository implements WorkspaceRepository {
-    constructor(private readonly storage: DurableObjectStorage) {}
+    private readonly compasses: CompassDimensionRepository;
+
+    constructor(private readonly storage: DurableObjectStorage) {
+        this.compasses = new CompassDimensionRepository(storage);
+    }
 
     private get sql() {
         return this.storage.sql;
     }
 
     listCompasses(spaceId: number): Compass[] {
-        return this.sql.exec<{ id: number; name: string }>("SELECT id,name FROM compass WHERE space_id=? ORDER BY id", spaceId).toArray().map(compass => ({
-            ...compass,
-            items: this.sql.exec<CompassItem>("SELECT id,label,position FROM compass_item WHERE compass_id=? ORDER BY position", compass.id).toArray(),
-        }));
+        return this.compasses.list(spaceId);
     }
 
     updateCompass(spaceId: number, id: number, value: CompassInput): Compass {
-        return this.storage.transactionSync(() => {
-            const current = this.listCompasses(spaceId).find(compass => compass.id === id);
-            if (!current || value.items.some(item => !current.items.some(existing => existing.id === item.id))) {
-                throw new RangeError("Compass or item not found");
-            }
-
-            this.sql.exec("UPDATE compass SET name=? WHERE id=?", value.name, id);
-            this.sql.exec("UPDATE compass_item SET position=position+9 WHERE compass_id=?", id);
-            for (const item of value.items) {
-                this.sql.exec("UPDATE compass_item SET label=?,position=? WHERE id=? AND compass_id=?", item.label, item.position, item.id, id);
-            }
-            return { id, ...value };
-        });
+        return this.compasses.update(spaceId, id, value);
     }
 
     readDaily(spaceId: number, date: string) {
@@ -52,7 +42,7 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
     saveDaily(spaceId: number, date: string, value: DailyInput) {
         return this.storage.transactionSync(() => {
             const { journal, goal, weather, mood, water, exercise, success, points, reflections, pdca } = value;
-            const validItems = new Set(this.listCompasses(spaceId).flatMap(compass => compass.items.map(item => item.id)));
+            const validItems = new Set(this.listCompasses(spaceId).flatMap(compass => [...compass.items, ...compass.inactiveItems].map(item => item.id)));
             if (reflections.some(item => !validItems.has(item.itemId))) {
                 throw new RangeError("Compass item belongs to another space");
             }
