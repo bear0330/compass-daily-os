@@ -32,7 +32,8 @@ export class SpaceSwitcherPage {
             await other.selectOption({ label: name });
         }
 
-        await expect(this.page.locator(".workspace-eyebrow")).toHaveText(name + " · 工作空間");
+        await expect(tab).toHaveAttribute("aria-pressed", "true");
+        await expect(this.page.locator("header.topbar").getByRole("group", { name: "管理空間" })).toHaveCount(0);
     }
 
     async verifyAllVisible(names: string[]) {
@@ -276,15 +277,17 @@ export class SettingsPage {
         await this.page.getByRole("button", { name: "＋ 新增空間", exact: true }).click();
         await this.page.getByLabel("空間名稱", { exact: true }).fill(name);
         await this.page.getByRole("button", { name: "建立", exact: true }).click();
-        await expect(this.page.locator(".workspace-eyebrow")).toHaveText(name + " · 工作空間");
         await expect(this.page.locator(".settings-list").getByText(name, { exact: true })).toBeVisible();
     }
 
     async replaceCompassDimension(position: number, name: string) {
-        await this.open("九宮格");
+        await this.page.getByRole("button", { name: "設定目前空間" }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("button", { name: "九宮格", exact: true }).click();
         await this.page.locator("#compass-position-" + position).selectOption({ label: name });
         await this.page.getByRole("button", { name: "儲存羅盤設定", exact: true }).click();
-        await expect(this.page.getByText("設定已儲存", { exact: true })).toBeVisible();
+        await expect(dialog.getByText("設定已儲存", { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: "關閉", exact: true }).click();
     }
 
     async issueAssistantToken(name: string, space: string, permissions: string[] = []) {

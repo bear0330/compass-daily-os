@@ -134,7 +134,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             return;
         }
 
-        setSelections(previous => ({ ...previous, [next]: previous[next] ?? spaceId }));
+        setSelections(previous => ({ ...previous, [page]: previous[page] ?? spaceId, [next]: previous[next] ?? spaceId }));
         setDirty(false);
         setReviewDirty(false);
         setPage(next);

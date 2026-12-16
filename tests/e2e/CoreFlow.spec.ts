@@ -16,14 +16,20 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await expect(page.locator(".compass-cell")).toHaveCount(9);
     await expect(page.locator("#journal")).toHaveValue("");
 
+    await page.getByText("此空間的目標與筆記", { exact: true }).click();
+    await page.locator("#space-journal").fill("Personal-only note");
     await daily.record("Personal reflection", "Completed the morning reflection");
     const date = await page.locator("#entry-date").inputValue();
     const spaces = await (await page.request.get("/api/v1/spaces")).json();
     const personalId = spaces.find((space: { name: string }) => space.name === "個人").id;
     const businessId = spaces.find((space: { name: string }) => space.name === "企業").id;
     await switcher.verifyAllVisible(["個人", "企業"]);
+    await page.locator("#journal").fill("Unsaved shared reflection");
     await switcher.select("企業");
-    await expect(page.locator("#journal")).toHaveValue("");
+    await expect(page.locator("#journal")).toHaveValue("Unsaved shared reflection");
+    await expect(page.locator("#space-journal")).toHaveValue("");
+    await page.locator("#space-journal").fill("Business-only note");
+    await daily.record("Personal reflection", "Completed the morning reflection");
 
     const initialCompass = (await (await page.request.get("/api/v1/spaces/" + businessId + "/compasses")).json())[0];
     const initialPlan = await (await page.request.get("/api/v1/spaces/" + businessId + "/planning-draft")).json();
@@ -57,11 +63,9 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
     const compassSettings = new SettingsPage(page);
     await compassSettings.replaceCompassDimension(1, "Service validation");
-    await planning.returnToday();
     await expect(page.locator(".compass-cell").first().getByText("Service validation", { exact: true })).toBeVisible();
     await expect(page.getByText("其他面向 · 網站及系統", { exact: true }), "Unselected dimensions retain daily history").toBeVisible();
     await compassSettings.replaceCompassDimension(1, "網站及系統");
-    await planning.returnToday();
     await expect(page.locator(".compass-cell").first().getByText("Prepare meeting notes", { exact: true }), "Reselecting a dimension restores its original action references").toBeVisible();
 
     const current = await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date);
@@ -76,7 +80,8 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(records.filter((record: { id: number }) => record.id === data.checkIns[0].executionId), "Check-in creates exactly one shared execution event").toHaveLength(1);
 
     const personal = await page.request.get("/api/v1/spaces/" + personalId + "/daily-entries/" + date);
-    expect((await personal.json()).journal).toBe("Personal reflection");
+    expect((await personal.json()).journal).toBe("Personal-only note");
+    expect((await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-entries/" + date)).json()).journal).toBe("Business-only note");
 
     const settings = new SettingsPage(page);
     const token = await settings.issueAssistantToken("Scenario assistant", "企業");
@@ -291,11 +296,11 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     for (const name of extraSpaces) {
         await settings.createSpace(name);
     }
-    await switcher.verifyResponsive(["個人", "企業", ...extraSpaces], extraSpaces[1]);
     await planning.returnToday();
+    await switcher.verifyResponsive(["個人", "企業", ...extraSpaces], extraSpaces[1]);
     await expect(page.locator("#journal")).toHaveValue("Business reflection");
     await switcher.select("個人");
-    await expect(page.locator("#journal")).toHaveValue("Personal reflection");
+    await expect(page.locator("#journal")).toHaveValue("Business reflection");
 
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();

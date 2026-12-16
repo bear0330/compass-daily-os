@@ -40,7 +40,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                     <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision}
                         value={day.value} spaceValue={current.value} compasses={compasses.get(spaceId)!} allCompasses={compasses}
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
-                        onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)} onExecutionChanged={() => {}}/>
+                        onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>
                 </fieldset>
                 <PersonalDailySources state={day.state}/>
                 <div className="savebar"><span className="muted">{blocked ? "請先整理原有紀錄" : dirty ? "有未儲存的變更" : day.state.revision ? "已儲存" : "尚未建立今日紀錄"}</span>
