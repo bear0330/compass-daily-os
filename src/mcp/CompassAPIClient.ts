@@ -1,3 +1,4 @@
+import type { GoalUpdate } from "../shared/PlanningContracts.ts";
 import type { TimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
@@ -34,6 +35,10 @@ export class CompassAPIClient {
         return this.send(this.request(resource, query));
     }
 
+    updateGoal(objectiveId: number, input: GoalUpdate) {
+        return this.send(this.request("objectives/" + objectiveId, {}, "PUT", input));
+    }
+
     scheduleCheckpoint(date: string, input: CheckpointScheduleInput) {
         return this.send(this.request("daily-focus/" + date + "/checkpoint", {}, "PUT", input));
     }
@@ -51,7 +56,7 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate) {
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate) {
         const url = new URL("/api/v1/spaces/" + this.identity.spaceId + "/" + resource, this.origin);
         for (const [name, value] of Object.entries(query)) {
             if (value !== undefined) {

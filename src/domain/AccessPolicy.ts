@@ -1,4 +1,4 @@
-import { AccessScope } from "../shared/AccessContracts.ts";
+import { AccessScope, AccessScopeRequirements } from "../shared/AccessContracts.ts";
 
 export class AccessPolicy {
     private static readonly paths: Record<AccessScope, RegExp[]> = {
@@ -10,6 +10,7 @@ export class AccessPolicy {
         [AccessScope.CustomFields]: [/^custom-fields$/],
         [AccessScope.ScheduleCheckpoint]: [],
         [AccessScope.PlanTime]: [],
+        [AccessScope.UpdateGoal]: [],
     };
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
@@ -20,25 +21,27 @@ export class AccessPolicy {
         }
 
         const resource = path.slice(prefix.length);
-
         const writeScope = this.getWriteScope(request);
         if (writeScope !== undefined) {
-            return scopes.includes(AccessScope.Focus) && scopes.includes(writeScope);
+            return AccessScopeRequirements.allows(writeScope, scopes);
         }
+
         if (request.method !== "GET") {
             return false;
         }
 
         // Review summaries include goal and execution data; grant all relevant scopes.
-        if (resource === "period-reviews" && ![AccessScope.Planning, AccessScope.Execution, AccessScope.Review].every(scope => scopes.includes(scope))) {
+        if (resource === "period-reviews" && !AccessScopeRequirements.allows(AccessScope.Review, scopes)) {
             return false;
         }
         if (/^daily-comparison\/\d{4}-\d{2}-\d{2}$/.test(resource)) {
             return scopes.includes(AccessScope.Focus) && scopes.includes(AccessScope.Execution);
         }
+
         if (resource === "execution-schedule" && !scopes.includes(AccessScope.Planning)) {
             return false;
         }
+
         return scopes.some(scope => this.paths[scope].some(pattern => pattern.test(resource)));
     }
 
@@ -55,8 +58,13 @@ export class AccessPolicy {
         if (/^\/api\/v1\/spaces\/\d+\/daily-focus\/\d{4}-\d{2}-\d{2}\/checkpoint$/.test(path)) {
             return AccessScope.ScheduleCheckpoint;
         }
+
         if (/^\/api\/v1\/spaces\/\d+\/time-blocks\/\d{4}-\d{2}-\d{2}$/.test(path)) {
             return AccessScope.PlanTime;
+        }
+
+        if (/^\/api\/v1\/spaces\/\d+\/objectives\/\d+$/.test(path)) {
+            return AccessScope.UpdateGoal;
         }
 
         return undefined;

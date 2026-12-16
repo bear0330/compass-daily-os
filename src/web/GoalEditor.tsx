@@ -1,3 +1,5 @@
+import { Modal } from "./Modal.tsx";
+import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
 import { useState } from "react";
 import { DeadlineKind, Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
@@ -9,11 +11,11 @@ import { GoalTrackingEditor } from "./GoalTrackingEditor.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { goalSchema } from "../shared/PlanningContracts.ts";
 
-export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensions, labels, onDimensionCreated, onSave, onCancel, onRemove }: {
+export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, dimensions, labels, onDimensionCreated, onSave, onCancel, onRemove }: {
     client: HTTPClient; spaceId: number;
-    goal: Goal; definitions: FieldSet[]; goals: Goal[]; dimensions: Dimension[]; labels: Label[];
+    goal: Goal; isNew: boolean; definitions: FieldSet[]; goals: Goal[]; dimensions: Dimension[]; labels: Label[];
     onDimensionCreated: (value: Dimension) => void;
-    onSave: (value: Goal) => void; onCancel: () => void; onRemove: () => void;
+    onSave: (value: Goal) => void; onCancel: () => void; onRemove: () => string | void;
 }) {
     const [value, setValue] = useState(goal);
     const [error, setError] = useState("");
@@ -70,33 +72,48 @@ export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensio
             setError("請確認執行頻率及達成條件設定");
             return;
         }
+
         onSave(result.data);
     }
 
-    return <div className="planning-editor">
-        <h2>目標內容</h2>
-        <label className="field">目標名稱<input id="goal-title" value={value.title} maxLength={120} onChange={event => update("title", event.target.value)}/></label>
-        <TextField id="goal-description" label="補充說明（選填）" value={value.description} onChange={text => update("description", text)}/>
-        <div className="planning-form-grid">
-            <div><label className="field" htmlFor="goal-dimension">面向<select id="goal-dimension" value={value.dimensionId ?? ""} onChange={event => update("dimensionId", event.target.value ? Number(event.target.value) : null)}>
-                <option value="">未分類</option>{dimensions.filter(item => !item.archived || item.id === value.dimensionId).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-                {addingDimension ? <div className="goal-actions"><input aria-label="新面向名稱" value={dimensionName} maxLength={120} onChange={event => setDimensionName(event.target.value)}/><button type="button" disabled={dimensionBusy || !dimensionName.trim()} onClick={createDimension}>建立面向</button><button type="button" disabled={dimensionBusy} onClick={() => setAddingDimension(false)}>取消新增</button></div> : <button type="button" className="plain" onClick={() => setAddingDimension(true)}>＋ 新增面向</button>}
+    function cancel() {
+        if (!dimensionBusy) {
+            onCancel();
+        }
+    }
+
+    function remove() {
+        const message = onRemove();
+        if (message) {
+            setError(message);
+        }
+    }
+
+    return <Modal title={isNew ? "新增目標" : "編輯目標"} onClose={cancel} wide>
+        <fieldset disabled={dimensionBusy} className="planning-editor">
+            <label className="field">目標名稱<input id="goal-title" autoFocus value={value.title} maxLength={120} onChange={event => update("title", event.target.value)}/></label>
+            <TextField id="goal-description" label="補充說明（選填）" value={value.description} onChange={text => update("description", text)}/>
+            <div className="planning-form-grid">
+                <div><label className="field" htmlFor="goal-dimension">面向<select id="goal-dimension" value={value.dimensionId ?? ""} onChange={event => update("dimensionId", event.target.value ? Number(event.target.value) : null)}>
+                    <option value="">未分類</option>{dimensions.filter(item => !item.archived || item.id === value.dimensionId).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select></label>
+                    {addingDimension ? <div className="goal-actions"><input aria-label="新面向名稱" value={dimensionName} maxLength={120} onChange={event => setDimensionName(event.target.value)}/><button type="button" disabled={dimensionBusy || !dimensionName.trim()} onClick={createDimension}>建立面向</button><button type="button" disabled={dimensionBusy} onClick={() => setAddingDimension(false)}>取消新增</button></div> : <button type="button" className="plain" onClick={() => setAddingDimension(true)}>＋ 新增面向</button>}
+                </div>
+                <label className="field">上層目標<select value={value.parentId ?? ""} onChange={event => update("parentId", event.target.value ? Number(event.target.value) : null)}>
+                    <option value="">無</option>{goals.filter(item => item.id !== goal.id).map(item => <option key={item.id} value={item.id}>{item.title} {item.period ?? ""}</option>)}
+                </select></label>
+                <label className="field">規劃尺度<select value={value.scale} onChange={event => changeScale(Number(event.target.value) as Scale)}>
+                    {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select></label>
+                {value.scale >= Scale.Year && <label className="field">配置日期<input type="date" value={value.period ?? ""} onChange={event => update("period", event.target.value || null)}/></label>}
+                <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => setValue(previous => ({ ...previous, deadline: event.target.value || null, deadlineAt: null }))}/></label>
+                {value.deadline && <><label className="field">期限時刻（選填）<input type="time" value={LocalClock.display(value.deadlineAt ?? null).slice(11)} onChange={event => update("deadlineAt", LocalClock.instant(event.target.value ? value.deadline + "T" + event.target.value : ""))}/></label><label className="field">期限類型<select value={value.deadlineKind ?? DeadlineKind.Adjustable} onChange={event => update("deadlineKind", Number(event.target.value) as DeadlineKind)}><option value={DeadlineKind.Adjustable}>可調整</option><option value={DeadlineKind.Fixed}>固定承諾</option></select></label></>}
             </div>
-            <label className="field">上層目標<select value={value.parentId ?? ""} onChange={event => update("parentId", event.target.value ? Number(event.target.value) : null)}>
-                <option value="">無</option>{goals.filter(item => item.id !== goal.id).map(item => <option key={item.id} value={item.id}>{item.title} {item.period ?? ""}</option>)}
-            </select></label>
-            <label className="field">規劃尺度<select value={value.scale} onChange={event => changeScale(Number(event.target.value) as Scale)}>
-                {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select></label>
-            {value.scale >= Scale.Year && <label className="field">配置日期<input type="date" value={value.period ?? ""} onChange={event => update("period", event.target.value || null)}/></label>}
-            <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => setValue(previous => ({ ...previous, deadline: event.target.value || null, deadlineAt: null }))}/></label>
-            {value.deadline && <><label className="field">期限時刻（選填）<input type="time" value={LocalClock.display(value.deadlineAt ?? null).slice(11)} onChange={event => update("deadlineAt", LocalClock.instant(event.target.value ? value.deadline + "T" + event.target.value : ""))}/></label><label className="field">期限類型<select value={value.deadlineKind ?? DeadlineKind.Adjustable} onChange={event => update("deadlineKind", Number(event.target.value) as DeadlineKind)}><option value={DeadlineKind.Adjustable}>可調整</option><option value={DeadlineKind.Fixed}>固定承諾</option></select></label></>}
-        </div>
-        <div className="goal-actions">{labels.filter(label => !label.archived || value.labelIds.includes(label.id)).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(label => <label className="check-field" key={label.id}><input type="checkbox" checked={value.labelIds.includes(label.id)} onChange={event => update("labelIds", event.target.checked ? [...value.labelIds, label.id] : value.labelIds.filter(id => id !== label.id))}/>{label.name}</label>)}</div>
-        <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
-        <details><summary>自訂欄位集合</summary><AssignmentEditor definitions={definitions} value={value.customFields ?? []} onChange={fields => update("customFields", fields)}/></details>
-        {error && <p role="alert" className="notice error">{error}</p>}
-        <div className="planning-actions"><button onClick={onRemove}>移除目標</button><button onClick={onCancel}>取消</button><button className="primary" disabled={dimensionBusy} onClick={save}>確認修改</button></div>
-    </div>;
+            <GoalLabelPicker labels={labels} value={value.labelIds} onChange={ids => update("labelIds", ids)}/>
+            <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
+            <details><summary>自訂欄位集合</summary><AssignmentEditor definitions={definitions} value={value.customFields ?? []} onChange={fields => update("customFields", fields)}/></details>
+            {error && <p role="alert" className="notice error">{error}</p>}
+            <div className="planning-actions">{!isNew && <button onClick={remove}>移除目標</button>}<button onClick={cancel}>取消</button><button className="primary" disabled={dimensionBusy} onClick={save}>確認修改</button></div>
+        </fieldset>
+    </Modal>;
 }

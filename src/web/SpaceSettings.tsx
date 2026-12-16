@@ -1,3 +1,4 @@
+import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { useState } from "react";
 import type { PlanningState, Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
@@ -27,7 +28,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
         <fieldset disabled={busy}>
             <h3>面向</h3>
             {state.dimensions.filter(item => !item.archived).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <div className="goal-actions" key={item.id}>
-                <span>{item.name}</span><button onClick={() => {
+                <span>{item.name}</span><ActionIconButton icon={ActionIcon.Edit} label="編輯" onClick={() => {
                     const value = window.prompt("面向名稱", item.name);
                     if (value?.trim()) {
                         void run(async () => {
@@ -39,7 +40,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
                             onChange({ ...state, dimensions: state.dimensions.map(old => old.id === saved.id ? saved : old) });
                         });
                     }
-                }}>編輯</button><button onClick={() => run(async () => { if (window.confirm("封存此面向？既有目標關聯保留；若仍在九宮格，請先更換該格。")) { await client.archiveDimension(space.id, item.id); onChange({ ...state, dimensions: state.dimensions.map(old => old.id === item.id ? { ...old, archived: true } : old) }); } })}>封存</button>
+                }}/><ActionIconButton icon={ActionIcon.Archive} label="封存" onClick={() => run(async () => { if (window.confirm("封存此面向？既有目標關聯保留；若仍在九宮格，請先更換該格。")) { await client.archiveDimension(space.id, item.id); onChange({ ...state, dimensions: state.dimensions.map(old => old.id === item.id ? { ...old, archived: true } : old) }); } })}/>
             </div>)}
             <div className="goal-actions"><input aria-label="新增面向名稱" value={name} onChange={event => setName(event.target.value)} placeholder="新增面向"/><button disabled={!name.trim()} onClick={() => run(async () => {
                 const saved = await client.saveDimension(space.id, name);
@@ -47,7 +48,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
                 setName("");
             })}>新增面向</button></div>
             <h3>標籤</h3>
-            {state.labels.filter(item => !item.archived).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <div className="goal-actions" key={item.id}><span className="goal-label" style={{ borderColor: item.color }}>{item.name}</span><button onClick={() => {
+            {state.labels.filter(item => !item.archived).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id).map(item => <div className="goal-actions" key={item.id}><span className="goal-label" style={{ borderColor: item.color }}>{item.name}</span><ActionIconButton icon={ActionIcon.Edit} label="編輯" onClick={() => {
                 const value = window.prompt("標籤名稱", item.name);
                 const nextColor = value?.trim() ? window.prompt("色碼（#RRGGBB）", item.color) : null;
                 if (value?.trim() && nextColor) {
@@ -60,7 +61,7 @@ export function SpaceSettings({ client, space, state, onChange }: { client: HTTP
                         onChange({ ...state, labels: state.labels.map(old => old.id === saved.id ? saved : old) });
                     });
                 }
-            }}>編輯</button><button onClick={() => run(async () => { if (window.confirm("封存此標籤？既有目標關聯保留。")) { await client.archiveLabel(space.id, item.id); onChange({ ...state, labels: state.labels.map(old => old.id === item.id ? { ...old, archived: true } : old) }); } })}>封存</button></div>)}
+            }}/><ActionIconButton icon={ActionIcon.Archive} label="封存" onClick={() => run(async () => { if (window.confirm("封存此標籤？既有目標關聯保留。")) { await client.archiveLabel(space.id, item.id); onChange({ ...state, labels: state.labels.map(old => old.id === item.id ? { ...old, archived: true } : old) }); } })}/></div>)}
             <div className="goal-actions"><input aria-label="新增標籤名稱" value={labelName} onChange={event => setLabelName(event.target.value)} placeholder="新增標籤"/><input aria-label="標籤顏色" type="color" value={color} onChange={event => setColor(event.target.value)}/><button disabled={!labelName.trim()} onClick={() => run(async () => {
                 const saved = await client.saveLabel(space.id, labelName, color);
                 onChange({ ...state, labels: [...state.labels, saved] });

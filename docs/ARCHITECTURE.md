@@ -66,7 +66,7 @@ HTTP API 是以 HTTP 和 JSON 傳輸資料與操作的公開契約（公開指�
 | execution-schedule | GET 指定日期的預期執行清單 |
 | time-blocks/{date}、time-blocks/{date}/{id} | GET/POST 當日時間配置、PUT 批次更新當日配置（快照驗證）、PUT/DELETE 個別區塊；見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) |
 | daily-comparison/{date} | GET [PDCA D 執行對照](DAILY_TIME_PLAN.md#d事實與執行落差) |
-| daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報 |
+| daily-focus/{date} | GET/PUT 當日核心安排、歷史與回報；DELETE（focus_id）取消現行核心安排，保留歷史 |
 | daily-focus/{date}/checkpoint | PUT 僅安排下一個檢查點，檢查當前承諾與待檢查 ID、保存來源及原因 |
 | checkpoints | GET 日期區間檢查點 |
 | check-ins | POST 進度回報 |
@@ -121,3 +121,5 @@ docs/               # Project design and standards
 ```
 
 介面主題與 CSS 責任見 [UI_THEMES.md](UI_THEMES.md)。開發及測試標準見 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
+外部助理可在獨立寫入授權下使用 PUT objectives/{id} 修改單一正式目標的指定欄位。共用規劃驗證與版本交易，要求 expectedRevision 且不覆蓋擁有者未完成的草稿。

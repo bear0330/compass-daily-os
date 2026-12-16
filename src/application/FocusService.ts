@@ -5,6 +5,7 @@ import { checkpointScheduleSchema, type CheckpointScheduleInput, resumeInputSche
 export interface FocusRepository {
     read(spaceId: number, date: string): DailyFocusState;
     save(spaceId: number, date: string, input: FocusInput): Focus;
+    clear(spaceId: number, date: string, focusId: number): { id: number };
     checkIn(spaceId: number, input: CheckInInput): CheckIn;
     scheduleCheckpoint(spaceId: number, date: string, input: CheckpointScheduleInput, assistantTokenId: number | null): Checkpoint;
     listCheckpoints(spaceId: number, from: string, to: string): Checkpoint[];
@@ -24,6 +25,10 @@ export class FocusService {
 
     save(spaceId: number, date: string, input: unknown) {
         return this.repository.save(spaceId, dateSchema.parse(date), focusSchema.parse(input));
+    }
+
+    clear(spaceId: number, date: string, focusId: number) {
+        return this.repository.clear(spaceId, dateSchema.parse(date), focusId);
     }
 
     checkIn(spaceId: number, input: unknown) {

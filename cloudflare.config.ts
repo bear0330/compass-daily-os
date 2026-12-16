@@ -18,6 +18,13 @@ export default defineConfig({
         exports: {
             Workspace: workerExports.durableObject({ storage: "sqlite" }),
         },
+        observability: {
+            enabled: true,
+            headSamplingRate: 1,
+            redactQueryString: true,
+            logs: { enabled: true, invocationLogs: true, persist: true, headSamplingRate: 1 },
+            traces: { enabled: true, persist: true, headSamplingRate: 1 },
+        },
         assets: { runWorkerFirst: true },
     },
 });

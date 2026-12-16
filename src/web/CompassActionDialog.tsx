@@ -1,5 +1,6 @@
+import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
 import { useState } from "react";
-import type { Dimension, GoalSnapshot } from "../shared/PlanningContracts.ts";
+import type { Dimension, GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import type { CompassGoal, ExecutionRecord } from "../shared/ExecutionContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Modal } from "./Modal.tsx";
@@ -7,9 +8,9 @@ import { Notice } from "./Fields.tsx";
 
 type Mode = "action" | "goal" | "reference" | "record";
 
-export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, itemDimensionId, goals, dimensions, links, records, onSaved, onClose }: {
+export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, itemDimensionId, goals, dimensions, labels, links, records, onSaved, onClose }: {
     client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string; itemDimensionId: number;
-    goals: GoalSnapshot[]; dimensions: Dimension[]; links: CompassGoal[]; records: ExecutionRecord[];
+    goals: GoalSnapshot[]; dimensions: Dimension[]; labels: Label[]; links: CompassGoal[]; records: ExecutionRecord[];
     onSaved: () => void; onClose: () => void;
 }) {
     const [mode, setMode] = useState<Mode>("action");
@@ -17,6 +18,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
     const [goalId, setGoalId] = useState<number>();
     const [recordId, setRecordId] = useState<number>();
     const [dimensionId, setDimensionId] = useState<number | undefined>(itemDimensionId);
+    const [labelIds, setLabelIds] = useState<number[]>([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [createdGoalId, setCreatedGoalId] = useState<number>();
@@ -24,6 +26,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
     async function save() {
         setBusy(true);
         setError("");
+
         try {
             if (mode === "action") {
                 await client.saveExecution(spaceId, {
@@ -32,7 +35,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
                 });
             } else if (mode === "goal") {
                 const id = createdGoalId ?? (await client.createDailyGoal(spaceId, {
-                    date, title: title.trim(), parentId: goalId ?? null, dimensionId: dimensionId ?? null,
+                    date, title: title.trim(), parentId: goalId ?? null, dimensionId: dimensionId ?? null, labelIds,
                 })).id;
                 setCreatedGoalId(id);
                 await client.linkCompassGoal(spaceId, { date, itemId, objectiveId: id });
@@ -41,6 +44,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             } else if (mode === "record" && recordId !== undefined) {
                 await client.linkCompassExecution(spaceId, itemId, recordId);
             }
+
             onSaved();
             onClose();
         } catch (reason) {
@@ -60,7 +64,11 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
         { value: "record", label: "已有記錄" },
     ];
 
-    return <Modal title={itemLabel + " · 新增"} onClose={() => { if (!busy) { onClose(); } }}>
+    return <Modal title={itemLabel + " · 新增"} onClose={() => {
+        if (!busy) {
+            onClose();
+        }
+    }}>
         <fieldset disabled={busy}>
             <div className="modal-tabs">{modeOptions.map(option => <button type="button" key={option.value} aria-pressed={mode === option.value} disabled={createdGoalId !== undefined} onClick={() => {
                 setMode(option.value);
@@ -76,7 +84,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             </label>}
             {mode === "goal" && <><label className="field">面向（選填）<select value={dimensionId ?? ""} disabled={createdGoalId !== undefined} onChange={event => setDimensionId(event.target.value ? Number(event.target.value) : undefined)}>
                 <option value="">未分類</option>{dimensions.filter(item => !item.archived).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label><p className="muted">建立 {date} 的正式日目標，既有草稿將保留。</p></>}
+            </select></label><GoalLabelPicker labels={labels} value={labelIds} onChange={setLabelIds} disabled={createdGoalId !== undefined}/><p className="muted">建立 {date} 的正式日目標，既有草稿將保留。</p></>}
             {mode === "record" && <label className="field">選擇今日記錄<select value={recordId ?? ""} onChange={event => setRecordId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇已有記錄</option>{records.filter(record => !record.compassItemIds.includes(itemId)).map(record => <option key={record.id} value={record.id}>{record.title || record.content.slice(0, 60) || "記錄 #" + record.id}</option>)}</select></label>}
             {mode === "action" && <p className="muted">儲存後直接在九宮格打勾。備註、數值與時間可稍後補充。</p>}
             {error && <Notice error>{error}</Notice>}

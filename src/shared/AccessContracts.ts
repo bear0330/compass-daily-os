@@ -9,6 +9,25 @@ export enum AccessScope {
     CustomFields = 6,
     ScheduleCheckpoint = 7,
     PlanTime = 8,
+    UpdateGoal = 9,
+}
+
+export class AccessScopeRequirements {
+    private static readonly dependencies: Partial<Record<AccessScope, AccessScope[]>> = {
+        [AccessScope.Review]: [AccessScope.Planning, AccessScope.Execution],
+        [AccessScope.CustomFields]: [AccessScope.Planning],
+        [AccessScope.ScheduleCheckpoint]: [AccessScope.Focus],
+        [AccessScope.PlanTime]: [AccessScope.Focus],
+        [AccessScope.UpdateGoal]: [AccessScope.Planning],
+    };
+
+    static allows(scope: AccessScope, granted: AccessScope[]) {
+        return granted.includes(scope) && (this.dependencies[scope] ?? []).every(required => granted.includes(required));
+    }
+
+    static isValid(granted: AccessScope[]) {
+        return granted.every(scope => this.allows(scope, granted));
+    }
 }
 
 export const accessScopeLabels = {
@@ -20,6 +39,7 @@ export const accessScopeLabels = {
     [AccessScope.CustomFields]: "私人自訂欄位及答案",
     [AccessScope.ScheduleCheckpoint]: "調整下一次檢查時刻",
     [AccessScope.PlanTime]: "安排每日 P 時間表",
+    [AccessScope.UpdateGoal]: "修改既有正式目標",
 };
 
 export const accessInputSchema = z.object({

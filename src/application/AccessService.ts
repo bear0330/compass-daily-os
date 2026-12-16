@@ -1,4 +1,4 @@
-import { accessInputSchema, AccessScope } from "../shared/AccessContracts.ts";
+import { accessInputSchema, AccessScopeRequirements } from "../shared/AccessContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessRepository } from "../infrastructure/AccessRepository.ts";
 
@@ -16,16 +16,8 @@ export class AccessService {
 
     async create(value: unknown) {
         const input = accessInputSchema.parse(value);
-        if (input.scopes.includes(AccessScope.Review) && ![AccessScope.Planning, AccessScope.Execution].every(scope => input.scopes.includes(scope))) {
-            throw new RangeError("Review requires planning and execution scopes");
-        }
-
-        if (input.scopes.includes(AccessScope.CustomFields) && !input.scopes.includes(AccessScope.Planning)) {
-            throw new RangeError("Custom fields require planning scope");
-        }
-
-        if ([AccessScope.ScheduleCheckpoint, AccessScope.PlanTime].some(scope => input.scopes.includes(scope)) && !input.scopes.includes(AccessScope.Focus)) {
-            throw new RangeError("Daily planning writes require focus scope");
+        if (!AccessScopeRequirements.isValid(input.scopes)) {
+            throw new RangeError("Required access scopes are missing");
         }
 
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");

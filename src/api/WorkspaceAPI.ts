@@ -1,3 +1,5 @@
+import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
+import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
 import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
@@ -104,9 +106,14 @@ export class WorkspaceAPI {
             if (error instanceof ZodError || error instanceof SyntaxError) {
                 return context.json({ message: "Invalid input" }, 400);
             }
-            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict) {
+            if (error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict) {
                 return context.json({ message: error.message }, 409);
             }
+
+            if (error instanceof GoalUpdateForbidden) {
+                return context.json({ message: error.message }, 403);
+            }
+
             if (error instanceof RangeError) {
                 return context.json({ message: "Resource not found" }, 404);
             }

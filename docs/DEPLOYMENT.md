@@ -48,3 +48,7 @@ Workflow 使用 Cloudflare CLI 的 `cf deploy --secrets-file` 將私人執行環
 投入個人資料前，人工確認真實登入、未授權 API、持久化及登出。正式測試階段的自動化驗收依 [DEVELOPMENT.md](DEVELOPMENT.md) 執行。
 
 公開 OpenAPI 規格端點 /api/openapi.json 提供機器可讀介面，部署流程確認規格可讀及匿名業務 API 回應 401。遠端 MCP 連線與驗證見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。
+
+## 可觀測性
+
+Worker 設定明確啟用 Workers Logs、Invocation Logs 及 Traces；開發迭代期間保留 100% 取樣，並隱藏 URL 查詢字串。可於 Cloudflare Dashboard 的 Observability 查看請求結果及耗時。依使用量調整取樣率以控制儲存及攝取成本。日誌不得記錄日記、目標內容、密碼、Session 或 API 憑證。

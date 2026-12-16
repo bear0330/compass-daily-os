@@ -1,6 +1,7 @@
+import { AccessScope } from "../shared/AccessContracts.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
-import { spaceInputSchema, dimensionInputSchema, labelInputSchema, draftSchema, restorationSchema, quickGoalSchema } from "../shared/PlanningContracts.ts";
+import { spaceInputSchema, dimensionInputSchema, labelInputSchema, draftSchema, restorationSchema, quickGoalSchema, goalUpdateSchema } from "../shared/PlanningContracts.ts";
 import { z } from "zod";
 import { PlanningService } from "../application/PlanningService.ts";
 
@@ -22,6 +23,12 @@ export class PlanningAPI {
         router.post(space + "/daily-objectives", { summary: "Publish one daily objective while preserving the draft", response: R.goal, body: quickGoalSchema, status: 201 }, async context => context.json(service.createDailyGoal(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
         router.get(space + "/planning-draft", { summary: "Read planning draft", response: R.planning }, context => context.json(service.read(id.parse(context.req.param("spaceId")))));
         router.get(space + "/objectives", { summary: "Read published objectives", response: R.planning }, context => context.json(service.read(id.parse(context.req.param("spaceId")), false)));
+        router.put(space + "/objectives/:id", { summary: "Update selected fields of an existing published objective", response: R.planning, body: goalUpdateSchema }, async context => {
+            const token = context.get("assistantToken");
+            const allowCustomFields = !token || token.scopes.includes(AccessScope.CustomFields);
+
+            return context.json(service.updateGoal(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json(), allowCustomFields));
+        });
         router.put(space + "/planning-draft", { summary: "Save draft", response: R.planning, body: draftSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), false)));
         router.post(space + "/planning-publications", { summary: "Publish plan", response: R.planning, body: draftSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), true)));
         router.post(space + "/planning-draft/restorations", { summary: "Restore version as draft", response: R.planning, body: restorationSchema }, async context => context.json(service.restore(id.parse(context.req.param("spaceId")), await context.req.json())));

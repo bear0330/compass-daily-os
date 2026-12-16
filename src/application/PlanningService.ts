@@ -1,4 +1,6 @@
-import { quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
+import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
+import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
+import { goalUpdateSchema, quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
 import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
@@ -60,6 +62,30 @@ export class PlanningService {
         return this.repository.createDailyGoal(spaceId, quickGoalSchema.parse(input));
     }
 
+    updateGoal(spaceId: number, objectiveId: number, value: unknown, allowCustomFields: boolean) {
+        const input = goalUpdateSchema.parse(value);
+        if (!allowCustomFields && input.changes.customFields !== undefined) {
+            throw new GoalUpdateForbidden();
+        }
+
+        const state = this.repository.read(spaceId, false);
+        if (state.revision !== input.expectedRevision || state.hasDraft) {
+            throw new GoalUpdateConflict();
+        }
+
+        const current = state.goals.find(goal => goal.id === objectiveId);
+        if (!current) {
+            throw new RangeError("Published objective not found");
+        }
+
+        const updated = { ...current, ...input.changes };
+        return this.save(spaceId, {
+            revision: state.revision,
+            goals: state.goals.map(goal => goal.id === objectiveId ? updated : goal),
+            collectionFields: state.collectionFields,
+        }, true);
+    }
+
     allocateGoal(spaceId: number) {
         return { id: this.repository.allocateGoal(spaceId) };
     }
@@ -91,7 +117,6 @@ export class PlanningService {
                 parentId = parent.parentId;
             }
         }
-
     }
 
     save(spaceId: number, value: unknown, publish: boolean) {

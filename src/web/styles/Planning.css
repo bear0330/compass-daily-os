@@ -63,3 +63,6 @@
 @media (max-width: 420px) {
     .planning-board[data-scale="4"] { grid-template-columns: minmax(0,1fr); }
 }
+
+.action-icon-button, .goal-actions .action-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 36px; min-height: 36px; padding: 6px; color: var(--muted); background: transparent; }
+.action-icon-button:hover { color: var(--ink); background: var(--accent-soft); }

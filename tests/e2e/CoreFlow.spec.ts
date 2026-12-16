@@ -43,9 +43,11 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(savedDraft.goals[0].customFields[0].values, "Assessment answers are optional").toEqual([]);
 
     await planning.publish();
+    await planning.verifyEditorDialog("Publish service introduction");
     await planning.returnToday();
 
     await focus.commit("Complete an article draft");
+    await daily.verifySectionOrder();
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
     await daily.addAction("Prepare meeting notes");
@@ -217,6 +219,58 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await page.getByLabel("管理空間").selectOption({ label: "企業" });
     await daily.verify("Business reflection", "Draft started");
     await expect(page.getByText("Complete an article draft", { exact: true })).toBeVisible();
+
+    await daily.createLabeledDailyGoal("Review tomorrow's priorities", "Operational");
+    const published = await (await page.request.get("/api/v1/spaces/" + businessId + "/objectives")).json();
+    const quickGoal = published.goals.find((goal: { title: string }) => goal.title === "Review tomorrow's priorities");
+    const operational = published.labels.find((label: { name: string }) => label.name === "Operational");
+
+    expect(quickGoal, "Quick goal is published").toBeDefined();
+    expect(quickGoal.labelIds, "Quick goal persists the selected label").toContain(operational.id);
+
+    await daily.selectAndClearCore("Review tomorrow's priorities");
+    const cleared = await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date)).json();
+    expect(cleared.focus, "Clearing the core persists an empty current focus").toBeNull();
+    expect(cleared.checkIns[0].outcome, "Previous check-ins survive clearing the focus").toBe("Outline completed");
+    expect(cleared.history.some((item: { objectiveId: number }) => item.objectiveId === quickGoal.id), "Cleared commitment remains in history").toBe(true);
+    expect(cleared.checkpoints.find((item: { objectiveId: number }) => item.objectiveId === quickGoal.id)?.status, "Clearing cancels the pending checkpoint").toBe(CheckpointStatus.Cancelled);
+
+    const editorCredential = await settings.issueAssistantToken("Objective editor", "企業", ["修改既有正式目標"]);
+    const objectiveEditor = new RemoteMCPClient(endpoint, editorCredential);
+    try {
+        await objectiveEditor.connect();
+        expect(await objectiveEditor.tools(), "Goal write permission exposes its MCP tool").toContain("compass_update_objective");
+
+        const plan = await objectiveEditor.call("compass_objectives");
+        const goal = plan.goals.find((item: { id: number }) => item.id === quickGoal.id);
+        const changes = { title: "Review revised priorities", description: goal.description + "\nhttps://example.test/card/123" };
+
+        const updated = await objectiveEditor.call("compass_update_objective", { objectiveId: goal.id, expectedRevision: plan.revision, changes });
+        expect(updated.goals.find((item: { id: number }) => item.id === goal.id), "The same objective receives only the requested changes").toEqual({ ...goal, ...changes });
+        expect(updated.goals.filter((item: { id: number }) => item.id !== goal.id), "Other objectives remain unchanged").toEqual(plan.goals.filter((item: { id: number }) => item.id !== goal.id));
+
+        await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: plan.revision, changes }, "Compass API returned HTTP 409");
+        await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: updated.revision, changes: { customFields: [] } }, "Compass API returned HTTP 403");
+        expect(await objectiveEditor.call("compass_objectives"), "The successful edit persists and rejected edits do not change it").toEqual(updated);
+
+        const priorVersion = plan.versions.find((item: { setKey: string }) => item.setKey === "day:" + date.slice(0, 7));
+        const historical = await objectiveEditor.call("compass_plan_version", { versionId: priorVersion.id });
+        expect(historical.goals.find((item: { id: number }) => item.id === goal.id), "Previous publication remains immutable").toEqual(goal);
+
+        await planning.open();
+        const ownerDescription = changes.description + "\nOwner's draft note";
+        await planning.editDailyDescription(changes.title, ownerDescription);
+
+        const withDraft = await objectiveEditor.call("compass_objectives");
+        expect(withDraft.hasDraft, "Assistant can detect an active owner draft").toBe(true);
+        await objectiveEditor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: withDraft.revision, changes: { description: "Conflicting edit" } }, "Compass API returned HTTP 409");
+        await planning.publish();
+
+        const ownerPublished = await objectiveEditor.call("compass_objectives");
+        expect(ownerPublished.goals.find((item: { id: number }) => item.id === goal.id).description, "Owner draft survives the assistant conflict and publishes").toBe(ownerDescription);
+    } finally {
+        await objectiveEditor.close();
+    }
 
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();

@@ -25,11 +25,21 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
     const compass = compasses.find(item => item.id === compassId);
 
     async function chooseCore(goal: GoalSnapshot) {
-        if (data.focus?.objectiveId === goal.id) {
-            return;
-        }
+        const selected = data.focus;
+        if (selected?.objectiveId === goal.id) {
+            // Editing the daily commitment may have created a newer focus ID.
+            const { focus: current } = await client.readFocus(spaceId, value.date);
+            if (current && current.objectiveId !== goal.id) {
+                data.refresh();
+                throw new Error("The current core objective has changed");
+            }
 
-        await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
+            if (current) {
+                await client.clearFocus(spaceId, value.date, current.id);
+            }
+        } else {
+            await client.saveFocus(spaceId, value.date, { objectiveId: goal.id, outcome: goal.title, budgetMinutes: null, checkpointAt: null, nextAction: "", reason: "" });
+        }
 
         setFocusSelectionRevision(previous => previous + 1);
         data.refresh();
@@ -80,23 +90,22 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
                 <CompassExecution client={client} spaceId={spaceId} date={value.date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={chooseCore}/>
             </details>)}
         </section>
-        {choosing && <Modal title="選擇今日核心目標" onClose={() => { if (!coreBusy) { setChoosing(false); } }}>
+        {choosing && <Modal title="選擇今日核心目標" onClose={() => {
+            if (!coreBusy) {
+                setChoosing(false);
+            }
+        }}>
             <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
             {coreError && <Notice error>{coreError}</Notice>}
-            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>設為核心目標</button></div></fieldset>
+            <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && coreId === data.focus?.objectiveId ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>
         </Modal>}
         <FocusPanel key={spaceId + ":" + value.date + ":" + focusSelectionRevision} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
-        <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>
         <section className="section">
-            <h2>成功日記</h2>
-            <TextField id="success" label="值得肯定的事情" value={value.success} onChange={text => update("success", text)}/>
-            <label className="field compact">成功點數<input id="points" type="number" min={0} value={value.points ?? ""} onChange={event => update("points", event.target.value === "" ? null : Number(event.target.value))}/></label>
-        </section>
-        <section className="section">
-            <h2>今日目標與筆記</h2>
+            <h2>今日目標與自由筆記</h2>
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>
             <TextField id="journal" label="自由筆記" value={value.journal} onChange={text => update("journal", text)} rows={5}/>
         </section>
+        <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>
         <section className="section">
             <h2>每日 PDCA</h2>
             <DailyTimePlan key={spaceId + ":" + value.date} client={client} spaceId={spaceId} date={value.date} data={data} compasses={compasses} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
@@ -104,6 +113,10 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>
+        </section>
+        <section className="section">
+            <h2>成功日記</h2>
+            <TextField id="success" label="值得肯定的事情" value={value.success} onChange={text => update("success", text)}/>
         </section>
     </>;
 }
