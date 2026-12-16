@@ -54,6 +54,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await planning.publish();
     await planning.verifyEditorDialog("Publish service introduction");
     await planning.returnToday();
+    await daily.verifySearchableGoalPicker("Publish service introduction");
 
     await focus.commit("Complete an article draft");
     await daily.verifySectionOrder();

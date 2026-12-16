@@ -140,6 +140,18 @@ export class DailyPage {
         await expect(this.page.locator("#success"), "Success journal remains editable").toBeEditable();
     }
 
+    async verifySearchableGoalPicker(title: string) {
+        await this.page.locator(".space-execution-list").filter({ has: this.page.getByRole("heading", { name: "企業", exact: true }) }).getByRole("button", { name: "＋ 新增執行記錄" }).click();
+        const dialog = this.page.getByRole("dialog");
+        const search = dialog.getByRole("combobox", { name: "關聯目標（可多選）" });
+        await search.fill("no such goal");
+        await expect(dialog.getByText("找不到符合的選項")).toBeVisible();
+        await search.fill(title.slice(0, 10));
+        await dialog.getByRole("option", { name: title, exact: true }).click();
+        await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    }
+
     async addAction(title: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
         await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
@@ -305,7 +317,7 @@ export class SettingsPage {
         return this.issueMultiSpaceToken(name, [{ space, permissions: ["正式規劃與目標", "執行記錄、指標及達成情況", "每日核心安排、檢查點及恢復點", ...permissions] }]);
     }
 
-    async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = []) {
+    async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = [], unlimited = false) {
         await this.open("外部助理");
         await this.page.locator("#assistant-name").fill(name);
 
@@ -318,6 +330,12 @@ export class SettingsPage {
         const personal = this.page.getByRole("group", { name: "個人共用權限" });
         for (const permission of personalPermissions) {
             await personal.getByLabel(permission, { exact: true }).check();
+        }
+
+        await expect(this.page.getByLabel("有效天數（1–90）")).toHaveValue("60");
+        if (unlimited) {
+            await this.page.getByLabel("永久有效（直到撤銷）", { exact: true }).check();
+            await expect(this.page.getByLabel("有效天數（1–90）")).toBeDisabled();
         }
 
         await this.page.getByRole("button", { name: "建立憑證", exact: true }).click();
