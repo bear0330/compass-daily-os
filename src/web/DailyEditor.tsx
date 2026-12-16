@@ -1,3 +1,4 @@
+import { SearchableSelect } from "./SearchableMultiSelect.tsx";
 import type { PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
 import { TimeBlockSources } from "./TimeBlockSources.ts";
 import { ContinuationPanel } from "./ContinuationPanel.tsx";
@@ -127,13 +128,15 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
                 setChoosing(false);
             }
         }}>
-            <fieldset disabled={coreBusy}><label className="field" htmlFor="core-objective">正式目標<select id="core-objective" value={coreId ?? ""} onChange={event => setCoreId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇目標</option>{spaces.map(space => <optgroup key={space.id} label={space.name}>{candidates.filter(item => item.space.id === space.id).map(({ goal }) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</optgroup>)}</select></label>
+            <fieldset disabled={coreBusy}>
+                <SearchableSelect label="正式目標" options={candidates.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + goal.title }))}
+                    value={coreId} onChange={setCoreId} disabled={coreBusy} placeholder="搜尋各空間目標…"/>
             {coreError && <Notice error>{coreError}</Notice>}
             <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && active.some(item => item.focus.objectiveId === coreId) ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>
         </Modal>}
         {active.length > 1 ? <section className="section">
             <h2>★ 今日核心目標</h2>
-            <Notice error>原本不同空間各有核心目標，請選擇保留一個；其他承諾及回報會留在歷史紀錄。</Notice>
+            <Notice error>今日有多個核心目標，請選擇一個作為今日核心。</Notice>
             {active.map(({ space, focus }) => <article className="goal-card" key={focus.id}><strong>{space.name} · {focus.outcome}</strong><button type="button" disabled={coreBusy} onClick={() => resolveCore(focus.id)}>保留此核心目標</button></article>)}
             {coreError && <Notice error>{coreError}</Notice>}
         </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} executionRevision={executions.revision} onExecutionChanged={executions.refresh}/>}

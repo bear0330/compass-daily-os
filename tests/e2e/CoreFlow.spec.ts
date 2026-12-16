@@ -244,6 +244,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await switcher.select("企業");
     await daily.verify("Business reflection", "Draft started");
     await daily.verifyCleanDailyView(date, businessId, "Business reflection");
+    await switcher.select("企業");
     await expect(page.getByText("Complete an article draft", { exact: true })).toBeVisible();
 
     await daily.createLabeledDailyGoal("Review tomorrow's priorities", "Operational");

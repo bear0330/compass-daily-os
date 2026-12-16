@@ -6,7 +6,7 @@ import { DailyEditor } from "./DailyEditor.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
 import { Notice } from "./Fields.tsx";
 import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
-import { PersonalDailyReview, PersonalDailySources } from "./PersonalDailyReview.tsx";
+import { PersonalDailyReview } from "./PersonalDailyReview.tsx";
 
 export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
     client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number;
@@ -42,8 +42,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
                         onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>
                 </fieldset>
-                <PersonalDailySources state={day.state}/>
-                <div className="savebar"><span className="muted">{blocked ? "請先整理原有紀錄" : dirty ? "有未儲存的變更" : day.state.revision ? "已儲存" : "尚未建立今日紀錄"}</span>
+                <div className="savebar"><span className="muted">{blocked ? "請先確認每日紀錄" : dirty ? "有未儲存的變更" : day.state.revision ? "已儲存" : "尚未建立今日紀錄"}</span>
                     <button className="primary" id="save-daily" type="button" onClick={workday.save} disabled={busy || blocked}>{busy ? "儲存中…" : "儲存今日紀錄"}</button>
                 </div>
             </div>

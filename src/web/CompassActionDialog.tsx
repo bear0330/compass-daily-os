@@ -1,3 +1,4 @@
+import { SearchableSelect } from "./SearchableMultiSelect.tsx";
 import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
 import { useState } from "react";
 import type { Dimension, GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
@@ -76,16 +77,15 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
                 setError("");
             }}>{option.label}</button>)}</div>
             {(mode === "action" || mode === "goal") && <label className="field">{mode === "action" ? "想做什麼？" : "目標名稱"}<input autoFocus maxLength={120} value={title} disabled={createdGoalId !== undefined} placeholder="例如：看一下黃金走勢" onChange={event => setTitle(event.target.value)}/></label>}
-            {mode !== "record" && <label className="field">{mode === "reference" ? "選擇目標" : mode === "goal" ? "上層目標（選填）" : "關聯目標（選填）"}
-                <select value={goalId ?? ""} disabled={createdGoalId !== undefined} onChange={event => setGoalId(event.target.value ? Number(event.target.value) : undefined)}>
-                    <option value="">{mode === "reference" ? "選擇正式目標" : "無"}</option>
-                    {choices.map(goal => <option key={goal.id} value={goal.id}>{goal.title}{goal.period ? " · " + goal.period : ""}</option>)}
-                </select>
-            </label>}
+            {mode !== "record" && <SearchableSelect label={mode === "reference" ? "選擇目標" : mode === "goal" ? "上層目標（選填）" : "關聯目標（選填）"}
+                options={choices.map(goal => ({ value: goal.id, label: goal.title + (goal.period ? " · " + goal.period : "") }))}
+                value={goalId} onChange={setGoalId} disabled={busy || createdGoalId !== undefined} placeholder="搜尋正式目標…"/>}
             {mode === "goal" && <><label className="field">面向（選填）<select value={dimensionId ?? ""} disabled={createdGoalId !== undefined} onChange={event => setDimensionId(event.target.value ? Number(event.target.value) : undefined)}>
                 <option value="">未分類</option>{dimensions.filter(item => !item.archived).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label><GoalLabelPicker labels={labels} value={labelIds} onChange={setLabelIds} disabled={createdGoalId !== undefined}/><p className="muted">建立 {date} 的正式日目標，既有草稿將保留。</p></>}
-            {mode === "record" && <label className="field">選擇今日記錄<select value={recordId ?? ""} onChange={event => setRecordId(event.target.value ? Number(event.target.value) : undefined)}><option value="">選擇已有記錄</option>{records.filter(record => !record.compassItemIds.includes(itemId)).map(record => <option key={record.id} value={record.id}>{record.title || record.content.slice(0, 60) || "記錄 #" + record.id}</option>)}</select></label>}
+            {mode === "record" && <SearchableSelect label="選擇今日記錄"
+                options={records.filter(record => !record.compassItemIds.includes(itemId)).map(record => ({ value: record.id, label: record.title || record.content.slice(0, 60) || "記錄 #" + record.id }))}
+                value={recordId} onChange={setRecordId} disabled={busy} placeholder="搜尋今日記錄…"/>}
             {mode === "action" && <p className="muted">儲存後直接在九宮格打勾。備註、數值與時間可稍後補充。</p>}
             {error && <Notice error>{error}</Notice>}
             <div className="planning-actions"><button type="button" onClick={onClose}>取消</button><button type="button" className="primary" disabled={!valid} onClick={save}>{busy ? "儲存中…" : "新增"}</button></div>

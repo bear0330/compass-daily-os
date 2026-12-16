@@ -300,7 +300,9 @@ export class FocusPage {
 
     async commit(outcome: string) {
         await this.page.getByRole("button", { name: "☆ 選擇核心目標" }).click();
-        await this.page.locator("#core-objective").selectOption({ label: "Publish service introduction" });
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("combobox", { name: "正式目標", exact: true }).fill("Publish service");
+        await dialog.getByRole("option", { name: "企業 · Publish service introduction", exact: true }).click();
         await this.page.getByRole("button", { name: "設為核心目標", exact: true }).click();
 
         await this.page.getByRole("button", { name: "調整今日安排" }).click();
