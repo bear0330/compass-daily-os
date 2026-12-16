@@ -13,13 +13,23 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
     const [issued, setIssued] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         let active = true;
-        client.listAccessTokens().then(value => { if (active) { setTokens(value); } }).catch(reason => {
+        setLoading(true);
+        client.listAccessTokens().then(value => {
+            if (active) {
+                setTokens(value);
+            }
+        }).catch(reason => {
             console.error("Access token list failed", reason);
             if (active) {
                 setError("憑證清單讀取失敗");
+            }
+        }).finally(() => {
+            if (active) {
+                setLoading(false);
             }
         });
 
@@ -44,7 +54,8 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
         <label className="field">遠端 MCP URL<input readOnly value={window.location.origin + "/mcp"}/></label>
         <p className="muted">使用 Streamable HTTP，將憑證作為 Authorization: Bearer 標頭。空間由憑證決定。</p>
         <p className="muted">選擇單一空間、必要權限及有效期限。憑證完整內容只在建立時顯示，可隨時撤銷。</p>
-        <fieldset disabled={busy}>
+        {loading && <p role="status" className="muted">載入憑證清單…</p>}
+        <fieldset disabled={busy || loading}>
             <label className="field" htmlFor="assistant-name">憑證名稱<input id="assistant-name" value={name} onChange={event => setName(event.target.value)}/></label>
             <label className="field" htmlFor="assistant-space">授權空間<select id="assistant-space" value={spaceId} onChange={event => setSpaceId(event.target.value)}><option value="">選擇空間</option>{spaces.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label>
             {Object.entries(accessScopeLabels).map(([id, label]) => <label key={id} className="check-field"><input type="checkbox" checked={scopes.includes(Number(id) as AccessScope)} onChange={event => setScopes(previous => event.target.checked ? [...previous, Number(id) as AccessScope] : previous.filter(scope => scope !== Number(id)))}/>{label}</label>)}

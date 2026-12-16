@@ -199,6 +199,8 @@ export class SettingsPage {
         await expect(field, "Owner should receive a new assistant credential").toBeVisible();
         const token = await field.inputValue();
         await this.page.getByRole("button", { name: "隱藏憑證" }).click();
+        await expect(this.page.locator(".goal-card").filter({ hasText: name }), "Newly issued credential remains in the owner's list").toBeVisible();
+
         return token;
     }
 
