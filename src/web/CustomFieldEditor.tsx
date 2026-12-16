@@ -1,3 +1,4 @@
+import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { useEffect, useState } from "react";
 import { FieldType, fieldTypeLabels, type FieldAssignment, type FieldSet, type FieldValue, type CustomField, type FieldInput } from "../shared/CustomFieldContracts.ts";
 import { StructuredValue } from "../shared/StructuredValue.ts";
@@ -138,7 +139,7 @@ export function CustomFieldSettings({ client, spaceId, definitions, onDefinition
                 resetField(definitions.find(item => item.id === id)?.fields.length ?? 0);
             }}><option value="">選擇集合</option>{definitions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             {definition && <>
-                <div className="goal-actions"><button onClick={() => {
+                <div className="goal-actions"><ActionIconButton icon={ActionIcon.Edit} label="編輯" onClick={() => {
                     const title = window.prompt("集合名稱", definition.name);
                     const description = title?.trim() ? window.prompt("集合說明", definition.description) : null;
                     if (title?.trim() && description !== null) {
@@ -149,7 +150,7 @@ export function CustomFieldSettings({ client, spaceId, definitions, onDefinition
                         void run(async () => { await client.archiveFieldSet(definition.id); setSelected(undefined); });
                     }
                 }}>封存集合</button></div>
-                {definition.fields.map(item => <div className="goal-actions" key={item.id}><span>{item.title} · {fieldTypeLabels[item.type]}</span><button onClick={() => { setField(item); setFieldId(item.id); }}>編輯</button><button onClick={() => run(async () => { await client.archiveField(definition.id, item.id); })}>封存</button></div>)}
+                {definition.fields.map(item => <div className="goal-actions" key={item.id}><span>{item.title} · {fieldTypeLabels[item.type]}</span><button onClick={() => { setField(item); setFieldId(item.id); }}/><ActionIconButton icon={ActionIcon.Archive} label="封存" onClick={() => run(async () => { await client.archiveField(definition.id, item.id); })}/></div>)}
                 <div className="planning-form-grid">
                     <label className="field">欄位名稱<input value={field.title} onChange={event => update("title", event.target.value)}/></label>
                     <label className="field">欄位型別<select value={field.type} onChange={event => update("type", Number(event.target.value) as FieldType)}>{Object.entries(fieldTypeLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>

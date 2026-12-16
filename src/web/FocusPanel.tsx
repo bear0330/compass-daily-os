@@ -1,3 +1,4 @@
+import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { CheckpointStatus, type Checkpoint } from "../shared/FocusContracts.ts";
 import { useEffect, useState } from "react";
 import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type FocusInput } from "../shared/PlanningContracts.ts";
@@ -187,7 +188,7 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
                 <div><span className="muted">下一次檢查</span><strong id="focus-next-checkpoint">{LocalClock.display(focus.checkpointAt).replace("T", " ") || "未安排"}</strong></div>
             </div>
             {focus.nextAction && <p>下一步：{focus.nextAction}</p>}
-            <div className="planning-actions"><button className="plain" disabled={checking || busy} onClick={refreshCheckpoint}>重新讀取檢查點</button><button disabled={checking} onClick={() => setEditing(true)}>調整今日安排</button><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
+            <div className="planning-actions"><ActionIconButton icon={ActionIcon.Refresh} label="重新讀取檢查點" disabled={checking || busy} onClick={refreshCheckpoint}/><ActionIconButton icon={ActionIcon.Edit} label="調整今日安排" disabled={checking} onClick={() => setEditing(true)}/><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
             {checking && <Modal title="回報進度" onClose={() => setChecking(false)}><CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/></Modal>}
         </>}
         {!loading && editing && focus && <Modal title="調整核心目標安排" onClose={() => { if (!busy) { applyFocus(focus); } }}><fieldset disabled={busy}>

@@ -88,11 +88,6 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
         <FocusPanel key={spaceId + ":" + value.date + ":" + focusSelectionRevision} client={client} spaceId={spaceId} date={value.date} executionRevision={data.revision} onExecutionChanged={() => { data.refresh(); onExecutionChanged(); }}/>
         <DailyExecutionList client={client} spaceId={spaceId} date={value.date} data={data} onCore={chooseCore}/>
         <section className="section">
-            <h2>成功日記</h2>
-            <TextField id="success" label="值得肯定的事情" value={value.success} onChange={text => update("success", text)}/>
-            <label className="field compact">成功點數<input id="points" type="number" min={0} value={value.points ?? ""} onChange={event => update("points", event.target.value === "" ? null : Number(event.target.value))}/></label>
-        </section>
-        <section className="section">
             <h2>今日目標與筆記</h2>
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>
             <TextField id="journal" label="自由筆記" value={value.journal} onChange={text => update("journal", text)} rows={5}/>
@@ -104,6 +99,11 @@ export function DailyEditor({ client, spaceId, executionRevision, value, compass
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>
+        </section>
+        <section className="section">
+            <h2>成功日記</h2>
+            <TextField id="success" label="值得肯定的事情" value={value.success} onChange={text => update("success", text)}/>
+            <label className="field compact">成功點數<input id="points" type="number" min={0} value={value.points ?? ""} onChange={event => update("points", event.target.value === "" ? null : Number(event.target.value))}/></label>
         </section>
     </>;
 }

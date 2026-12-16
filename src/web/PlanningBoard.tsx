@@ -1,3 +1,4 @@
+import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { useEffect, useState } from "react";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
@@ -21,6 +22,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const [historyId, setHistoryId] = useState<number>();
     const [dirty, setDirty] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [publishing, setPublishing] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState(false);
 
@@ -120,6 +122,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             return;
         }
 
+        setPublishing(publish);
         await run(async () => {
             const value = await client.savePlanning(space.id, { revision: state.revision, goals, collectionFields }, publish);
 
@@ -129,6 +132,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             setDirty(false);
             setMessage(publish ? "正式版本已儲存" : "");
         });
+        setPublishing(false);
     }
 
     async function selectHistory(id: number) {
@@ -170,15 +174,15 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             <div><h2>{space.name} · 目標規劃</h2><p className="muted">依日期配置目標，逐步形成方向與行動。</p></div>
             <strong>{historyId ? "歷史快照" : version ? "正式 v" + version.version : "尚未正式儲存"}</strong>
         </div>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy} aria-busy={busy}>
             <div className="tabs" aria-label="規劃尺度">
                 {Object.entries(scaleLabels).map(([id, label]) => <button key={id} aria-pressed={scale === Number(id)} onClick={() => { setScale(Number(id) as Scale); setHistory(undefined); setHistoryId(undefined); }}>{label}</button>)}
             </div>
             <div className="planning-toolbar">
                 <div className="goal-actions">
-                    <button onClick={() => setYear(value => Math.max(1901, value - 1))}>上一年</button>
+                    <ActionIconButton icon={ActionIcon.Previous} label="上一年" onClick={() => setYear(value => Math.max(1901, value - 1))}/>
                     <label>年份 <input aria-label="年份" type="number" min={1901} max={9990} value={year} onChange={event => { const value = Number(event.target.value); if (value >= 1901 && value <= 9990) { setYear(value); } }}/></label>
-                    <button onClick={() => setYear(value => Math.min(9990, value + 1))}>下一年</button>
+                    <ActionIconButton icon={ActionIcon.Next} label="下一年" onClick={() => setYear(value => Math.min(9990, value + 1))}/>
                     {scale === Scale.Day && <select aria-label="月份" value={month} onChange={event => setMonth(Number(event.target.value))}>
                         {Array.from({ length: 12 }, (_unused, index) => <option key={index} value={index + 1}>{index + 1} 月</option>)}
                     </select>}
@@ -213,7 +217,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                         <div className="goal-actions">{(history ? (goal as GoalSnapshot).labels ?? [] : state.labels.filter(item => goal.labelIds.includes(item.id))).map(label => <span key={label.id} className="goal-label" style={{ borderColor: label.color }}>{label.name}</span>)}</div>
                         {history && (goal.customFields ?? []).map(assignment => <details key={assignment.definition.id}><summary>{assignment.definition.name}</summary>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</details>)}
                         {!history && <div className="goal-actions">
-                            <button onClick={() => setEditor(goal)}>編輯</button>
+                            <ActionIconButton icon={ActionIcon.Edit} label="編輯" onClick={() => setEditor(goal)}/>
                             <button onClick={() => create(null, goal.id)}>＋ 子目標</button>
                         </div>}
                     </article>)}
@@ -233,9 +237,9 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             }}/>}
             {message && <Notice error={error}>{message}</Notice>}
             <div className="planning-actions">
-                <span className="muted" role="status">{dirty ? error ? "草稿未儲存" : "正在自動儲存草稿…" : state.hasDraft ? "草稿已儲存" : "正式規劃"}</span>
+                <span className="muted" role="status">{publishing ? "正在正式儲存…" : dirty ? error ? "草稿未儲存" : "正在自動儲存草稿…" : state.hasDraft ? "草稿已儲存" : "正式規劃"}</span>
                 {dirty && error && <button disabled={Boolean(editor || history)} onClick={() => save(false)}>重試自動儲存</button>}
-                <button className="primary" disabled={Boolean(editor || history) || dirty || !state.hasDraft} onClick={() => save(true)}>正式儲存</button>
+                <button className="primary" disabled={Boolean(editor || history) || dirty || !state.hasDraft} onClick={() => save(true)}>{publishing ? "正式儲存中…" : "正式儲存"}</button>
             </div>
         </fieldset>
     </section>;
