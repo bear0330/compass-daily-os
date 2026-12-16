@@ -177,12 +177,14 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
             { title: "Article draft", startMinute: 540, durationMinutes: 120, objectiveId: focusState.focus.objectiveId, executionId: null },
             { title: "Client meeting", startMinute: 660, durationMinutes: 60, objectiveId: null, executionId: null },
             { title: action.title, startMinute: 780, durationMinutes: 30, objectiveId: null, executionId: action.id },
+            { title: "Quick follow-up", startMinute: 810, durationMinutes: 15, objectiveId: null, executionId: null },
         ];
         const planned = await planner.call("compass_update_time_plan", { date, expectedBlocks: original, upserts, removeIds: [] });
-        expect(planned, "Assistant saves the linked work and external meeting together").toHaveLength(3);
+        expect(planned, "Assistant saves linked work and adjacent short appointments together").toHaveLength(4);
 
         await page.getByRole("button", { name: "今日", exact: true }).click();
         await timePlan.verifyBlock("11:00 至 12:00 Client meeting");
+        await timePlan.verifyShortBlocks(["13:00 至 13:30 Prepare meeting notes", "13:30 至 13:45 Quick follow-up"]);
         await timePlan.moveBlock("13:00 至 13:30 Prepare meeting notes", 840, "14:00 至 14:30 Prepare meeting notes");
 
         await planner.expectRejected("compass_update_time_plan", { date, expectedBlocks: planned, upserts: [upserts[0]], removeIds: [] }, "Compass API returned HTTP 409");
