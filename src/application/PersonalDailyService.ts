@@ -9,6 +9,10 @@ export class PersonalDailyService {
         return this.repository.read(dateSchema.parse(date));
     }
 
+    list(from: string, to: string, limit: number) {
+        return this.repository.list(dateSchema.parse(from), dateSchema.parse(to), limit);
+    }
+
     save(date: string, input: unknown) {
         return this.repository.save(dateSchema.parse(date), personalDailyUpdateSchema.parse(input));
     }

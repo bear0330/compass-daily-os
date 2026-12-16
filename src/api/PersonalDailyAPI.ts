@@ -17,6 +17,11 @@ export class PersonalDailyAPI {
         const blocks = root + "/time-blocks/:date";
         const id = APIQueries.id;
 
+        routes.get(root + "/daily-entries", { summary: "List dates with personal or space activity", response: z.array(z.object({ date: z.iso.date() })), query: APIQueries.daily }, context => {
+            const query = APIQueries.daily.parse(context.req.query());
+            return context.json(daily.list(query.from, query.to, query.limit));
+        });
+
         routes.get(entry, { summary: "Read the owner's shared daily entry", response: personalDailyStateSchema }, context => context.json(daily.read(context.req.param("date"))));
         routes.put(entry, { summary: "Save shared daily entry with revision and migration resolution", body: personalDailyUpdateSchema, response: personalDailyStateSchema }, async context => context.json(daily.save(context.req.param("date"), await context.req.json())));
 

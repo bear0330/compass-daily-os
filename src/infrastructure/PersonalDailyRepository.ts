@@ -1,3 +1,4 @@
+import { SQLiteWorkspaceRepository } from "./WorkspaceRepository.ts";
 import { PersonalDailyConflict } from "../domain/PersonalDailyConflict.ts";
 import { PersonalDailyMerge } from "../domain/PersonalDailyMerge.ts";
 import { personalDailyStateSchema, type PersonalDailySource, type PersonalDailyState, type PersonalDailyUpdate } from "../shared/PersonalDailyContracts.ts";
@@ -6,7 +7,11 @@ type DailyRow = { id: number; revision: number; content: string; conflicts: stri
 type SourceRow = { entryId: number; spaceId: number; spaceName: string; content: string };
 
 export class PersonalDailyRepository {
-    constructor(private readonly storage: DurableObjectStorage) {}
+    private readonly spaces: SQLiteWorkspaceRepository;
+
+    constructor(private readonly storage: DurableObjectStorage) {
+        this.spaces = new SQLiteWorkspaceRepository(storage);
+    }
 
     private get sql() {
         return this.storage.sql;
@@ -23,6 +28,10 @@ export class PersonalDailyRepository {
             date, revision: row.revision, value: JSON.parse(row.content), conflictFields: JSON.parse(row.conflicts),
             sources: sources.map(({ content, ...source }) => ({ ...source, value: JSON.parse(content) })),
         });
+    }
+
+    list(from: string, to: string, limit: number) {
+        return this.sql.exec<{ date: string }>("SELECT date FROM (SELECT date FROM personal_daily UNION SELECT date FROM daily_entry UNION SELECT business_date AS date FROM time_block UNION SELECT business_date AS date FROM daily_focus UNION SELECT business_date AS date FROM execution_record) WHERE date>=? AND date<? ORDER BY date DESC LIMIT ?", from, to, limit).toArray();
     }
 
     importLegacy(date: string, sources: PersonalDailySource[]) {
@@ -42,6 +51,10 @@ export class PersonalDailyRepository {
             }
             if (current.conflictFields.length && !input.resolveMigration) {
                 throw new PersonalDailyConflict("Review the migrated source records before resolving the shared day");
+            }
+
+            for (const space of input.spaces ?? []) {
+                this.spaces.saveSpaceFields(space.spaceId, date, space.expected, space.value);
             }
 
             const value = PersonalDailyMerge.normalize(input.value);

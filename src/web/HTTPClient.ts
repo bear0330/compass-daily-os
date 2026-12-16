@@ -68,6 +68,10 @@ export class HTTPClient {
         return this.request<PersonalDailyState>("/api/v1/personal/daily-entries/" + date);
     }
 
+    listPersonalDays(from: string, to: string) {
+        return this.request<{ date: string }[]>("/api/v1/personal/daily-entries?" + new URLSearchParams({ from, to, limit: "366" }));
+    }
+
     savePersonalDaily(date: string, value: PersonalDailyUpdate) {
         return this.request<PersonalDailyState>("/api/v1/personal/daily-entries/" + date, "PUT", value);
     }

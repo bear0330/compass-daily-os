@@ -1,3 +1,6 @@
+import { PersonalDailyConflict } from "../domain/PersonalDailyConflict.ts";
+import { SpaceDailyFields } from "../domain/SpaceDailyFields.ts";
+import type { SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
 import { CompassDimensionRepository } from "./CompassDimensionRepository.ts";
 import { DailyEntry } from "../domain/DailyEntry.ts";
 import type { WorkspaceRepository } from "../application/WorkspaceService.ts";
@@ -40,27 +43,42 @@ export class SQLiteWorkspaceRepository implements WorkspaceRepository {
     }
 
     saveDaily(spaceId: number, date: string, value: DailyInput) {
-        return this.storage.transactionSync(() => {
-            const { journal, goal, weather, mood, water, exercise, success, points, reflections, pdca } = value;
-            const validItems = new Set(this.listCompasses(spaceId).flatMap(compass => [...compass.items, ...compass.inactiveItems].map(item => item.id)));
-            if (reflections.some(item => !validItems.has(item.itemId))) {
-                throw new RangeError("Compass item belongs to another space");
-            }
+        return this.storage.transactionSync(() => this.saveEntry(spaceId, date, value));
+    }
 
-            const entry = this.sql.exec<{ id: number }>(
-                "INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(space_id,date) DO UPDATE SET journal=excluded.journal,goal=excluded.goal,weather=excluded.weather,mood=excluded.mood,water=excluded.water,exercise=excluded.exercise RETURNING id",
-                spaceId, date, journal, goal, weather, mood, water, Number(exercise)).one();
+    saveSpaceFields(spaceId: number, date: string, expected: SpaceDailyValue, value: SpaceDailyValue) {
+        if (!this.sql.exec("SELECT id FROM space WHERE id=?", spaceId).toArray().length) {
+            throw new RangeError("Space not found");
+        }
 
-            this.sql.exec("INSERT INTO success_entry(daily_entry_id,content,points) VALUES (?,?,?) ON CONFLICT(daily_entry_id) DO UPDATE SET content=excluded.content,points=excluded.points", entry.id, success, points);
-            for (const reflection of reflections) {
-                this.sql.exec("INSERT INTO compass_entry(daily_entry_id,compass_item_id,content) VALUES (?,?,?) ON CONFLICT(daily_entry_id,compass_item_id) DO UPDATE SET content=excluded.content", entry.id, reflection.itemId, reflection.content);
-            }
-            for (const item of pdca) {
-                this.sql.exec("INSERT INTO pdca_entry(daily_entry_id,phase,content) VALUES (?,?,?) ON CONFLICT(daily_entry_id,phase) DO UPDATE SET content=excluded.content", entry.id, item.phase, item.content);
-            }
+        const current = this.readDaily(spaceId, date) ?? DailyEntry.createEmpty(date);
+        if (!SpaceDailyFields.equal(SpaceDailyFields.normalize(current), expected)) {
+            throw new PersonalDailyConflict("A space's daily notes have changed");
+        }
 
-            return { id: entry.id, date, ...value };
-        });
+        return this.saveEntry(spaceId, date, { ...current, ...value });
+    }
+
+    private saveEntry(spaceId: number, date: string, value: DailyInput) {
+        const { journal, goal, weather, mood, water, exercise, success, points, reflections, pdca } = value;
+        const validItems = new Set(this.listCompasses(spaceId).flatMap(compass => [...compass.items, ...compass.inactiveItems].map(item => item.id)));
+        if (reflections.some(item => !validItems.has(item.itemId))) {
+            throw new RangeError("Compass item belongs to another space");
+        }
+
+        const entry = this.sql.exec<{ id: number }>(
+            "INSERT INTO daily_entry(space_id,date,journal,goal,weather,mood,water,exercise) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(space_id,date) DO UPDATE SET journal=excluded.journal,goal=excluded.goal,weather=excluded.weather,mood=excluded.mood,water=excluded.water,exercise=excluded.exercise RETURNING id",
+            spaceId, date, journal, goal, weather, mood, water, Number(exercise)).one();
+
+        this.sql.exec("INSERT INTO success_entry(daily_entry_id,content,points) VALUES (?,?,?) ON CONFLICT(daily_entry_id) DO UPDATE SET content=excluded.content,points=excluded.points", entry.id, success, points);
+        for (const reflection of reflections) {
+            this.sql.exec("INSERT INTO compass_entry(daily_entry_id,compass_item_id,content) VALUES (?,?,?) ON CONFLICT(daily_entry_id,compass_item_id) DO UPDATE SET content=excluded.content", entry.id, reflection.itemId, reflection.content);
+        }
+        for (const item of pdca) {
+            this.sql.exec("INSERT INTO pdca_entry(daily_entry_id,phase,content) VALUES (?,?,?) ON CONFLICT(daily_entry_id,phase) DO UPDATE SET content=excluded.content", entry.id, item.phase, item.content);
+        }
+
+        return { id: entry.id, date, ...value };
     }
 
     listDaily(spaceId: number, from: string, to: string, limit: number) {
