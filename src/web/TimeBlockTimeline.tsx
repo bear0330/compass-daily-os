@@ -1,4 +1,4 @@
-import type { DragEvent, MouseEvent } from "react";
+import type { CSSProperties, DragEvent, MouseEvent } from "react";
 import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type TimeBlock } from "../shared/TimeBlockContracts.ts";
 import { TimeBlockLayout } from "./TimeBlockLayout.ts";
 
@@ -16,6 +16,7 @@ export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, o
     onBlock?: (block: TimeBlock) => void; onDrop?: (value: TimeBlockDrag, minute: number) => void;
 }) {
     const layout = TimeBlockLayout.placements(blocks);
+    const hourHeight = TimeBlockLayout.hourHeight(blocks, editable);
     const span = DAY_PLAN_END - DAY_PLAN_START;
     const percent = (minutes: number) => minutes / span * 100 + "%";
 
@@ -36,7 +37,7 @@ export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, o
         }
     }
 
-    return <div className={"time-timeline" + (editable ? " time-timeline-editable" : "")}>
+    return <div className={"time-timeline" + (editable ? " time-timeline-editable" : "")} style={{ "--hour-height": hourHeight + "px" } as CSSProperties}>
         <div className="time-labels" aria-hidden="true">{TimeBlockLayout.hours.map(minute => <div key={minute}>{TimeBlockLayout.format(minute)}</div>)}<span className="time-end">24:00</span></div>
         <div className="time-track" onDragOver={editable ? event => event.preventDefault() : undefined} onDrop={editable ? drop : undefined}
             onClick={editable ? event => onSlot?.(TimeBlockLayout.snap(minuteAt(event), DAY_PLAN_STEP)) : undefined}>
@@ -52,7 +53,7 @@ export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, o
                 onClick={event => { event.stopPropagation(); onBlock?.(block); }}
                 style={{ top: percent(block.startMinute - DAY_PLAN_START), height: percent(block.durationMinutes), left: lane / layout.lanes * 100 + "%", width: 100 / layout.lanes + "%" }}>
                 <strong>{block.title}</strong>
-                {block.durationMinutes >= 30 && <small>{TimeBlockLayout.format(block.startMinute)}–{TimeBlockLayout.format(block.startMinute + block.durationMinutes)}</small>}
+                <small>{TimeBlockLayout.format(block.startMinute)}–{TimeBlockLayout.format(block.startMinute + block.durationMinutes)}</small>
             </button>)}
         </div>
     </div>;
