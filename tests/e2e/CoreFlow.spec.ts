@@ -1,6 +1,6 @@
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
 import { test, expect } from "@playwright/test";
-import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage } from "./BrowserPages.ts";
+import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage, SpaceSwitcherPage } from "./BrowserPages.ts";
 import { RemoteMCPClient } from "./RemoteMCPClient.ts";
 
 test("Owner publishes an outcome, records progress and grants and revokes remote assistant access", async ({ page, request, baseURL }) => {
@@ -10,6 +10,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const daily = new DailyPage(page);
     const planning = new PlanningPage(page);
     const focus = new FocusPage(page);
+    const switcher = new SpaceSwitcherPage(page);
 
     await login.initializeOwner("owner@example.test", "local-test-password-123", "local-test-initialization-token");
     await expect(page.locator(".compass-cell")).toHaveCount(9);
@@ -17,10 +18,12 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
     await daily.record("Personal reflection", "Completed the morning reflection");
     const date = await page.locator("#entry-date").inputValue();
-    const personalId = await page.getByLabel("管理空間").inputValue();
-    await page.getByLabel("管理空間").selectOption({ label: "企業" });
+    const spaces = await (await page.request.get("/api/v1/spaces")).json();
+    const personalId = spaces.find((space: { name: string }) => space.name === "個人").id;
+    const businessId = spaces.find((space: { name: string }) => space.name === "企業").id;
+    await switcher.verifyAllVisible(["個人", "企業"]);
+    await switcher.select("企業");
     await expect(page.locator("#journal")).toHaveValue("");
-    const businessId = await page.getByLabel("管理空間").inputValue();
 
     const initialCompass = (await (await page.request.get("/api/v1/spaces/" + businessId + "/compasses")).json())[0];
     const initialPlan = await (await page.request.get("/api/v1/spaces/" + businessId + "/planning-draft")).json();
@@ -31,7 +34,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await planning.createGoal("Publish service introduction");
     await expect(page.getByText("草稿已儲存", { exact: true })).toBeVisible();
     await page.reload();
-    await page.getByLabel("管理空間").selectOption({ label: "企業" });
+    await switcher.select("企業");
     await planning.open();
     await expect(page.locator(".goal-card").filter({ hasText: "Publish service introduction" }), "Automatically saved draft survives reload").toBeVisible();
 
@@ -221,7 +224,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await page.getByLabel("主題").selectOption("3");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
-    await page.getByLabel("管理空間").selectOption({ label: "企業" });
+    await switcher.select("企業");
     await daily.verify("Business reflection", "Draft started");
     await expect(page.getByText("Complete an article draft", { exact: true })).toBeVisible();
 
@@ -276,6 +279,16 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     } finally {
         await objectiveEditor.close();
     }
+
+    const extraSpaces = ["Learning and research", "Long-term creative projects"];
+    for (const name of extraSpaces) {
+        await settings.createSpace(name);
+    }
+    await switcher.verifyResponsive(["個人", "企業", ...extraSpaces], extraSpaces[1]);
+    await planning.returnToday();
+    await expect(page.locator("#journal")).toHaveValue("Business reflection");
+    await switcher.select("個人");
+    await expect(page.locator("#journal")).toHaveValue("Personal reflection");
 
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();
