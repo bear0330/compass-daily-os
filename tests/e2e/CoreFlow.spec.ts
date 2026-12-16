@@ -81,6 +81,13 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const settings = new SettingsPage(page);
     const token = await settings.issueAssistantToken("Scenario assistant", "企業");
     const endpoint = new URL("/mcp", baseURL);
+    const sharedDate = "2027-01-04";
+    await daily.verifyPersonalDaily(sharedDate, endpoint.origin);
+    await daily.verifyPersonalTimePlan(sharedDate, endpoint.origin, personalId, businessId);
+    expect((await request.get("/api/v1/personal/daily-entries/" + sharedDate)).status(), "Anonymous clients cannot read personal daily data").toBe(401);
+    for (const resource of ["daily-entries", "time-blocks", "daily-comparison"]) {
+        expect((await request.get("/api/v1/personal/" + resource + "/" + sharedDate, { headers: { Authorization: "Bearer " + token } })).status(), "Legacy single-space tokens cannot read personal resources").toBe(401);
+    }
     const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "anonymous", version: "1" } } };
     const headers = { Accept: "application/json, text/event-stream" };
     expect((await request.post(endpoint.href, { headers, data: init })).status(), "MCP must reject anonymous initialization").toBe(401);

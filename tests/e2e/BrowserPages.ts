@@ -76,6 +76,49 @@ export class DailyPage {
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
     }
 
+    async verifyPersonalDaily(date: string, origin: string) {
+        const path = "/api/v1/personal/daily-entries/" + date;
+        const response = await this.page.request.get(path);
+        expect(response.status(), "Owner can open a single personal day").toBe(200);
+        const day = await response.json();
+        const value = { ...day.value, weather: "晴朗", mood: "好", water: 3, exercise: true, success: "Completed a walk" };
+        const save = await this.page.request.put(path, { headers: { Origin: origin }, data: { expectedRevision: day.revision, value, resolveMigration: false } });
+        expect(save.status(), "Owner can save shared daily status").toBe(200);
+        const saved = await save.json();
+
+        expect(saved.value, "Shared fields persist in one date record").toEqual(value);
+        expect(await (await this.page.request.get(path)).json()).toEqual(saved);
+        const stale = await this.page.request.put(path, { headers: { Origin: origin }, data: { expectedRevision: day.revision, value: { ...value, water: 1 }, resolveMigration: false } });
+        expect(stale.status(), "A stale browser cannot overwrite newer personal data").toBe(409);
+        expect(await (await this.page.request.get(path)).json(), "Rejected write leaves the day unchanged").toEqual(saved);
+    }
+
+    async verifyPersonalTimePlan(date: string, origin: string, personalId: number, businessId: number) {
+        const path = "/api/v1/personal/time-blocks/" + date;
+        const entries = [
+            { spaceId: personalId, title: "Personal reading", startMinute: 540, durationMinutes: 30, objectiveId: null, executionId: null },
+            { spaceId: businessId, title: "Business meeting", startMinute: 570, durationMinutes: 30, objectiveId: null, executionId: null },
+            { spaceId: null, title: "Lunch", startMinute: 720, durationMinutes: 60, objectiveId: null, executionId: null },
+        ];
+        const blocks = [];
+        for (const entry of entries) {
+            const response = await this.page.request.post(path, { headers: { Origin: origin }, data: entry });
+            expect(response.status(), "Owner can plan across spaces and without a space").toBe(201);
+            blocks.push(await response.json());
+        }
+
+        expect(await (await this.page.request.get(path)).json(), "All three activities appear on the same timeline").toEqual(blocks);
+        const moved = await this.page.request.put(path + "/" + blocks[0].id, { headers: { Origin: origin }, data: { ...entries[0], startMinute: 600 } });
+        expect(moved.status(), "A personal schedule block can be moved").toBe(200);
+        expect(await moved.json()).toMatchObject({ id: blocks[0].id, spaceId: personalId, startMinute: 600 });
+        const comparison = await this.page.request.get("/api/v1/personal/daily-comparison/" + date);
+        expect(comparison.status(), "Personal P/D comparison uses the unified schedule").toBe(200);
+        expect((await comparison.json()).groups.flatMap((group: { blocks: { id: number }[] }) => group.blocks.map(block => block.id)).sort(), "All planned blocks appear once").toEqual(blocks.map(block => block.id).sort());
+
+        const business = await (await this.page.request.get("/api/v1/spaces/" + businessId + "/time-blocks/" + date)).json();
+        expect(business.map((block: { id: number }) => block.id), "Legacy space view must not expose other spaces or personal blocks").toEqual([blocks[1].id]);
+    }
+
     async verifySectionOrder() {
         const sections = ["方向羅盤", "★ 今日核心目標", "今日目標與自由筆記", "其他今日安排與記錄", "每日 PDCA", "成功日記"];
         await expect(this.page.getByRole("heading", { name: "★ 今日核心目標", exact: true })).toBeVisible();
