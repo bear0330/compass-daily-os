@@ -87,6 +87,8 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect((await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-entries/" + date)).json()).journal).toBe("Business-only note");
 
     const settings = new SettingsPage(page);
+    await settings.open("外部助理");
+    await settings.verifyPermissionSelection();
     const token = await settings.issueAssistantToken("Scenario assistant", "企業");
     const endpoint = new URL("/mcp", baseURL);
     const sharedDate = "2027-01-04";

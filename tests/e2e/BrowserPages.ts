@@ -363,7 +363,7 @@ export class SettingsPage {
         const shared = this.page.getByRole("group", { name: "個人共用權限", exact: true });
 
         await personal.getByRole("button", { name: "全選", exact: true }).click();
-        await expect(personal.getByRole("checkbox").and(personal.locator(":not(:checked)"))).toHaveCount(0);
+        await expect(personal.locator("input[type=checkbox]:not(:checked)")).toHaveCount(0);
         await expect(business.locator("input[type=checkbox]:checked")).toHaveCount(0);
         await expect(shared.locator("input[type=checkbox]:checked")).toHaveCount(0);
 
@@ -397,9 +397,6 @@ export class SettingsPage {
     async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = [], unlimited = false) {
         await this.open("外部助理");
         await this.page.locator("#assistant-name").fill(name);
-        if (name === "Scenario assistant") {
-            await this.verifyPermissionSelection();
-        }
 
         for (const grant of grants) {
             const group = this.page.getByRole("group", { name: grant.space, exact: true });

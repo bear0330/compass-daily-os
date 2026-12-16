@@ -19,3 +19,7 @@
     .settings-menu { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 10px; }
     .settings-menu button { font-size: 13px; }
 }
+
+.permission-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.permission-heading h3 { margin: 0; }
+.permission-group-actions { display: flex; justify-content: flex-end; margin-bottom: 8px; }
