@@ -218,6 +218,18 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await daily.verify("Business reflection", "Draft started");
     await expect(page.getByText("Complete an article draft", { exact: true })).toBeVisible();
 
+    await daily.createLabeledDailyGoal("Review tomorrow's priorities", "Operational");
+    const published = await (await page.request.get("/api/v1/spaces/" + businessId + "/objectives")).json();
+    const quickGoal = published.goals.find((goal: { title: string }) => goal.title === "Review tomorrow's priorities");
+    const operational = published.labels.find((label: { name: string }) => label.name === "Operational");
+    expect(quickGoal, "Quick goal is published").toBeDefined();
+    expect.soft(quickGoal.labelIds, "Quick goal persists the selected label").toContain(operational.id);
+
+    await daily.selectAndClearCore("Review tomorrow's priorities");
+    const cleared = await (await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date)).json();
+    expect.soft(cleared.focus, "Clearing the core persists an empty current focus").toBeNull();
+    expect(cleared.checkIns[0].outcome, "Previous check-ins survive clearing the focus").toBe("Outline completed");
+
     await settings.open("帳號");
     await page.getByRole("button", { name: "登出", exact: true }).click();
     await expect(page.locator("#sign-in")).toBeVisible();

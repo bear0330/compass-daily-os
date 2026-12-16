@@ -31,6 +31,34 @@ export class DailyPage {
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
     }
 
+    async createLabeledDailyGoal(title: string, labelName: string) {
+        await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        await this.page.getByRole("button", { name: "新增日目標", exact: true }).click();
+        await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
+
+        const label = this.page.getByRole("checkbox", { name: labelName, exact: true });
+        await expect.soft(label, "Quick daily goal editor offers the space label").toBeVisible({ timeout: 2000 });
+        if (await label.isVisible()) {
+            await label.check();
+        }
+
+        await this.page.getByRole("button", { name: "新增", exact: true }).click();
+        await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
+    }
+
+    async selectAndClearCore(title: string) {
+        const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
+        const star = task.locator(".task-star");
+        await star.click();
+        await expect(star, "Selected objective is marked as today's core").toHaveAttribute("aria-pressed", "true");
+
+        await expect.soft(star, "A selected core objective can be cleared by clicking its star again").toBeEnabled({ timeout: 2000 });
+        if (await star.isEnabled()) {
+            await star.click();
+            await expect(star, "Clearing the core removes the selected star").toHaveAttribute("aria-pressed", "false");
+        }
+    }
+
     async verify(journal: string, success: string) {
         await expect(this.page.locator("#journal")).toHaveValue(journal);
         await expect(this.page.locator("#success")).toHaveValue(success);
