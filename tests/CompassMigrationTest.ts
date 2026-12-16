@@ -15,7 +15,7 @@ class MigrationDatabase {
 
     readonly sql = {
         exec: <T>(query: string, ...bindings: SQLInputValue[]) => {
-            const rows = this.database.prepare(query).all(...bindings) as T[];
+            const rows = this.database.prepare(query).all(...bindings).map(row => ({ ...row })) as T[];
             return { toArray: () => rows, one: () => {
                 assert.equal(rows.length, 1, "Expected exactly one row");
                 return rows[0];
