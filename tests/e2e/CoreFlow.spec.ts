@@ -43,6 +43,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(savedDraft.goals[0].customFields[0].values, "Assessment answers are optional").toEqual([]);
 
     await planning.publish();
+    await planning.verifyEditorDialog("Publish service introduction");
     await planning.returnToday();
 
     await focus.commit("Complete an article draft");

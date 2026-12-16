@@ -104,6 +104,19 @@ export class PlanningPage {
         await expect(this.page.locator(".goal-card").filter({ hasText: title })).toBeVisible();
     }
 
+    async verifyEditorDialog(title: string) {
+        const card = this.page.locator(".goal-card").filter({ has: this.page.getByRole("heading", { name: title, exact: true }) });
+        const edit = card.getByRole("button", { name: "編輯", exact: true });
+        await expect(edit.locator("svg"), "Edit uses a pencil icon").toBeVisible();
+        await edit.click();
+
+        const dialog = this.page.getByRole("dialog", { name: "編輯目標", exact: true });
+        await expect(dialog, "Goal editor appears in the current viewport").toBeInViewport({ timeout: 2500 });
+        await expect(dialog.locator("#goal-title"), "Existing goal is loaded").toHaveValue(title);
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+        await expect(dialog, "Cancel closes the editor").toHaveCount(0);
+    }
+
     async publish() {
         await this.page.getByRole("button", { name: "正式儲存", exact: true }).click();
         await expect(this.page.getByText("正式版本已儲存", { exact: true })).toBeVisible();
