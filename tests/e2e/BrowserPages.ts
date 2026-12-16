@@ -45,10 +45,8 @@ export class DailyPage {
         await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
 
         const label = this.page.getByRole("checkbox", { name: labelName, exact: true });
-        await expect.soft(label, "Quick daily goal editor offers the space label").toBeVisible({ timeout: 2000 });
-        if (await label.isVisible()) {
-            await label.check();
-        }
+        await expect(label, "Quick daily goal editor offers the space label").toBeVisible();
+        await label.check();
 
         await this.page.getByRole("button", { name: "新增", exact: true }).click();
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
@@ -65,11 +63,9 @@ export class DailyPage {
         await this.page.getByRole("button", { name: "確認今日安排", exact: true }).click();
         await expect(this.page.locator("#focus-next-checkpoint")).not.toHaveText("未安排");
 
-        await expect.soft(star, "A selected core objective can be cleared by clicking its star again").toBeEnabled({ timeout: 2000 });
-        if (await star.isEnabled()) {
-            await star.click();
-            await expect(star, "Clearing the core removes the selected star").toHaveAttribute("aria-pressed", "false");
-        }
+        await expect(star, "A selected core objective can be cleared by clicking its star again").toBeEnabled();
+        await star.click();
+        await expect(star, "Clearing the core removes the selected star").toHaveAttribute("aria-pressed", "false");
     }
 
     async verify(journal: string, success: string) {

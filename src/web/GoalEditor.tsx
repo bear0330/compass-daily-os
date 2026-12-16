@@ -1,3 +1,4 @@
+import { Modal } from "./Modal.tsx";
 import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
 import { useState } from "react";
 import { DeadlineKind, Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
@@ -10,11 +11,11 @@ import { GoalTrackingEditor } from "./GoalTrackingEditor.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { goalSchema } from "../shared/PlanningContracts.ts";
 
-export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensions, labels, onDimensionCreated, onSave, onCancel, onRemove }: {
+export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, dimensions, labels, onDimensionCreated, onSave, onCancel, onRemove }: {
     client: HTTPClient; spaceId: number;
-    goal: Goal; definitions: FieldSet[]; goals: Goal[]; dimensions: Dimension[]; labels: Label[];
+    goal: Goal; isNew: boolean; definitions: FieldSet[]; goals: Goal[]; dimensions: Dimension[]; labels: Label[];
     onDimensionCreated: (value: Dimension) => void;
-    onSave: (value: Goal) => void; onCancel: () => void; onRemove: () => void;
+    onSave: (value: Goal) => void; onCancel: () => void; onRemove: () => string | void;
 }) {
     const [value, setValue] = useState(goal);
     const [error, setError] = useState("");
@@ -74,9 +75,22 @@ export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensio
         onSave(result.data);
     }
 
-    return <div className="planning-editor">
-        <h2>目標內容</h2>
-        <label className="field">目標名稱<input id="goal-title" value={value.title} maxLength={120} onChange={event => update("title", event.target.value)}/></label>
+    function cancel() {
+        if (!dimensionBusy) {
+            onCancel();
+        }
+    }
+
+    function remove() {
+        const message = onRemove();
+        if (message) {
+            setError(message);
+        }
+    }
+
+    return <Modal title={isNew ? "新增目標" : "編輯目標"} onClose={cancel} wide>
+        <fieldset disabled={dimensionBusy} className="planning-editor">
+        <label className="field">目標名稱<input id="goal-title" autoFocus value={value.title} maxLength={120} onChange={event => update("title", event.target.value)}/></label>
         <TextField id="goal-description" label="補充說明（選填）" value={value.description} onChange={text => update("description", text)}/>
         <div className="planning-form-grid">
             <div><label className="field" htmlFor="goal-dimension">面向<select id="goal-dimension" value={value.dimensionId ?? ""} onChange={event => update("dimensionId", event.target.value ? Number(event.target.value) : null)}>
@@ -98,6 +112,7 @@ export function GoalEditor({ client, spaceId, goal, definitions, goals, dimensio
         <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
         <details><summary>自訂欄位集合</summary><AssignmentEditor definitions={definitions} value={value.customFields ?? []} onChange={fields => update("customFields", fields)}/></details>
         {error && <p role="alert" className="notice error">{error}</p>}
-        <div className="planning-actions"><button onClick={onRemove}>移除目標</button><button onClick={onCancel}>取消</button><button className="primary" disabled={dimensionBusy} onClick={save}>確認修改</button></div>
-    </div>;
+        <div className="planning-actions">{!isNew && <button onClick={remove}>移除目標</button>}<button onClick={cancel}>取消</button><button className="primary" disabled={dimensionBusy} onClick={save}>確認修改</button></div>
+        </fieldset>
+    </Modal>;
 }

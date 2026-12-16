@@ -224,11 +224,9 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                     {!history && <button onClick={() => create(period)}>＋ 新增目標</button>}
                 </div>)}
             </div>
-            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} definitions={definitions} goals={goals} dimensions={state.dimensions} labels={state.labels} onDimensionCreated={dimension => setState(previous => previous ? { ...previous, dimensions: [...previous.dimensions, dimension] } : previous)} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
+            {!history && editor && <GoalEditor client={client} spaceId={space.id} key={editor.id} goal={editor} isNew={!goals.some(goal => goal.id === editor.id)} definitions={definitions} goals={goals} dimensions={state.dimensions} labels={state.labels} onDimensionCreated={dimension => setState(previous => previous ? { ...previous, dimensions: [...previous.dimensions, dimension] } : previous)} onSave={saveEditor} onCancel={() => setEditor(undefined)} onRemove={() => {
                 if (goals.some(goal => goal.parentId === editor.id)) {
-                    setError(true);
-                    setMessage("請先移除或重新配置子目標關聯");
-                    return;
+                    return "請先移除或重新配置子目標關聯";
                 }
                 if (window.confirm("從目前規劃移除此目標？正式歷史仍會保留。")) {
                     updateGoals(goals.filter(goal => goal.id !== editor.id));
