@@ -46,6 +46,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await planning.returnToday();
 
     await focus.commit("Complete an article draft");
+    await daily.verifySectionOrder();
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
     await daily.addAction("Prepare meeting notes");

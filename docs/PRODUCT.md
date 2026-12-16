@@ -29,7 +29,7 @@ flowchart TD
 | 羅盤 Compass | 使用九宮格整理不同面向及核心問題 |
 | 今日狀態 | 記錄心情、天氣、飲水及運動勾選 |
 | 每日目標與 PDCA | 記錄計畫（Plan，假設與行程）、執行（Do，事實與落差）、檢核（Check，覺察）及改善（Act，行動） |
-| 成功日記 | 在 PDCA 後回顧值得肯定的事情；成功點數為選填自訂數字，沒有自動計分規則 |
+| 成功日記 | 在 PDCA 後以文字回顧值得肯定的事情；不再提供成功點數輸入，既有歷史資料保留 |
 | 目標規劃 | 在各空間整理無時程、年、月、週、日目標與正式版本；詳見 [GOAL_PLANNING.md](GOAL_PLANNING.md) |
 | 執行記錄與達成追蹤 | 自由記錄、選取目標、完成狀態、量測、頻率及週期彙總；詳見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) |
 | 每日執行控制 | 核心目標、時間預算、檢查時刻、回報及恢復點；詳見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) |

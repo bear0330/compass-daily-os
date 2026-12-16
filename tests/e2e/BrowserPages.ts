@@ -24,6 +24,14 @@ export class DailyPage {
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
     }
 
+    async verifySectionOrder() {
+        const sections = ["方向羅盤", "★ 今日核心目標", "今日目標與自由筆記", "其他今日安排與記錄", "每日 PDCA", "成功日記"];
+        await expect(this.page.getByRole("heading", { name: "★ 今日核心目標", exact: true })).toBeVisible();
+        await expect(this.page.locator("h2").filter({ hasText: /^(方向羅盤|★ 今日核心目標|今日目標與自由筆記|其他今日安排與記錄|每日 PDCA|成功日記)$/ })).toHaveText(sections);
+        await expect(this.page.locator("#points"), "Success points are no longer an input").toHaveCount(0);
+        await expect(this.page.locator("#success"), "Success journal remains editable").toBeEditable();
+    }
+
     async addAction(title: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
         await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
