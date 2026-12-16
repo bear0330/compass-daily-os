@@ -1,6 +1,6 @@
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
 import { test, expect } from "@playwright/test";
-import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage } from "./BrowserPages.ts";
+import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage } from "./BrowserPages.ts";
 import { RemoteMCPClient } from "./RemoteMCPClient.ts";
 
 test("Owner publishes an outcome, records progress and grants and revokes remote assistant access", async ({ page, request, baseURL }) => {
@@ -36,6 +36,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await focus.commit("Complete an article draft");
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
+    await daily.addAction("Prepare meeting notes");
 
     const current = await page.request.get("/api/v1/spaces/" + businessId + "/daily-focus/" + date);
     expect(current.ok()).toBe(true);
@@ -70,6 +71,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect(tools, "Planning and execution tools should be discoverable").toContain("compass_daily_focus");
         expect(tools, "Unapproved journal tools must not be exposed").not.toContain("compass_daily_entry");
         expect(tools, "Read-only token must not expose checkpoint writes").not.toContain("compass_schedule_checkpoint");
+        expect(tools, "Read-only token must not expose time plan writes").not.toContain("compass_update_time_plan");
 
         expect((await assistant.call("compass_objectives")).goals.map((goal: { title: string }) => goal.title), "Remote assistant sees published business goals").toContain("Publish service introduction");
         const remoteFocus = await assistant.call("compass_daily_focus", { date });
@@ -91,11 +93,13 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         await assistant.close();
     }
 
-    const schedulingToken = await settings.issueAssistantToken("Checkpoint assistant", "企業", true);
+    const schedulingToken = await settings.issueAssistantToken("Checkpoint assistant", "企業", ["調整下一次檢查時刻"]);
     const scheduler = new RemoteMCPClient(endpoint, schedulingToken);
     try {
         await scheduler.connect();
-        expect(await scheduler.tools(), "Explicit permission enables checkpoint scheduling").toContain("compass_schedule_checkpoint");
+        const tools = await scheduler.tools();
+        expect(tools, "Explicit permission enables checkpoint scheduling").toContain("compass_schedule_checkpoint");
+        expect(tools, "Checkpoint permission does not grant time plan writes").not.toContain("compass_update_time_plan");
 
         const original = await scheduler.call("compass_daily_focus", { date });
         const firstAt = new Date(Date.now() + 3600000).toISOString();
@@ -131,6 +135,56 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect(revoked.status(), "Revoked scheduling credentials cannot mutate checkpoints").toBe(401);
     } finally {
         await scheduler.close();
+    }
+
+    const planToken = await settings.issueAssistantToken("Planning assistant", "企業", ["安排每日 P 時間表"]);
+    const planner = new RemoteMCPClient(endpoint, planToken);
+    const timePlan = new TimePlanPage(page);
+    try {
+        await planner.connect();
+        expect(await planner.tools(), "Explicit permission enables daily time planning").toContain("compass_update_time_plan");
+
+        const focusState = await planner.call("compass_daily_focus", { date });
+        const executionRecords = await planner.call("compass_execution_records", { from: date, to: date });
+        const action = executionRecords.find((record: { title: string }) => record.title === "Prepare meeting notes");
+        expect(action, "Assistant reads an actual compass action created in the browser").toBeDefined();
+
+        const original = await planner.call("compass_time_blocks", { date });
+        const upserts = [
+            { title: "Article draft", startMinute: 540, durationMinutes: 120, objectiveId: focusState.focus.objectiveId, executionId: null },
+            { title: "Client meeting", startMinute: 660, durationMinutes: 60, objectiveId: null, executionId: null },
+            { title: action.title, startMinute: 780, durationMinutes: 30, objectiveId: null, executionId: action.id },
+        ];
+        const planned = await planner.call("compass_update_time_plan", { date, expectedBlocks: original, upserts, removeIds: [] });
+        expect(planned, "Assistant saves the linked work and external meeting together").toHaveLength(3);
+
+        await page.getByRole("button", { name: "今日", exact: true }).click();
+        await timePlan.verifyBlock("11:00 至 12:00 Client meeting");
+        await timePlan.moveBlock("13:00 至 13:30 Prepare meeting notes", 840, "14:00 至 14:30 Prepare meeting notes");
+
+        await planner.expectRejected("compass_update_time_plan", { date, expectedBlocks: planned, upserts: [upserts[0]], removeIds: [] }, "Compass API returned HTTP 409");
+        const edited = await planner.call("compass_time_blocks", { date });
+        expect(edited.find((block: { executionId: number }) => block.executionId === action.id), "Owner's adjustment persists and stale write did not overwrite it").toMatchObject({ startMinute: 840, durationMinutes: 30 });
+
+        const article = edited.find((block: { title: string }) => block.title === "Article draft");
+        const moved = { ...upserts[0], id: article.id, startMinute: 480 };
+        await planner.expectRejected("compass_update_time_plan", { date, expectedBlocks: edited, upserts: [moved, { ...upserts[2], executionId: 99999999 }], removeIds: [] }, "Compass API returned HTTP 404");
+        expect(await planner.call("compass_time_blocks", { date }), "An invalid action rolls back the entire batch").toEqual(edited);
+
+        const revised = await planner.call("compass_update_time_plan", { date, expectedBlocks: edited, upserts: [moved], removeIds: [] });
+        expect(revised.find((block: { id: number }) => block.id === article.id), "Rescheduling preserves the time block ID").toMatchObject({ startMinute: 480 });
+        expect(revised.find((block: { title: string }) => block.title === "Client meeting"), "Omitted meetings remain unchanged").toEqual(edited.find((block: { title: string }) => block.title === "Client meeting"));
+        expect(await planner.call("compass_execution_records", { from: date, to: date }), "Planning does not modify actual work records").toEqual(executionRecords);
+
+        const crossSpace = await request.put("/api/v1/spaces/" + personalId + "/time-blocks/" + date, { headers: { Authorization: "Bearer " + planToken }, data: { expectedBlocks: [], upserts, removeIds: [] } });
+        expect(crossSpace.status(), "Time plan permission is space-scoped").toBe(401);
+
+        await settings.open("外部助理");
+        await settings.revokeAssistantToken("Planning assistant");
+        const revoked = await request.put("/api/v1/spaces/" + businessId + "/time-blocks/" + date, { headers: { Authorization: "Bearer " + planToken }, data: { expectedBlocks: revised, upserts: [], removeIds: [article.id] } });
+        expect(revoked.status(), "Revoked time planning permission cannot change the plan").toBe(401);
+    } finally {
+        await planner.close();
     }
 
     await settings.open("外觀與主題");

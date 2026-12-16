@@ -18,6 +18,12 @@ on:
       - src/infrastructure/FocusRepository.ts
       - src/infrastructure/CheckpointMigration.ts
       - src/shared/FocusContracts.ts
+      - src/shared/TimeBlockContracts.ts
+      - src/application/TimeBlockService.ts
+      - src/infrastructure/TimeBlockRepository.ts
+      - src/api/TimeBlockAPI.ts
+      - src/web/DailyTimePlan.tsx
+      - src/web/TimeBlockEditor.tsx
       - src/shared/AccessContracts.ts
       - src/domain/AccessPolicy.ts
       - .github/workflows/prototype-check.yml

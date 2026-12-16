@@ -24,6 +24,13 @@ export class DailyPage {
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
     }
 
+    async addAction(title: string) {
+        await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
+        await this.page.getByRole("button", { name: "新增", exact: true }).click();
+        await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
+    }
+
     async verify(journal: string, success: string) {
         await expect(this.page.locator("#journal")).toHaveValue(journal);
         await expect(this.page.locator("#success")).toHaveValue(success);
@@ -88,13 +95,13 @@ export class SettingsPage {
         await this.page.getByRole("button", { name: section, exact: true }).click();
     }
 
-    async issueAssistantToken(name: string, space: string, scheduleCheckpoints = false) {
+    async issueAssistantToken(name: string, space: string, permissions: string[] = []) {
         await this.open("外部助理");
 
         await this.page.locator("#assistant-name").fill(name);
         await this.page.locator("#assistant-space").selectOption({ label: space });
-        if (scheduleCheckpoints) {
-            await this.page.getByLabel("調整下一次檢查時刻").check();
+        for (const permission of permissions) {
+            await this.page.getByLabel(permission, { exact: true }).check();
         }
         await this.page.getByRole("button", { name: "建立憑證", exact: true }).click();
 
@@ -109,5 +116,21 @@ export class SettingsPage {
         const card = this.page.locator(".goal-card").filter({ hasText: name });
         await card.getByRole("button", { name: "撤銷", exact: true }).click();
         await expect(card.getByText("已撤銷", { exact: false }), "Revocation should be visible to owner").toBeVisible();
+    }
+}
+
+export class TimePlanPage {
+    constructor(private readonly page: Page) {}
+
+    async verifyBlock(label: string) {
+        await expect(this.page.locator(".day-plan").getByRole("button", { name: label, exact: true }), "Planned block is visible in the owner's timeline").toBeVisible();
+    }
+
+    async moveBlock(label: string, minute: number, updatedLabel: string) {
+        await this.page.locator(".day-plan").getByRole("button", { name: label, exact: true }).click();
+        await this.page.locator("#time-block-start").selectOption(String(minute));
+        await this.page.getByRole("button", { name: "儲存行程", exact: true }).click();
+        await this.page.getByRole("button", { name: "關閉", exact: true }).click();
+        await this.verifyBlock(updatedLabel);
     }
 }
