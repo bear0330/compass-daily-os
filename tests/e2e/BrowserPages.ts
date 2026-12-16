@@ -357,6 +357,39 @@ export class SettingsPage {
         await dialog.getByRole("button", { name: "關閉", exact: true }).click();
     }
 
+    async verifyPermissionSelection() {
+        const personal = this.page.getByRole("group", { name: "個人", exact: true });
+        const business = this.page.getByRole("group", { name: "企業", exact: true });
+        const shared = this.page.getByRole("group", { name: "個人共用權限", exact: true });
+
+        await personal.getByRole("button", { name: "全選", exact: true }).click();
+        await expect(personal.getByRole("checkbox").and(personal.locator(":not(:checked)"))).toHaveCount(0);
+        await expect(business.locator("input[type=checkbox]:checked")).toHaveCount(0);
+        await expect(shared.locator("input[type=checkbox]:checked")).toHaveCount(0);
+
+        await this.page.getByRole("button", { name: "全選所有權限", exact: true }).click();
+        for (const group of [personal, business, shared]) {
+            await expect(group.locator("input[type=checkbox]:not(:checked)")).toHaveCount(0);
+        }
+
+        await business.getByRole("button", { name: "取消全選", exact: true }).click();
+        await expect(business.locator("input[type=checkbox]:checked")).toHaveCount(0);
+        await expect(personal.locator("input[type=checkbox]:not(:checked)")).toHaveCount(0);
+        await expect(shared.locator("input[type=checkbox]:not(:checked)")).toHaveCount(0);
+
+        await business.getByRole("button", { name: "全選", exact: true }).click();
+        await business.getByLabel("新增及修改執行記錄", { exact: true }).uncheck();
+        await expect(business.getByRole("button", { name: "全選", exact: true })).toBeVisible();
+        await this.page.getByRole("button", { name: "全選所有權限", exact: true }).click();
+        await this.page.getByRole("button", { name: "取消全選所有權限", exact: true }).click();
+        for (const group of [personal, business, shared]) {
+            await expect(group.locator("input[type=checkbox]:checked")).toHaveCount(0);
+        }
+        await expect(this.page.getByRole("button", { name: "建立憑證", exact: true })).toBeDisabled();
+        await expect(this.page.getByLabel("永久有效（直到撤銷）")).not.toBeChecked();
+        await expect(this.page.getByLabel("有效天數（1–90）")).toHaveValue("60");
+    }
+
     async issueAssistantToken(name: string, space: string, permissions: string[] = []) {
         return this.issueMultiSpaceToken(name, [{ space, permissions: ["正式規劃與目標", "執行記錄、指標及達成情況", "每日核心安排、檢查點及恢復點", ...permissions] }]);
     }
@@ -364,6 +397,9 @@ export class SettingsPage {
     async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = [], unlimited = false) {
         await this.open("外部助理");
         await this.page.locator("#assistant-name").fill(name);
+        if (name === "Scenario assistant") {
+            await this.verifyPermissionSelection();
+        }
 
         for (const grant of grants) {
             const group = this.page.getByRole("group", { name: grant.space, exact: true });
