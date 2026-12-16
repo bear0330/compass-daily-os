@@ -1,5 +1,5 @@
-import type { CSSProperties, DragEvent, MouseEvent } from "react";
-import { DAY_PLAN_START, DAY_PLAN_END, DAY_PLAN_STEP, type TimeBlock } from "../shared/TimeBlockContracts.ts";
+import type { DragEvent, MouseEvent } from "react";
+import { DAY_PLAN_STEP, type TimeBlock } from "../shared/TimeBlockContracts.ts";
 import { TimeBlockLayout } from "./TimeBlockLayout.ts";
 
 export type TimeBlockDrag = { kind: "source"; key: string } | { kind: "block"; id: number; offset: number };
@@ -16,13 +16,12 @@ export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, o
     onBlock?: (block: TimeBlock) => void; onDrop?: (value: TimeBlockDrag, minute: number) => void;
 }) {
     const layout = TimeBlockLayout.placements(blocks);
-    const hourHeight = TimeBlockLayout.hourHeight(blocks, editable);
-    const span = DAY_PLAN_END - DAY_PLAN_START;
-    const percent = (minutes: number) => minutes / span * 100 + "%";
+    const axis = new TimeBlockLayout(blocks, editable);
+    const hours = TimeBlockLayout.hours.map(minute => ({ minute, height: axis.heightBetween(minute, minute + 60) }));
 
     function minuteAt(event: MouseEvent<HTMLElement> | DragEvent<HTMLElement>) {
         const bounds = event.currentTarget.getBoundingClientRect();
-        return DAY_PLAN_START + (event.clientY - bounds.top) / bounds.height * span;
+        return axis.minuteAt(event.clientY - bounds.top);
     }
 
     function drop(event: DragEvent<HTMLDivElement>) {
@@ -37,21 +36,22 @@ export function TimeBlockTimeline({ blocks, editable = false, onSlot, onBlock, o
         }
     }
 
-    return <div className={"time-timeline" + (editable ? " time-timeline-editable" : "")} style={{ "--hour-height": hourHeight + "px" } as CSSProperties}>
-        <div className="time-labels" aria-hidden="true">{TimeBlockLayout.hours.map(minute => <div key={minute}>{TimeBlockLayout.format(minute)}</div>)}<span className="time-end">24:00</span></div>
+    return <div className={"time-timeline" + (editable ? " time-timeline-editable" : "")}>
+        <div className="time-labels" aria-hidden="true">{hours.map(({ minute, height }) => <div key={minute} style={{ height }}>{TimeBlockLayout.format(minute)}</div>)}<span className="time-end">24:00</span></div>
         <div className="time-track" onDragOver={editable ? event => event.preventDefault() : undefined} onDrop={editable ? drop : undefined}
             onClick={editable ? event => onSlot?.(TimeBlockLayout.snap(minuteAt(event), DAY_PLAN_STEP)) : undefined}>
-            {TimeBlockLayout.hours.map(minute => <div className="time-hour" key={minute}/>)}
+            {hours.map(({ minute, height }) => <div className="time-hour" key={minute} style={{ height }}/>)}
             {layout.blocks.map(({ block, lane }) => <button type="button" key={block.id} className="time-block" data-linked={block.objectiveId !== null || block.executionId !== null}
                 aria-label={TimeBlockLayout.format(block.startMinute) + " 至 " + TimeBlockLayout.format(block.startMinute + block.durationMinutes) + " " + block.title}
                 title={block.title + " · " + TimeBlockLayout.format(block.startMinute) + "–" + TimeBlockLayout.format(block.startMinute + block.durationMinutes)}
                 draggable={editable} onDragStart={event => {
                     const bounds = event.currentTarget.getBoundingClientRect();
-                    const offset = Math.round((event.clientY - bounds.top) / bounds.height * block.durationMinutes / DAY_PLAN_STEP) * DAY_PLAN_STEP;
+                    const minute = axis.minuteAt(axis.position(block.startMinute) + event.clientY - bounds.top);
+                    const offset = Math.round((minute - block.startMinute) / DAY_PLAN_STEP) * DAY_PLAN_STEP;
                     writeTimeBlockDrag(event, { kind: "block", id: block.id, offset });
                 }}
                 onClick={event => { event.stopPropagation(); onBlock?.(block); }}
-                style={{ top: percent(block.startMinute - DAY_PLAN_START), height: percent(block.durationMinutes), left: lane / layout.lanes * 100 + "%", width: 100 / layout.lanes + "%" }}>
+                style={{ top: axis.position(block.startMinute), height: axis.heightBetween(block.startMinute, block.startMinute + block.durationMinutes), left: lane / layout.lanes * 100 + "%", width: 100 / layout.lanes + "%" }}>
                 <strong>{block.title}</strong>
                 <small>{TimeBlockLayout.format(block.startMinute)}–{TimeBlockLayout.format(block.startMinute + block.durationMinutes)}</small>
             </button>)}

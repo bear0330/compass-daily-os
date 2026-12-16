@@ -241,8 +241,21 @@ export class TimePlanPage {
         }), { message: "Title and time range must both fit inside the scheduled block without vertical clipping" }).toBe(true);
     }
 
+    private async verifyCompactHours(timeline: Locator, maximumEmptyHeight: number) {
+        const hours = timeline.locator(".time-hour");
+        const emptyHour = await hours.first().boundingBox();
+        const occupiedHour = await hours.nth(6).boundingBox();
+        expect(emptyHour, "Empty 07:00 hour is displayed").not.toBeNull();
+        expect(occupiedHour, "13:00 hour contains short appointments").not.toBeNull();
+
+        expect(emptyHour!.height, "An empty hour stays compact even when another hour has short appointments").toBeLessThanOrEqual(maximumEmptyHeight + 1);
+        expect(occupiedHour!.height, "Only the crowded hour expands").toBeGreaterThan(emptyHour!.height);
+    }
+
     async verifyShortBlocks(labels: string[]) {
         const overview = this.page.locator(".day-plan .time-timeline");
+        await this.verifyCompactHours(overview, 34);
+
         for (const label of labels) {
             await this.verifyReadableBlock(overview, label);
         }
@@ -250,11 +263,35 @@ export class TimePlanPage {
         await this.page.getByRole("button", { name: "編排時間 ↗", exact: true }).click();
         const dialog = this.page.getByRole("dialog");
         const timeline = dialog.locator(".time-timeline");
+        await this.verifyCompactHours(timeline, 54);
+
         for (const label of labels) {
             await this.verifyReadableBlock(timeline, label);
         }
 
+        const emptyHour = timeline.locator(".time-hour").first();
+        const bounds = await emptyHour.boundingBox();
+        await emptyHour.click({ position: { x: 10, y: bounds!.height / 2 } });
+        await expect(dialog.locator("#time-block-start"), "Clicking the middle of a compressed hour still selects 07:30").toHaveValue("450");
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
         await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+    }
+
+    async dragBlock(label: string, hour: number, updatedLabel: string) {
+        await this.page.getByRole("button", { name: "編排時間 ↗", exact: true }).click();
+        const dialog = this.page.getByRole("dialog");
+        const timeline = dialog.locator(".time-timeline");
+        const block = timeline.getByRole("button", { name: label, exact: true });
+        const target = timeline.locator(".time-hour").nth(hour - 7);
+        const bounds = await target.boundingBox();
+
+        await block.dragTo(target, {
+            sourcePosition: { x: 12, y: 2 },
+            targetPosition: { x: 12, y: bounds!.height / 2 },
+        });
+        await this.verifyReadableBlock(timeline, updatedLabel);
+        await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+        await this.verifyBlock(updatedLabel);
     }
 
     async moveBlock(label: string, minute: number, updatedLabel: string) {

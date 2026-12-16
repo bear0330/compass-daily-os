@@ -3,10 +3,10 @@
 .day-plan .section-heading h3 { font-family: var(--display-font); font-size: 19px; margin: 0; }
 .time-timeline { display: grid; grid-template-columns: 50px minmax(0,1fr); gap: 8px; padding: 10px 0 18px; }
 .time-labels { position: relative; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.time-labels > div { height: var(--hour-height); line-height: 1; }
+.time-labels > div { line-height: 1; }
 .time-end { position: absolute; top: 100%; left: 0; }
 .time-track { position: relative; min-width: 0; border-bottom: 1px solid var(--line); }
-.time-hour { height: var(--hour-height); border-top: 1px solid var(--line); }
+.time-hour { border-top: 1px solid var(--line); }
 .time-timeline-editable .time-hour:hover { background: var(--accent-soft); cursor: crosshair; }
 .time-block { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; text-align: left; min-height: 0; padding: 2px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); overflow: hidden; font-size: 12px; line-height: 1.5; box-shadow: none; }
 .time-block[data-linked="true"] { background: var(--accent-soft); border-left: 3px solid var(--accent); }
