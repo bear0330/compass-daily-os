@@ -1,6 +1,6 @@
 import type { AccessTokenInfo, AccessScope, AccessInput, SpaceGrant, PersonalScope } from "../shared/AccessContracts.ts";
 
-type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string };
+type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy" | "expiresAt"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string; expiresAt: string };
 
 export class AccessRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -11,16 +11,18 @@ export class AccessRepository {
 
     private static readonly columns = "id,space_id AS spaceId,name,scopes,grants,personal_scopes AS personalScopes,created_at AS createdAt,expires_at AS expiresAt,revoked_at AS revokedAt";
 
+    // The empty stored expiration represents an explicitly indefinite credential; existing dates remain unchanged.
     private hydrate(row: TokenRow): AccessTokenInfo {
-        const { spaceId, scopes, grants, personalScopes, ...info } = row;
-        return { ...info, legacy: grants === null, grants: grants === null ? [{ spaceId, scopes: JSON.parse(scopes) as AccessScope[] }] : JSON.parse(grants) as SpaceGrant[], personalScopes: JSON.parse(personalScopes) as PersonalScope[] };
+        const { spaceId, scopes, grants, personalScopes, expiresAt, ...info } = row;
+
+        return { ...info, expiresAt: expiresAt || null, legacy: grants === null, grants: grants === null ? [{ spaceId, scopes: JSON.parse(scopes) as AccessScope[] }] : JSON.parse(grants) as SpaceGrant[], personalScopes: JSON.parse(personalScopes) as PersonalScope[] };
     }
 
     list() {
         return this.sql.exec<TokenRow>("SELECT " + AccessRepository.columns + " FROM access_token ORDER BY id DESC").toArray().map(row => this.hydrate(row));
     }
 
-    create(input: AccessInput, digest: string, createdAt: string, expiresAt: string) {
+    create(input: AccessInput, digest: string, createdAt: string, expiresAt: string | null) {
         const grants = input.grants.map(grant => ({ ...grant, scopes: [...new Set(grant.scopes)] }));
         for (const grant of grants) {
             if (!this.sql.exec("SELECT id FROM space WHERE id=?", grant.spaceId).toArray().length) {
@@ -31,13 +33,13 @@ export class AccessRepository {
         // The historical space_id foreign key is retained for existing checkpoint references.
         // It is not used as an authorization grant for newly issued credentials.
         const anchor = grants[0]?.spaceId ?? this.sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id LIMIT 1").one().id;
-        const row = this.sql.exec<TokenRow>("INSERT INTO access_token(space_id,name,digest,scopes,grants,personal_scopes,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?) RETURNING " + AccessRepository.columns, anchor, input.name, digest, "[]", JSON.stringify(grants), JSON.stringify([...new Set(input.personalScopes)]), createdAt, expiresAt).one();
+        const row = this.sql.exec<TokenRow>("INSERT INTO access_token(space_id,name,digest,scopes,grants,personal_scopes,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?) RETURNING " + AccessRepository.columns, anchor, input.name, digest, "[]", JSON.stringify(grants), JSON.stringify([...new Set(input.personalScopes)]), createdAt, expiresAt ?? "").one();
 
         return this.hydrate(row);
     }
 
     find(digest: string, now: string) {
-        const row = this.sql.exec<TokenRow>("SELECT " + AccessRepository.columns + " FROM access_token WHERE digest=? AND revoked_at IS NULL AND expires_at>?", digest, now).toArray()[0];
+        const row = this.sql.exec<TokenRow>("SELECT " + AccessRepository.columns + " FROM access_token WHERE digest=? AND revoked_at IS NULL AND (expires_at='' OR expires_at>?)", digest, now).toArray()[0];
         return row ? this.hydrate(row) : null;
     }
 

@@ -10,6 +10,7 @@ export enum AccessScope {
     ScheduleCheckpoint = 7,
     PlanTime = 8,
     UpdateGoal = 9,
+    WriteExecution = 10,
 }
 
 export class AccessScopeRequirements {
@@ -19,6 +20,7 @@ export class AccessScopeRequirements {
         [AccessScope.ScheduleCheckpoint]: [AccessScope.Focus],
         [AccessScope.PlanTime]: [AccessScope.Focus],
         [AccessScope.UpdateGoal]: [AccessScope.Planning],
+        [AccessScope.WriteExecution]: [AccessScope.Execution],
     };
 
     static allows(scope: AccessScope, granted: AccessScope[]) {
@@ -40,6 +42,7 @@ export const accessScopeLabels = {
     [AccessScope.ScheduleCheckpoint]: "調整下一次檢查時刻",
     [AccessScope.PlanTime]: "安排每日 P 時間表",
     [AccessScope.UpdateGoal]: "修改既有正式目標",
+    [AccessScope.WriteExecution]: "新增及修改執行記錄",
 };
 
 export enum PersonalScope {
@@ -77,8 +80,9 @@ export const accessGrantsSchema = z.object({
     grants: z.array(spaceGrantSchema).max(100),
     personalScopes: z.array(z.enum(PersonalScope)).max(Object.keys(personalScopeLabels).length),
 });
+export const DEFAULT_ACCESS_DAYS = 60;
 export const accessInputSchema = accessGrantsSchema.extend({
-    validDays: z.number().int().min(1).max(90),
+    validDays: z.number().int().min(1).max(90).nullable().default(DEFAULT_ACCESS_DAYS),
 }).superRefine((input, context) => {
     if (!input.grants.length && !input.personalScopes.length) {
         context.addIssue({ code: "custom", message: "At least one grant is required" });
@@ -89,6 +93,6 @@ export const accessInputSchema = accessGrantsSchema.extend({
 });
 export type AccessInput = z.infer<typeof accessInputSchema>;
 export type SpaceGrant = z.infer<typeof spaceGrantSchema>;
-export type AccessTokenInfo = z.infer<typeof accessGrantsSchema> & { id: number; createdAt: string; expiresAt: string; revokedAt: string | null; legacy: boolean };
+export type AccessTokenInfo = z.infer<typeof accessGrantsSchema> & { id: number; createdAt: string; expiresAt: string | null; revokedAt: string | null; legacy: boolean };
 export type AuthorizedAccess = AccessTokenInfo & { scopes: AccessScope[] };
 export type IssuedAccessToken = AccessTokenInfo & { token: string };

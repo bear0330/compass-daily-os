@@ -24,7 +24,8 @@
     "@fontsource-variable/noto-serif-tc": "^5.2.0",
     "agents": "0.35.1",
     "@modelcontextprotocol/server": "2.4.0",
-    "@modelcontextprotocol/client": "2.4.0"
+    "@modelcontextprotocol/client": "2.4.0",
+    "react-select": "^5.10.2"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "latest",

@@ -22,7 +22,7 @@ export class AccessService {
 
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
         const now = new Date();
-        const expiresAt = new Date(now.getTime() + input.validDays * 86400000).toISOString();
+        const expiresAt = input.validDays === null ? null : new Date(now.getTime() + input.validDays * 86400000).toISOString();
         const info = this.repository.create(input, await AccessService.digest(token), now.toISOString(), expiresAt);
         return { ...info, token };
     }
