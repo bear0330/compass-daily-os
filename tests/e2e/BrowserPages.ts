@@ -100,9 +100,11 @@ export class SettingsPage {
 
         await this.page.locator("#assistant-name").fill(name);
         await this.page.locator("#assistant-space").selectOption({ label: space });
+
         for (const permission of permissions) {
             await this.page.getByLabel(permission, { exact: true }).check();
         }
+
         await this.page.getByRole("button", { name: "建立憑證", exact: true }).click();
 
         const field = this.page.locator("#assistant-token");
@@ -131,6 +133,7 @@ export class TimePlanPage {
         await this.page.locator("#time-block-start").selectOption(String(minute));
         await this.page.getByRole("button", { name: "儲存行程", exact: true }).click();
         await this.page.getByRole("button", { name: "關閉", exact: true }).click();
+
         await this.verifyBlock(updatedLabel);
     }
 }

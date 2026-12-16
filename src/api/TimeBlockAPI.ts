@@ -12,6 +12,7 @@ export class TimeBlockAPI {
 
         router.get(root, { summary: "Read daily PDCA P time allocation in Taipei local minutes", response: z.array(timeBlockSchema) }, context => context.json(service.list(id.parse(context.req.param("spaceId")), context.req.param("date"))));
         router.put(root, { summary: "Atomically update daily time allocation against the last read snapshot; omitted blocks are preserved", body: timePlanUpdateSchema, response: z.array(timeBlockSchema) }, async context => context.json(service.updatePlan(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
+
         router.post(root, { summary: "Create planned time block", body: timeBlockInputSchema, response: timeBlockSchema, status: 201 }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json()), 201));
         router.put(root + "/:id", { summary: "Move or edit planned time block", body: timeBlockInputSchema, response: timeBlockSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json(), id.parse(context.req.param("id")))));
         router.delete(root + "/:id", { summary: "Remove planned time block", response: R.identifier }, context => context.json(service.remove(id.parse(context.req.param("spaceId")), context.req.param("date"), id.parse(context.req.param("id")))));

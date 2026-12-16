@@ -58,6 +58,7 @@ export class AccessPolicy {
         if (/^\/api\/v1\/spaces\/\d+\/time-blocks\/\d{4}-\d{2}-\d{2}$/.test(path)) {
             return AccessScope.PlanTime;
         }
+
         return undefined;
     }
 

@@ -168,12 +168,14 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
         const article = edited.find((block: { title: string }) => block.title === "Article draft");
         const moved = { ...upserts[0], id: article.id, startMinute: 480 };
+
         await planner.expectRejected("compass_update_time_plan", { date, expectedBlocks: edited, upserts: [moved, { ...upserts[2], executionId: 99999999 }], removeIds: [] }, "Compass API returned HTTP 404");
         expect(await planner.call("compass_time_blocks", { date }), "An invalid action rolls back the entire batch").toEqual(edited);
 
         const revised = await planner.call("compass_update_time_plan", { date, expectedBlocks: edited, upserts: [moved], removeIds: [] });
         expect(revised.find((block: { id: number }) => block.id === article.id), "Rescheduling preserves the time block ID").toMatchObject({ startMinute: 480 });
         expect(revised.find((block: { title: string }) => block.title === "Client meeting"), "Omitted meetings remain unchanged").toEqual(edited.find((block: { title: string }) => block.title === "Client meeting"));
+
         expect(await planner.call("compass_execution_records", { from: date, to: date }), "Planning does not modify actual work records").toEqual(executionRecords);
 
         const crossSpace = await request.put("/api/v1/spaces/" + personalId + "/time-blocks/" + date, { headers: { Authorization: "Bearer " + planToken }, data: { expectedBlocks: [], upserts, removeIds: [] } });

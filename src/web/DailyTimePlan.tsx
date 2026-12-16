@@ -22,6 +22,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
     const [loading, setLoading] = useState(true);
     const [reload, setReload] = useState(0);
     const [error, setError] = useState("");
+
     const labels = new Map(compasses.flatMap(compass => compass.items.map(item => [item.id, item.label] as const)));
     const sources: TimeBlockSource[] = [];
     for (const goal of data.goals.filter(goal => data.links.some(link => link.objectiveId === goal.id) || data.schedule.some(item => item.id === goal.id) || data.focus?.objectiveId === goal.id)) {
@@ -94,6 +95,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
         if (busy || loading) {
             return;
         }
+
         const value = selected ? sourceBlock(selected, minute) : undefined;
         if (value) {
             void save(value);
@@ -106,6 +108,7 @@ export function DailyTimePlan({ client, spaceId, date, data, compasses, notes, o
         if (busy || loading) {
             return;
         }
+
         if (value.kind === "source") {
             const input = sourceBlock(value.key, minute);
             if (input) {

@@ -35,6 +35,7 @@ export class TimeBlockRepository {
             for (const id of input.removeIds) {
                 this.remove(spaceId, date, id);
             }
+
             for (const block of input.upserts) {
                 this.saveBlock(spaceId, date, block, block.id);
             }
@@ -49,6 +50,7 @@ export class TimeBlockRepository {
 
     private saveBlock(spaceId: number, date: string, input: TimeBlockInput, id?: number) {
         this.requireSpace(spaceId);
+
         if (input.objectiveId !== null && !this.sql.exec("SELECT id FROM objective WHERE id=? AND space_id=?", input.objectiveId, spaceId).toArray().length) {
             throw new RangeError("Objective not found in space");
         }
