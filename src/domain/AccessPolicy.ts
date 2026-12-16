@@ -10,6 +10,7 @@ export class AccessPolicy {
         [AccessScope.CustomFields]: [/^custom-fields$/],
         [AccessScope.ScheduleCheckpoint]: [],
         [AccessScope.PlanTime]: [],
+        [AccessScope.UpdateGoal]: [],
     };
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
@@ -23,7 +24,8 @@ export class AccessPolicy {
 
         const writeScope = this.getWriteScope(request);
         if (writeScope !== undefined) {
-            return scopes.includes(AccessScope.Focus) && scopes.includes(writeScope);
+            const required = writeScope === AccessScope.UpdateGoal ? AccessScope.Planning : AccessScope.Focus;
+            return scopes.includes(required) && scopes.includes(writeScope);
         }
         if (request.method !== "GET") {
             return false;
@@ -57,6 +59,10 @@ export class AccessPolicy {
         }
         if (/^\/api\/v1\/spaces\/\d+\/time-blocks\/\d{4}-\d{2}-\d{2}$/.test(path)) {
             return AccessScope.PlanTime;
+        }
+
+        if (/^\/api\/v1\/spaces\/\d+\/objectives\/\d+$/.test(path)) {
+            return AccessScope.UpdateGoal;
         }
 
         return undefined;

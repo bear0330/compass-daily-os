@@ -20,6 +20,10 @@ export class AccessService {
             throw new RangeError("Review requires planning and execution scopes");
         }
 
+        if (input.scopes.includes(AccessScope.UpdateGoal) && !input.scopes.includes(AccessScope.Planning)) {
+            throw new RangeError("Goal updates require planning scope");
+        }
+
         if (input.scopes.includes(AccessScope.CustomFields) && !input.scopes.includes(AccessScope.Planning)) {
             throw new RangeError("Custom fields require planning scope");
         }

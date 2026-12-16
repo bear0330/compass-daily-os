@@ -56,6 +56,14 @@ export const goalSchema = z.object({
 });
 
 export type Goal = z.infer<typeof goalSchema>;
+
+export const goalChangesSchema = z.strictObject(z.object(goalSchema.shape).omit({ id: true }).partial().shape)
+    .refine(value => Object.keys(value).length > 0, "At least one goal field must change");
+export const goalUpdateSchema = z.strictObject({
+    expectedRevision: z.number().int().nonnegative(),
+    changes: goalChangesSchema,
+});
+export type GoalUpdate = z.infer<typeof goalUpdateSchema>;
 export type GoalSnapshot = Goal & {
     dimensionName?: string | null;
     parentTitle?: string | null;

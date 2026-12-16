@@ -9,6 +9,7 @@ export enum AccessScope {
     CustomFields = 6,
     ScheduleCheckpoint = 7,
     PlanTime = 8,
+    UpdateGoal = 9,
 }
 
 export const accessScopeLabels = {
@@ -20,6 +21,7 @@ export const accessScopeLabels = {
     [AccessScope.CustomFields]: "私人自訂欄位及答案",
     [AccessScope.ScheduleCheckpoint]: "調整下一次檢查時刻",
     [AccessScope.PlanTime]: "安排每日 P 時間表",
+    [AccessScope.UpdateGoal]: "修改既有正式目標",
 };
 
 export const accessInputSchema = z.object({
