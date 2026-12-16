@@ -291,12 +291,22 @@ export class SettingsPage {
     }
 
     async issueAssistantToken(name: string, space: string, permissions: string[] = []) {
-        await this.open("外部助理");
+        return this.issueMultiSpaceToken(name, [{ space, permissions: ["正式規劃與目標", "執行記錄、指標及達成情況", "每日核心安排、檢查點及恢復點", ...permissions] }]);
+    }
 
+    async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = []) {
+        await this.open("外部助理");
         await this.page.locator("#assistant-name").fill(name);
-        const group = this.page.getByRole("group", { name: space, exact: true });
-        for (const permission of ["正式規劃與目標", "執行記錄、指標及達成情況", "每日核心安排、檢查點及恢復點", ...permissions]) {
-            await group.getByLabel(permission, { exact: true }).check();
+
+        for (const grant of grants) {
+            const group = this.page.getByRole("group", { name: grant.space, exact: true });
+            for (const permission of grant.permissions) {
+                await group.getByLabel(permission, { exact: true }).check();
+            }
+        }
+        const personal = this.page.getByRole("group", { name: "個人共用權限" });
+        for (const permission of personalPermissions) {
+            await personal.getByLabel(permission, { exact: true }).check();
         }
 
         await this.page.getByRole("button", { name: "建立憑證", exact: true }).click();

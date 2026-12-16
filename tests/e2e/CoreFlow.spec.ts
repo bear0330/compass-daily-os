@@ -292,6 +292,53 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         await objectiveEditor.close();
     }
 
+    const multiToken = await settings.issueMultiSpaceToken("Unified scheduling assistant", [
+        { space: "企業", permissions: ["正式規劃與目標", "每日核心安排、檢查點及恢復點", "安排每日 P 時間表"] },
+        { space: "個人", permissions: ["正式規劃與目標"] },
+    ], ["讀取統一時間表", "安排統一時間表", "天氣、心情與健康狀態"]);
+    const multi = new RemoteMCPClient(endpoint, multiToken);
+    try {
+        await multi.connect();
+        const available = await multi.tools();
+        expect(available).toContain("compass_update_personal_time_plan");
+        expect(available).not.toContain("compass_personal_daily_focus");
+        const authorizedSpaces = await multi.call("compass_spaces");
+        expect(authorizedSpaces.map((space: { id: number }) => space.id).sort()).toEqual([personalId, businessId].sort());
+        expect((await multi.call("compass_objectives", { spaceId: businessId })).goals.length).toBeGreaterThan(0);
+        expect((await multi.call("compass_objectives", { spaceId: personalId })).goals).toEqual([]);
+        await multi.expectRejected("compass_objectives", {}, "Compass API request failed");
+
+        const current = await multi.call("compass_personal_time_plan", { date: sharedDate });
+        expect(current.blocks.map((block: { title: string }) => block.title)).toEqual(["Business meeting", "Lunch"]);
+        expect(current.busy).toEqual([{ startMinute: 600, durationMinutes: 30 }]);
+        expect(JSON.stringify(current)).not.toContain("Personal reading");
+
+        const status = await multi.call("compass_personal_daily_summary", { date: sharedDate });
+        expect(status.value).toEqual({ weather: "晴朗", mood: "好", water: 3, exercise: true });
+        expect(status).not.toHaveProperty("sources");
+
+        const ownerBlocks = await (await page.request.get("/api/v1/personal/time-blocks/" + sharedDate)).json();
+        const privateBlock = ownerBlocks.find((block: { title: string }) => block.title === "Personal reading");
+        const businessBlock = current.blocks.find((block: { title: string }) => block.title === "Business meeting");
+        const { date: omittedDate, ...upsert } = { ...businessBlock, startMinute: 630 };
+        await multi.expectRejected("compass_update_personal_time_plan", { date: sharedDate, expected: current, upserts: [upsert], removeIds: [privateBlock.id] }, "Compass API returned HTTP 403");
+        expect(await multi.call("compass_personal_time_plan", { date: sharedDate })).toEqual(current);
+
+        const updated = await multi.call("compass_update_personal_time_plan", { date: sharedDate, expected: current, upserts: [upsert, { spaceId: null, title: "Buffer", startMinute: 780, durationMinutes: 30, objectiveId: null, executionId: null }], removeIds: [] });
+        expect(updated.blocks.find((block: { id: number }) => block.id === businessBlock.id).startMinute).toBe(630);
+        expect(updated.busy).toEqual(current.busy);
+        await multi.expectRejected("compass_update_personal_time_plan", { date: sharedDate, expected: current, upserts: [], removeIds: [] }, "Compass API returned HTTP 409");
+        const persisted = await (await page.request.get("/api/v1/personal/time-blocks/" + sharedDate)).json();
+        expect(persisted.find((block: { id: number }) => block.id === privateBlock.id)).toEqual(privateBlock);
+
+        const unauthorized = await request.get("/api/v1/personal/daily-entries/" + sharedDate, { headers: { Authorization: "Bearer " + multiToken } });
+        expect(unauthorized.status(), "Shared status grant cannot access full journal or migration sources").toBe(401);
+        await settings.revokeAssistantToken("Unified scheduling assistant");
+        expect((await request.get("/api/v1/personal/time-plan/" + sharedDate, { headers: { Authorization: "Bearer " + multiToken } })).status()).toBe(401);
+    } finally {
+        await multi.close();
+    }
+
     const extraSpaces = ["Learning and research", "Long-term creative projects"];
     for (const name of extraSpaces) {
         await settings.createSpace(name);

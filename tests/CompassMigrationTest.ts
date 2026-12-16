@@ -14,6 +14,11 @@ import { PersonalDailyRepository } from "../src/infrastructure/PersonalDailyRepo
 import { PersonalTimeBlockMigration } from "../src/infrastructure/PersonalTimeBlockMigration.ts";
 import { TimeBlockMigration } from "../src/infrastructure/TimeBlockMigration.ts";
 import { TimeBlockRepository } from "../src/infrastructure/TimeBlockRepository.ts";
+import { AccessMigration } from "../src/infrastructure/AccessMigration.ts";
+import { PersonalAccessMigration } from "../src/infrastructure/PersonalAccessMigration.ts";
+import { AccessRepository } from "../src/infrastructure/AccessRepository.ts";
+import { AccessScope } from "../src/shared/AccessContracts.ts";
+import { AccessPolicy } from "../src/domain/AccessPolicy.ts";
 import { PersonalDailyConflict } from "../src/domain/PersonalDailyConflict.ts";
 
 class MigrationDatabase {
@@ -145,6 +150,35 @@ test("A shared day preserves conflicting legacy inputs and existing time block i
         assert.deepEqual(days.read(date), saved, "Migration is idempotent after the owner resolves a conflict");
         assert.equal(timeline.listPersonal(date, date).length, 2, "Restart does not duplicate appointments");
         assert.equal(sql.exec("PRAGMA foreign_key_check").toArray().length, 0, "Migration retains referential integrity");
+    } finally {
+        database.close();
+    }
+});
+
+test("An issued legacy credential retains exactly its previous space and scope after migration", () => {
+    const database = new MigrationDatabase();
+    const { storage, sql } = database;
+    try {
+        Migration.run(storage);
+        PlanningMigration.run(storage);
+        SpaceJournalMigration.run(storage);
+        AccessMigration.run(storage);
+        const [personal, business] = sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id").toArray();
+        sql.exec("INSERT INTO access_token(space_id,name,digest,scopes,created_at,expires_at) VALUES (?,?,?,?,?,?)", business.id, "Existing assistant", "legacy-digest", JSON.stringify([AccessScope.Planning]), "2026-12-15T00:00:00Z", "2027-01-15T00:00:00Z");
+
+        PersonalAccessMigration.run(storage);
+        PersonalAccessMigration.run(storage);
+        const repository = new AccessRepository(storage);
+        const token = repository.find("legacy-digest", "2026-12-16T00:00:00Z")!;
+        assert.equal(token.legacy, true);
+        assert.deepEqual(token.grants, [{ spaceId: business.id, scopes: [AccessScope.Planning] }]);
+        assert.deepEqual(token.personalScopes, []);
+        assert.ok(AccessPolicy.authorize(new Request("https://example.invalid/api/v1/spaces/" + business.id + "/objectives"), token));
+        assert.equal(AccessPolicy.authorize(new Request("https://example.invalid/api/v1/spaces/" + personal.id + "/objectives"), token), null);
+        assert.equal(AccessPolicy.authorize(new Request("https://example.invalid/api/v1/personal/time-plan/2026-12-16"), token), null);
+        assert.equal(repository.find("legacy-digest", "2027-01-16T00:00:00Z"), null);
+        repository.revoke(token.id);
+        assert.equal(repository.find("legacy-digest", "2026-12-16T00:00:00Z"), null);
     } finally {
         database.close();
     }

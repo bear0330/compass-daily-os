@@ -1,5 +1,5 @@
 import { PersonalTimeAccess } from "../domain/PersonalTimeAccess.ts";
-import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
+import { PersonalTimeForbidden } from "../domain/PersonalTimeForbidden.ts";
 import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
 import { timeBlockSchema, type TimeBlock, type TimeBlockInput, type TimePlanUpdate, type PersonalTimeBlock, type PersonalTimeBlockInput, type PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 
@@ -71,7 +71,7 @@ export class TimeBlockRepository {
             const existing = [...input.removeIds, ...input.upserts.flatMap(block => block.id === undefined ? [] : [block.id])];
             if (existing.some(id => !blocks.some(block => block.id === id && access.canRead(block.spaceId) && access.canWrite(block.spaceId))) ||
                 input.upserts.some(block => !access.canWrite(block.spaceId))) {
-                throw new GoalUpdateForbidden("Time block is outside the credential's writable scope");
+                throw new PersonalTimeForbidden();
             }
 
             for (const id of input.removeIds) {

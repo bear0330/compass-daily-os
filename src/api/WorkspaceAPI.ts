@@ -1,6 +1,7 @@
 import { PersonalDailyAPI } from "./PersonalDailyAPI.ts";
 import { PersonalDailyConflict } from "../domain/PersonalDailyConflict.ts";
 import type { PersonalDailyService } from "../application/PersonalDailyService.ts";
+import { PersonalTimeForbidden } from "../domain/PersonalTimeForbidden.ts";
 import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
@@ -114,7 +115,7 @@ export class WorkspaceAPI {
                 return context.json({ message: error.message }, 409);
             }
 
-            if (error instanceof GoalUpdateForbidden) {
+            if (error instanceof GoalUpdateForbidden || error instanceof PersonalTimeForbidden) {
                 return context.json({ message: error.message }, 403);
             }
 
