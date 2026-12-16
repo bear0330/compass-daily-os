@@ -235,14 +235,17 @@ export class DailyPage {
         await expect(preview.getByText(note, { exact: true })).toBeVisible();
         await preview.getByRole("button", { name: "關閉", exact: true }).click();
         await expect(detail).toBeFocused();
-        await task.getByRole("checkbox", { name: "完成 " + title }).check();
+        const completion = task.getByRole("checkbox", { name: "完成 " + title });
+        await completion.click();
+        await expect(completion).toBeChecked();
         await expect(task.getByText("已完成", { exact: true })).toBeVisible();
         await expect(detail).toBeVisible();
         await detail.click();
         await expect(this.page.getByRole("dialog").getByText(note, { exact: true })).toBeVisible();
         await this.page.getByRole("dialog").press("Escape");
         await expect(detail).toBeFocused();
-        await task.getByRole("checkbox", { name: "完成 " + title }).uncheck();
+        await completion.click();
+        await expect(completion).not.toBeChecked();
 
         const viewport = this.page.viewportSize()!;
         await this.page.setViewportSize({ width: 390, height: viewport.height });
