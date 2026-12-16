@@ -110,6 +110,8 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const tools = await assistant.tools();
         expect(tools, "Planning and execution tools should be discoverable").toContain("compass_daily_focus");
         expect(tools, "Unapproved journal tools must not be exposed").not.toContain("compass_daily_entry");
+        expect(tools, "Read-only token must not expose execution writes").not.toContain("compass_create_execution_record");
+        expect(tools).not.toContain("compass_update_execution_record");
         expect(tools, "Read-only token must not expose checkpoint writes").not.toContain("compass_schedule_checkpoint");
         expect(tools, "Read-only token must not expose time plan writes").not.toContain("compass_update_time_plan");
 
@@ -339,6 +341,43 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect((await request.get("/api/v1/personal/time-plan/" + sharedDate, { headers: { Authorization: "Bearer " + multiToken } })).status()).toBe(401);
     } finally {
         await multi.close();
+    }
+
+    const writerToken = await settings.issueMultiSpaceToken("Execution assistant", [
+        { space: "企業", permissions: ["正式規劃與目標", "執行記錄、指標及達成情況", "新增及修改執行記錄"] },
+        { space: "個人", permissions: ["執行記錄、指標及達成情況"] },
+    ], [], true);
+    const writer = new RemoteMCPClient(endpoint, writerToken);
+    try {
+        await writer.connect();
+        const available = await writer.tools();
+        expect(available).toContain("compass_create_execution_record");
+        expect(available).toContain("compass_update_execution_record");
+
+        const input = { date, title: "Assistant meeting summary", content: "Draft notes", completion: null, effortMinutes: 20, objectiveIds: [quickGoal.id], measurements: [], compassItemIds: [] };
+        const record = await writer.call("compass_create_execution_record", { ...input, spaceId: businessId });
+        const changes = { content: "Confirmed meeting notes", completion: 2, effortMinutes: 25 };
+        const updated = await writer.call("compass_update_execution_record", { spaceId: businessId, executionId: record.id, expected: record, changes });
+        expect(updated).toEqual({ ...record, ...changes });
+        await writer.expectRejected("compass_update_execution_record", { spaceId: businessId, executionId: record.id, expected: record, changes: { content: "Stale notes" } }, "Compass API returned HTTP 409");
+        await writer.expectRejected("compass_create_execution_record", { ...input, spaceId: personalId }, "Compass API returned HTTP 401");
+        await writer.expectRejected("compass_update_execution_record", { spaceId: businessId, executionId: data.checkIns[0].executionId, expected: record, changes }, "Compass API returned HTTP 404");
+        const headers = { Authorization: "Bearer " + writerToken };
+        const path = "/api/v1/spaces/" + businessId + "/execution-records";
+        expect((await request.delete(path + "/" + record.id, { headers: { ...headers, Origin: endpoint.origin } })).status()).toBe(401);
+
+        await planning.returnToday();
+        const card = page.locator(".space-execution-list .goal-card").filter({ hasText: record.title });
+        await expect(card.getByText(changes.content, { exact: true })).toBeVisible();
+        await card.getByRole("button", { name: "工作狀態與記錄" }).click();
+        await expect(page.getByRole("dialog").getByLabel("執行結果／備註")).toHaveValue(changes.content);
+        await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
+
+        await settings.open("外部助理");
+        await settings.revokeAssistantToken("Execution assistant");
+        expect((await request.post(path, { headers, data: input })).status()).toBe(401);
+    } finally {
+        await writer.close();
     }
 
     await new ReviewPage(page).verifySharedAndSpaceReviews(switcher);

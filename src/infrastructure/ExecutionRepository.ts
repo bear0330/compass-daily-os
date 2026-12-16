@@ -1,8 +1,7 @@
 import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
-import { executionInputSchema, type ExecutionUpdate } from "../shared/ExecutionContracts.ts";
 import { ContinuationKind, type ActionWork, type ActionWorkInput, type ContinuationCandidate } from "../shared/ActionContracts.ts";
 import { WorkStatus } from "../shared/FocusContracts.ts";
-import { Completion, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
+import { Completion, executionInputSchema, type ExecutionUpdate, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
 
 export class ExecutionRepository {

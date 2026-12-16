@@ -40,6 +40,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | 安排每日 P 時間表（明確寫入授權） | compass_update_time_plan |
 | 恢復暫停工作 | compass_resume_points、compass_work_states、compass_action_continuations |
 | 查詢事實、指標與評估結果 | compass_execution_records、compass_metrics、compass_achievement |
+| 新增及修改執行記錄（明確寫入授權） | compass_create_execution_record、compass_update_execution_record |
 | 查詢預定執行與 [每日時間配置](DAILY_TIME_PLAN.md) | compass_schedule、compass_time_blocks、compass_daily_comparison |
 | 查詢九宮格及每日紀錄 | compass_compasses、compass_compass_goals、compass_daily_entry、compass_daily_entry_dates |
 | 回顧成果 | compass_review |
@@ -103,3 +104,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 需另選「修改既有正式目標」與「正式規劃與目標」。`compass_update_objective` 接受 objectiveId、expectedRevision（最近一次 compass_objectives 的 revision）及 changes。changes 可指定 title、description、dimensionId、parentId、labelIds、scale、period、deadline、deadlineAt、deadlineKind、position、schedule、targets、customFields。未指定欄位保留；私人自訂欄位另需對應權限。追加外部連結應先保留原描述，再傳入新描述。
 
 沿用正式規劃驗證與版本交易，保留目標 ID、既有正式版本及執行紀錄。父目標標題等衍生快照資訊可同步更新。若已有擁有者草稿或 revision 不符，回傳 HTTP 409，不擅自發行草稿。本工具不新增或移除目標。
+
+## 執行紀錄寫入
+
+另勾選「新增及修改執行記錄」及「執行記錄、指標及達成情況」。新建工具接受日期、標題、內容、完成狀態（1 未完成、2 完成、null 未設定）、實際投入分鐘、目標 ID、量測及九宮格 ID；只記錄已知事實。修改工具接受 executionId、expected（由 compass_execution_records 取得的完整原紀錄）、changes（僅欲變更欄位）。可更新標題、內容、完成狀態、工時與關聯；日期、行動類型不變，檢查點回報及刪除不在此授權範圍。過期快照回傳 409；跨空間 ID 或引用會被拒絕。多空間憑證需指定 spaceId。既有憑證不自動取得寫入權限。

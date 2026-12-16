@@ -59,3 +59,5 @@ Design Tokens（設計變數）是集中管理的 CSS custom properties，例如
 工程規範及目前開發驗證流程見 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 小型通用操作（編輯、封存、重新讀取、前後年度）使用共用圖示按鈕，並保留文字提示與可存取名稱。新增目標、正式儲存等語意較複雜的操作保留文字。
+
+執行記錄的關聯目標與達成條件的限定資料來源共用 SearchableMultiSelect（React Select），支援文字搜尋、滾動、多選及移除選項。已選項保持可見，選項變動不會無聲丟棄既有 ID。
