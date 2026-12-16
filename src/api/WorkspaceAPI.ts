@@ -5,7 +5,7 @@ import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { TimePlanConflict } from "../domain/TimePlanConflict.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
-import type { AccessTokenInfo } from "../shared/AccessContracts.ts";
+import type { AuthorizedAccess } from "../shared/AccessContracts.ts";
 import { DailyComparisonAPI } from "./DailyComparisonAPI.ts";
 import type { DailyComparisonService } from "../application/DailyComparisonService.ts";
 import { TimeBlockAPI } from "./TimeBlockAPI.ts";
@@ -34,7 +34,7 @@ import type { FocusService } from "../application/FocusService.ts";
 
 declare module "hono" {
     interface ContextVariableMap {
-        assistantToken: AccessTokenInfo | null;
+        assistantToken: AuthorizedAccess | null;
     }
 }
 
@@ -102,7 +102,7 @@ export class WorkspaceAPI {
         AccessAPI.register(routes, access);
         TimeBlockAPI.register(routes, timeBlocks);
         DailyComparisonAPI.register(routes, comparison);
-        PersonalDailyAPI.register(routes, personalDaily, timeBlocks, comparison, planning);
+        PersonalDailyAPI.register(routes, personalDaily, timeBlocks, comparison, planning, focus);
 
         this.router.get("/api/openapi.json", context => context.json(routes.document()));
 

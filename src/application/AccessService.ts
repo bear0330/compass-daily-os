@@ -1,4 +1,4 @@
-import { accessInputSchema, AccessScopeRequirements } from "../shared/AccessContracts.ts";
+import { accessInputSchema, AccessScopeRequirements, PersonalScopeRequirements } from "../shared/AccessContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessRepository } from "../infrastructure/AccessRepository.ts";
 
@@ -16,7 +16,7 @@ export class AccessService {
 
     async create(value: unknown) {
         const input = accessInputSchema.parse(value);
-        if (!AccessScopeRequirements.isValid(input.scopes)) {
+        if (input.grants.some(grant => !AccessScopeRequirements.isValid(grant.scopes)) || !PersonalScopeRequirements.isValid(input.personalScopes)) {
             throw new RangeError("Required access scopes are missing");
         }
 
@@ -33,7 +33,7 @@ export class AccessService {
 
     async authorize(request: Request) {
         const info = await this.identify(request.headers.get("Authorization"));
-        return info !== null && AccessPolicy.allows(request, info.spaceId, info.scopes) ? info : null;
+        return info === null ? null : AccessPolicy.authorize(request, info);
     }
 
     async identify(header: string | null) {

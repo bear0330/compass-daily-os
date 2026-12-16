@@ -294,10 +294,9 @@ export class SettingsPage {
         await this.open("外部助理");
 
         await this.page.locator("#assistant-name").fill(name);
-        await this.page.locator("#assistant-space").selectOption({ label: space });
-
-        for (const permission of permissions) {
-            await this.page.getByLabel(permission, { exact: true }).check();
+        const group = this.page.getByRole("group", { name: space, exact: true });
+        for (const permission of ["正式規劃與目標", "執行記錄、指標及達成情況", "每日核心安排、檢查點及恢復點", ...permissions]) {
+            await group.getByLabel(permission, { exact: true }).check();
         }
 
         await this.page.getByRole("button", { name: "建立憑證", exact: true }).click();

@@ -1,6 +1,6 @@
-import type { AccessTokenInfo, AccessScope, AccessInput } from "../shared/AccessContracts.ts";
+import type { AccessTokenInfo, AccessScope, AccessInput, SpaceGrant, PersonalScope } from "../shared/AccessContracts.ts";
 
-type TokenRow = Omit<AccessTokenInfo, "scopes"> & { scopes: string };
+type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string };
 
 export class AccessRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -9,10 +9,11 @@ export class AccessRepository {
         return this.storage.sql;
     }
 
-    private static readonly columns = "id,space_id AS spaceId,name,scopes,created_at AS createdAt,expires_at AS expiresAt,revoked_at AS revokedAt";
+    private static readonly columns = "id,space_id AS spaceId,name,scopes,grants,personal_scopes AS personalScopes,created_at AS createdAt,expires_at AS expiresAt,revoked_at AS revokedAt";
 
     private hydrate(row: TokenRow): AccessTokenInfo {
-        return { ...row, scopes: JSON.parse(row.scopes) as AccessScope[] };
+        const { spaceId, scopes, grants, personalScopes, ...info } = row;
+        return { ...info, legacy: grants === null, grants: grants === null ? [{ spaceId, scopes: JSON.parse(scopes) as AccessScope[] }] : JSON.parse(grants) as SpaceGrant[], personalScopes: JSON.parse(personalScopes) as PersonalScope[] };
     }
 
     list() {
@@ -20,7 +21,18 @@ export class AccessRepository {
     }
 
     create(input: AccessInput, digest: string, createdAt: string, expiresAt: string) {
-        const row = this.sql.exec<TokenRow>("INSERT INTO access_token(space_id,name,digest,scopes,created_at,expires_at) VALUES (?,?,?,?,?,?) RETURNING " + AccessRepository.columns, input.spaceId, input.name, digest, JSON.stringify([...new Set(input.scopes)]), createdAt, expiresAt).one();
+        const grants = input.grants.map(grant => ({ ...grant, scopes: [...new Set(grant.scopes)] }));
+        for (const grant of grants) {
+            if (!this.sql.exec("SELECT id FROM space WHERE id=?", grant.spaceId).toArray().length) {
+                throw new RangeError("Space not found");
+            }
+        }
+
+        // The historical space_id foreign key is retained for existing checkpoint references.
+        // It is not used as an authorization grant for newly issued credentials.
+        const anchor = grants[0]?.spaceId ?? this.sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id LIMIT 1").one().id;
+        const row = this.sql.exec<TokenRow>("INSERT INTO access_token(space_id,name,digest,scopes,grants,personal_scopes,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?) RETURNING " + AccessRepository.columns, anchor, input.name, digest, "[]", JSON.stringify(grants), JSON.stringify([...new Set(input.personalScopes)]), createdAt, expiresAt).one();
+
         return this.hydrate(row);
     }
 
@@ -34,6 +46,7 @@ export class AccessRepository {
         if (!row) {
             throw new RangeError("Access token not found");
         }
+
         return this.hydrate(row);
     }
 }

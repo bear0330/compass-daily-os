@@ -42,12 +42,53 @@ export const accessScopeLabels = {
     [AccessScope.UpdateGoal]: "修改既有正式目標",
 };
 
-export const accessInputSchema = z.object({
-    name: z.string().trim().min(1).max(120),
+export enum PersonalScope {
+    TimeRead = 1,
+    TimeWrite = 2,
+    StatusRead = 3,
+    NotesRead = 4,
+    PDCARead = 5,
+    SuccessRead = 6,
+    FocusRead = 7,
+}
+
+export const personalScopeLabels = {
+    [PersonalScope.TimeRead]: "讀取統一時間表",
+    [PersonalScope.TimeWrite]: "安排統一時間表",
+    [PersonalScope.StatusRead]: "天氣、心情與健康狀態",
+    [PersonalScope.NotesRead]: "今日目標與自由筆記",
+    [PersonalScope.PDCARead]: "每日 PDCA",
+    [PersonalScope.SuccessRead]: "成功日記",
+    [PersonalScope.FocusRead]: "跨空間今日核心目標",
+};
+
+export class PersonalScopeRequirements {
+    static isValid(scopes: PersonalScope[]) {
+        return !scopes.includes(PersonalScope.TimeWrite) || scopes.includes(PersonalScope.TimeRead);
+    }
+}
+
+export const spaceGrantSchema = z.object({
     spaceId: z.number().int().positive(),
     scopes: z.array(z.enum(AccessScope)).min(1).max(Object.keys(accessScopeLabels).length),
+});
+export const accessGrantsSchema = z.object({
+    name: z.string().trim().min(1).max(120),
+    grants: z.array(spaceGrantSchema).max(100),
+    personalScopes: z.array(z.enum(PersonalScope)).max(Object.keys(personalScopeLabels).length),
+});
+export const accessInputSchema = accessGrantsSchema.extend({
     validDays: z.number().int().min(1).max(90),
+}).superRefine((input, context) => {
+    if (!input.grants.length && !input.personalScopes.length) {
+        context.addIssue({ code: "custom", message: "At least one grant is required" });
+    }
+    if (new Set(input.grants.map(grant => grant.spaceId)).size !== input.grants.length) {
+        context.addIssue({ code: "custom", message: "Each space can be granted only once" });
+    }
 });
 export type AccessInput = z.infer<typeof accessInputSchema>;
-export type AccessTokenInfo = Omit<AccessInput, "validDays"> & { id: number; createdAt: string; expiresAt: string; revokedAt: string | null };
+export type SpaceGrant = z.infer<typeof spaceGrantSchema>;
+export type AccessTokenInfo = z.infer<typeof accessGrantsSchema> & { id: number; createdAt: string; expiresAt: string; revokedAt: string | null; legacy: boolean };
+export type AuthorizedAccess = AccessTokenInfo & { scopes: AccessScope[] };
 export type IssuedAccessToken = AccessTokenInfo & { token: string };

@@ -1,3 +1,4 @@
+import { PersonalAccessMigration } from "./infrastructure/PersonalAccessMigration.ts";
 import { PersonalDailyMigration } from "./infrastructure/PersonalDailyMigration.ts";
 import { PersonalTimeBlockMigration } from "./infrastructure/PersonalTimeBlockMigration.ts";
 import { PersonalDailyRepository } from "./infrastructure/PersonalDailyRepository.ts";
@@ -69,6 +70,7 @@ export class Workspace extends DurableObject<Env> {
         WorkAssessmentSeed.run(context.storage);
         PersonalDailyMigration.run(context.storage);
         PersonalTimeBlockMigration.run(context.storage);
+        PersonalAccessMigration.run(context.storage);
 
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));

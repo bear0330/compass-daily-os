@@ -1,4 +1,4 @@
-import { AccessScope, AccessScopeRequirements } from "../shared/AccessContracts.ts";
+import { AccessScope, AccessScopeRequirements, PersonalScope, type AccessTokenInfo, type AuthorizedAccess } from "../shared/AccessContracts.ts";
 
 export class AccessPolicy {
     private static readonly paths: Record<AccessScope, RegExp[]> = {
@@ -12,6 +12,42 @@ export class AccessPolicy {
         [AccessScope.PlanTime]: [],
         [AccessScope.UpdateGoal]: [],
     };
+
+    static authorize(request: Request, token: AccessTokenInfo): AuthorizedAccess | null {
+        const path = new URL(request.url).pathname;
+        const space = path.match(/^\/api\/v1\/spaces\/(\d+)\//);
+        if (space) {
+            const grant = token.grants.find(item => item.spaceId === Number(space[1]));
+            return grant && this.allows(request, grant.spaceId, grant.scopes) ? { ...token, scopes: grant.scopes } : null;
+        }
+
+        const has = (scope: PersonalScope) => token.personalScopes.includes(scope);
+        const scopes: AccessScope[] = [];
+        if (request.method === "GET") {
+            if (path === "/api/v1/personal/authorized-spaces") {
+                return { ...token, scopes };
+            }
+            if (/^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/.test(path) && has(PersonalScope.TimeRead)) {
+                return { ...token, scopes };
+            }
+            if (/^\/api\/v1\/personal\/daily-summary\/\d{4}-\d{2}-\d{2}$/.test(path) &&
+                [PersonalScope.StatusRead, PersonalScope.NotesRead, PersonalScope.PDCARead, PersonalScope.SuccessRead].some(has)) {
+                return { ...token, scopes };
+            }
+            if (/^\/api\/v1\/personal\/daily-focus\/\d{4}-\d{2}-\d{2}$/.test(path) && has(PersonalScope.FocusRead)) {
+                return { ...token, scopes };
+            }
+        }
+        if (request.method === "PUT" && this.isPersonalTimeWrite(path) && has(PersonalScope.TimeRead) && has(PersonalScope.TimeWrite)) {
+            return { ...token, scopes };
+        }
+
+        return null;
+    }
+
+    private static isPersonalTimeWrite(path: string) {
+        return /^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/.test(path);
+    }
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
         const prefix = "/api/v1/spaces/" + spaceId + "/";
@@ -46,7 +82,7 @@ export class AccessPolicy {
     }
 
     static isAssistantWrite(request: Request) {
-        return this.getWriteScope(request) !== undefined;
+        return this.getWriteScope(request) !== undefined || (request.method === "PUT" && this.isPersonalTimeWrite(new URL(request.url).pathname));
     }
 
     private static getWriteScope(request: Request) {
