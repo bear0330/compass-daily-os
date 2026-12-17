@@ -202,7 +202,7 @@ test("Explicit indefinite credentials survive future dates but remain revocable"
         PersonalAccessMigration.run(storage);
         const spaceId = sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id LIMIT 1").one().id;
         const repository = new AccessRepository(storage);
-        const input = { name: "Permanent assistant", grants: [{ spaceId, scopes: [AccessScope.Execution] }], personalScopes: [], validDays: null };
+        const input = { name: "Permanent assistant", fullAccess: false, grants: [{ spaceId, scopes: [AccessScope.Execution] }], personalScopes: [], validDays: null };
         const token = repository.create(input, "indefinite-test", "2026-12-16T00:00:00Z", null);
 
         assert.equal(token.expiresAt, null);

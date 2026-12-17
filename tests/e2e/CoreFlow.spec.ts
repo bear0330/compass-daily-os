@@ -310,6 +310,9 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     try {
         await pdcaAssistant.connect();
         expect(await pdcaAssistant.tools(), "Read-only PDCA grant excludes the writer").not.toContain("compass_update_personal_pdca");
+        const bearer = { Authorization: "Bearer " + pdcaToken, Origin: endpoint.origin };
+        const pdcaPath = "/api/v1/personal/daily-pdca/" + sharedDate;
+        expect((await request.put(pdcaPath, { headers: bearer, data: { expectedRevision: 0, changes: [{ phase: 3, content: "Unauthorized" }] } })).status(), "Read-only PDCA token cannot write directly").toBe(401);
 
         await settings.setFullAssistantAccess("PDCA assistant", true);
         expect(await pdcaAssistant.tools(), "Existing credential discovers newly granted tools").toContain("compass_update_personal_pdca");
@@ -321,7 +324,6 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const persisted = await (await page.request.get("/api/v1/personal/daily-entries/" + sharedDate)).json();
         expect(persisted.value.pdca, "Owner reads saved PDCA").toEqual(updated.pdca);
         expect(persisted.value.weather, "Unrelated personal fields remain unchanged").toBe("晴朗");
-        const bearer = { Authorization: "Bearer " + pdcaToken, Origin: endpoint.origin };
         expect((await request.get("/api/v1/access-tokens", { headers: bearer })).status(), "Full access cannot manage credentials").toBe(401);
 
         await settings.setFullAssistantAccess("PDCA assistant", false);
@@ -418,8 +420,22 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
 
     await new ReviewPage(page).verifySharedAndSpaceReviews(switcher);
 
+    const fullToken = await settings.issueMultiSpaceToken("Trusted full assistant", [], [], true, true);
+    const fullAssistant = new RemoteMCPClient(endpoint, fullToken);
     const extraSpaces = ["Learning and research", "Long-term creative projects"];
-    for (const name of extraSpaces) {
+    try {
+        await fullAssistant.connect();
+        expect(await fullAssistant.tools(), "New full-access token exposes PDCA writes").toContain("compass_update_personal_pdca");
+        expect((await fullAssistant.call("compass_spaces")).map((space: { name: string }) => space.name), "Future spaces do not exist yet").not.toContain(extraSpaces[0]);
+
+        await settings.createSpace(extraSpaces[0]);
+        expect((await fullAssistant.call("compass_spaces")).map((space: { name: string }) => space.name), "Existing full token sees a newly created space").toContain(extraSpaces[0]);
+        await settings.open("外部助理");
+        await settings.revokeAssistantToken("Trusted full assistant");
+    } finally {
+        await fullAssistant.close();
+    }
+    for (const name of extraSpaces.slice(1)) {
         await settings.createSpace(name);
     }
     await planning.returnToday();

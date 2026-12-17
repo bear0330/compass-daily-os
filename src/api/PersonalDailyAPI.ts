@@ -2,7 +2,7 @@ import { z } from "zod";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIQueries } from "./APIQueries.ts";
 import { APIResponses } from "./APIResponses.ts";
-import { personalDailyStateSchema, personalDailyUpdateSchema } from "../shared/PersonalDailyContracts.ts";
+import { personalDailyStateSchema, personalDailyUpdateSchema, personalPDCAUpdateSchema, personalPDCAResultSchema } from "../shared/PersonalDailyContracts.ts";
 import { personalTimeBlockInputSchema, personalTimeBlockSchema, personalTimePlanSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
 import { dailyComparisonSchema } from "../shared/DailyComparisonContracts.ts";
 import type { PersonalDailyService } from "../application/PersonalDailyService.ts";
@@ -26,7 +26,7 @@ export class PersonalDailyAPI {
         });
         routes.get(root + "/time-plan/:date", { summary: "Read the unified plan with unauthorized blocks redacted", response: personalTimePlanSchema }, context => context.json(timeBlocks.readPersonalPlan(context.req.param("date"), context.get("assistantToken"))));
         routes.put(root + "/time-plan/:date", { summary: "Atomically update authorized time blocks", body: personalTimePlanUpdateSchema, response: personalTimePlanSchema }, async context => context.json(timeBlocks.updatePersonalPlan(context.req.param("date"), await context.req.json(), context.get("assistantToken"))));
-        routes.get(root + "/daily-summary/:date", { summary: "Read explicitly authorized shared daily fields", response: z.object({ date: z.iso.date(), value: z.record(z.string(), z.unknown()), unresolvedFields: z.array(z.string()) }) }, context => {
+        routes.get(root + "/daily-summary/:date", { summary: "Read explicitly authorized shared daily fields", response: z.object({ date: z.iso.date(), revision: z.number().int().nonnegative().optional(), value: z.record(z.string(), z.unknown()), unresolvedFields: z.array(z.string()) }) }, context => {
             const token = context.get("assistantToken");
             const state = daily.read(context.req.param("date"));
             const permissions: [PersonalScope, PersonalDailyField[]][] = [
@@ -37,8 +37,9 @@ export class PersonalDailyAPI {
             ];
             const allowed = permissions.filter(([scope]) => !token || token.personalScopes.includes(scope)).flatMap(([, fields]) => fields);
 
-            return context.json({ date: state.date, value: Object.fromEntries(allowed.map(field => [field, state.value[field]])), unresolvedFields: state.conflictFields.filter(field => allowed.includes(field)) });
+            return context.json({ date: state.date, ...(allowed.includes("pdca") ? { revision: state.revision } : {}), value: Object.fromEntries(allowed.map(field => [field, state.value[field]])), unresolvedFields: state.conflictFields.filter(field => allowed.includes(field)) });
         });
+        routes.put(root + "/daily-pdca/:date", { summary: "Update selected shared daily PDCA phases", body: personalPDCAUpdateSchema, response: personalPDCAResultSchema }, async context => context.json(daily.updatePDCA(context.req.param("date"), await context.req.json())));
         routes.get(root + "/daily-focus/:date", { summary: "Read authorized active focus across spaces", response: z.object({ active: z.array(z.object({ spaceId: APIResponses.id, state: APIResponses.focusState })), hasPrivateFocus: z.boolean(), needsResolution: z.boolean() }) }, context => {
             const token = context.get("assistantToken");
             const states = planning.listSpaces().map(space => ({ spaceId: space.id, state: focus.read(space.id, context.req.param("date")) })).filter(item => item.state.focus !== null);

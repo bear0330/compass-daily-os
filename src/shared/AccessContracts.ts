@@ -53,6 +53,7 @@ export enum PersonalScope {
     PDCARead = 5,
     SuccessRead = 6,
     FocusRead = 7,
+    PDCAWrite = 8,
 }
 
 export const personalScopeLabels = {
@@ -63,11 +64,13 @@ export const personalScopeLabels = {
     [PersonalScope.PDCARead]: "每日 PDCA",
     [PersonalScope.SuccessRead]: "成功日記",
     [PersonalScope.FocusRead]: "跨空間今日核心目標",
+    [PersonalScope.PDCAWrite]: "新增及修改每日 PDCA",
 };
 
 export class PersonalScopeRequirements {
     static isValid(scopes: PersonalScope[]) {
-        return !scopes.includes(PersonalScope.TimeWrite) || scopes.includes(PersonalScope.TimeRead);
+        return (!scopes.includes(PersonalScope.TimeWrite) || scopes.includes(PersonalScope.TimeRead)) &&
+            (!scopes.includes(PersonalScope.PDCAWrite) || scopes.includes(PersonalScope.PDCARead));
     }
 }
 
@@ -77,6 +80,7 @@ export const spaceGrantSchema = z.object({
 });
 export const accessGrantsSchema = z.object({
     name: z.string().trim().min(1).max(120),
+    fullAccess: z.boolean().default(false),
     grants: z.array(spaceGrantSchema).max(100),
     personalScopes: z.array(z.enum(PersonalScope)).max(Object.keys(personalScopeLabels).length),
 });
@@ -84,13 +88,14 @@ export const DEFAULT_ACCESS_DAYS = 60;
 export const accessInputSchema = accessGrantsSchema.extend({
     validDays: z.number().int().min(1).max(90).nullable().default(DEFAULT_ACCESS_DAYS),
 }).superRefine((input, context) => {
-    if (!input.grants.length && !input.personalScopes.length) {
+    if (!input.fullAccess && !input.grants.length && !input.personalScopes.length) {
         context.addIssue({ code: "custom", message: "At least one grant is required" });
     }
     if (new Set(input.grants.map(grant => grant.spaceId)).size !== input.grants.length) {
         context.addIssue({ code: "custom", message: "Each space can be granted only once" });
     }
 });
+export const fullAccessUpdateSchema = z.strictObject({ fullAccess: z.boolean() });
 export type AccessInput = z.infer<typeof accessInputSchema>;
 export type SpaceGrant = z.infer<typeof spaceGrantSchema>;
 export type AccessTokenInfo = z.infer<typeof accessGrantsSchema> & { id: number; createdAt: string; expiresAt: string | null; revokedAt: string | null; legacy: boolean };

@@ -600,7 +600,7 @@ export class SettingsPage {
         return this.issueMultiSpaceToken(name, [{ space, permissions: ["正式規劃與目標", "執行記錄、指標及達成情況", "每日核心安排、檢查點及恢復點", ...permissions] }]);
     }
 
-    async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = [], unlimited = false) {
+    async issueMultiSpaceToken(name: string, grants: { space: string; permissions: string[] }[], personalPermissions: string[] = [], unlimited = false, fullAccess = false) {
         await this.open("外部助理");
         await this.page.locator("#assistant-name").fill(name);
 
@@ -613,6 +613,10 @@ export class SettingsPage {
         const personal = this.page.getByRole("group", { name: "個人共用權限" });
         for (const permission of personalPermissions) {
             await personal.getByLabel(permission, { exact: true }).check();
+        }
+
+        if (fullAccess) {
+            await this.page.locator("#assistant-full-access").check();
         }
 
         await expect(this.page.getByLabel("有效天數（1–90）")).toHaveValue("60");
@@ -639,8 +643,11 @@ export class SettingsPage {
     async setFullAssistantAccess(name: string, enabled: boolean) {
         const card = this.page.locator(".goal-card").filter({ hasText: name });
         const toggle = card.getByRole("checkbox", { name: "全部助理權限（含未來新增）", exact: true });
-        this.page.once("dialog", dialog => dialog.accept());
-        await toggle.setChecked(enabled);
+        if (enabled) {
+            this.page.once("dialog", dialog => dialog.accept());
+        }
+
+        await toggle.click();
         await expect(toggle, "Owner updates access mode without replacing the credential").toBeChecked({ checked: enabled });
     }
 

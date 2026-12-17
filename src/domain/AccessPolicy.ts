@@ -45,7 +45,15 @@ export class AccessPolicy {
             return { ...token, scopes };
         }
 
+        if (request.method === "PUT" && this.isPersonalPDCAWrite(path) && has(PersonalScope.PDCARead) && has(PersonalScope.PDCAWrite)) {
+            return { ...token, scopes };
+        }
+
         return null;
+    }
+
+    private static isPersonalPDCAWrite(path: string) {
+        return /^\/api\/v1\/personal\/daily-pdca\/\d{4}-\d{2}-\d{2}$/.test(path);
     }
 
     private static isPersonalTimeWrite(path: string) {
@@ -85,7 +93,8 @@ export class AccessPolicy {
     }
 
     static isAssistantWrite(request: Request) {
-        return this.getWriteScope(request) !== undefined || (request.method === "PUT" && this.isPersonalTimeWrite(new URL(request.url).pathname));
+        const path = new URL(request.url).pathname;
+        return this.getWriteScope(request) !== undefined || (request.method === "PUT" && (this.isPersonalTimeWrite(path) || this.isPersonalPDCAWrite(path)));
     }
 
     private static getWriteScope(request: Request) {
