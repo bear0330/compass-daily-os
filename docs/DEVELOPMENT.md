@@ -24,7 +24,7 @@ flowchart TD
 
 不貳過：已知 Bug 在修改正式程式前建立回歸測試，確認因報告的原因失敗（Red），修正原因後重跑同一測試（Green），保留該測試與 Red/Green 證據於 PR。每次重構重新執行受影響測試及核心流程。Rule 20 最後檢查依原文執行，獨立確認只改變排版並重跑驗證。
 
-Pull Request（PR）是提交程式變更供審查的 GitHub 機制。合併前確認最新提交的必要驗收結果；資料遷移與正式發布關卡見 [DEPLOYMENT.md](DEPLOYMENT.md)。
+Pull Request（PR）是提交程式變更供審查的 GitHub 機制。本專案採單人開發模式，實作者確認最新提交的必要驗收結果後直接合併及部署。資料遷移與正式發布關卡見 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ## 測試架構
 

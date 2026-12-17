@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+export function Modal({ title, children, onClose, wide = false, initialFocusId }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; initialFocusId?: string }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -10,6 +10,10 @@ export function Modal({ title, children, onClose, wide = false }: { title: strin
         const opener = document.activeElement;
 
         element?.showModal();
+        const initialFocus = initialFocusId ? document.getElementById(initialFocusId) : null;
+        if (initialFocus && element?.contains(initialFocus)) {
+            initialFocus.focus({ preventScroll: true });
+        }
 
         return () => {
             element?.close();
