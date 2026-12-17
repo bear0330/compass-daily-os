@@ -4,34 +4,39 @@ Compass Daily OS 的資料庫保存日記、九宮格、目標、指標、執行
 
 ## 核心關係
 
+資料以個人日期與管理空間兩個層級組織。個人共用日記、統一時間表及整體回顧有各自的資料來源；空間保存目標、羅盤及實際執行。目標 ID 表示長期存在的目標，規劃版本保存當時的目標內容。執行事件與量測以穩定 ID 引用目標，讓規劃更新後仍能查閱歷史成果。
+
 ```mermaid
-erDiagram
-  space ||--o{ compass : owns
-  space ||--o{ daily_entry : owns
-  compass ||--o{ compass_item : contains
-  dimension ||--o{ compass_item : selects
-  compass_item ||--o{ compass_entry : categorizes
-  daily_entry ||--o{ compass_entry : contains
-  daily_entry ||--o{ success_entry : contains
-  daily_entry ||--o{ pdca_entry : contains
-  daily_entry o|--o{ action_item : groups
-  daily_entry ||--o{ daily_entry_objective : links
-  objective ||--o{ daily_entry_objective : links
-  compass_entry ||--o{ compass_entry_objective : links
-  objective ||--o{ compass_entry_objective : links
+flowchart TD
+    P[個人工作日] --> PD[personal_daily：共用每日資料]
+    P --> TB[time_block：統一時間表]
+    P --> PR[personal_period_review：整體回顧]
+    S[space：管理空間] --> D[dimension：面向]
+    D --> CI[compass_item：羅盤面向與格位]
+    S --> DE[daily_entry：空間筆記]
+    DE --> CE[compass_entry：各格記錄]
+    CI --> CE
+    S --> O[objective：穩定目標 ID]
+    O --> OS[objective_state：規劃快照]
+    S --> ER[execution_record：行動與事實]
+    ER --> ML[metric_log：實測值]
+    ER -->|execution_objective| O
+    ER -->|compass_execution| CE
+    TB -. 可選來源 .-> O
+    TB -. 可選來源 .-> ER
 ```
 
-上圖聚焦每日記錄；目標規劃及執行彙總分別見[目標規劃資料模型](#目標規劃資料模型)與[執行記錄資料模型](#執行記錄資料模型)。
+圖為邏輯關係總覽，精確外鍵、索引及欄位由 [src/infrastructure](../src/infrastructure) 的 migration 與 repository 維護。規劃及執行的完整關係見下方各資料模型。
 
 ## 資料表慣例
 
-採用類似 Django model 的獨立整數 ID 設計，並明確指定本專案的單數 snake_case 表名。
+每筆資料使用穩定整數 ID（識別碼），便於跨時間、版本及資料關聯。採單數 snake_case（小寫、底線分隔）表名及欄位名。
 
 - 每張應用程式管理的表（包含關聯表及 migration 紀錄表）都有自己的 `id INTEGER PRIMARY KEY AUTOINCREMENT`。
 - 表名與欄位名稱使用 snake_case；表名為單數，例如 `daily_entry`、`metric_log`。
-- Foreign key（外鍵）欄位採 <entity>_id，例如 objective_id，建立參照完整性及查詢索引。
+- Foreign key（外鍵）欄位採 `<entity>_id`，例如 objective_id，建立參照完整性及查詢索引。
 - 關聯表使用獨立 ID，另以 UNIQUE 約束組合避免重複關聯；自然鍵同樣作為唯一約束，而非主鍵。
-- 日期為業務時區的 YYYY-MM-DD；時間戳記採 UTC ISO 8601。週期使用明確開始日與不含結束日的區間。
+- 日期為 Asia/Taipei 業務日期（YYYY-MM-DD）；時間戳記採 UTC ISO 8601。各查詢的日期範圍與是否包含結束日依實際 API 契約，週期回顧的邊界見 [PERIOD_REVIEW.md](PERIOD_REVIEW.md)。
 - 使用參數化 SQL、明確資料驗證、交易及 migration。Migration 是依版本演進資料結構與資料的可重複執行流程。
 
 ## 邏輯資料表
@@ -59,13 +64,20 @@ erDiagram
 
 ## 個人每日資料與遷移
 
-personal_daily 是目前個人每日狀態的唯一寫入來源。共用日記儲存帶 expectedRevision，並可同交易提交各空間的原值與新筆記／羅盤文字；衝突拒絕整批寫入。原空間每日紀錄的讀取保留給既有助理及空間匯出，不代表目前共用狀態；整份空間日記的舊寫入入口退役。
+`personal_daily` 以日期唯一識別共用每日資料。儲存時比對 expectedRevision，可在同一交易內提交各空間的新筆記及羅盤文字；衝突拒絕整批寫入。`daily_entry` 保存空間筆記及各格記錄；`personal_daily_source` 保存原始來源與快照。助理依獨立授權讀取共用或空間資料，見 [API_ACCESS.md](API_ACCESS.md)。
 
-migration 17 將每個日期的舊空間資料匯入個人紀錄：完全一致的欄位自動合併，不同值標記待整理，原快照及來源保留。由擁有者逐欄選擇起始值、編輯並明確儲存後解除衝突，快照不刪除。migration 18 讓 time_block.space_id 可為 null，保留已存在的區塊 ID 及來源；原重疊行程不去重。migration 19 增加個別空間授權與個人共用授權，舊憑證只保有既有範圍。migration 20 增加個人整體回顧表。各 migration 使用版本記錄與 SQLite 交易，重啟不重複匯入。正式切換前的回復方案見 [DEPLOYMENT.md](DEPLOYMENT.md)。
+資料升級（migration）按版本與交易執行，由 `schema_migration` 記錄，確保重啟安全。遷移既有正式資料須維持以下不變量：
+
+- 同日共用欄位的相同值可合併；不同值保留來源及快照，標記待整理，由擁有者明確選擇並儲存。
+- 時間區塊保留 ID、來源及原有重疊安排。重建 SQLite 自增表須保留已配置 ID 的最高序號（包括已刪除 ID），防止歷史引用指向新資料。
+- 既有憑證的有效授權範圍保持不變；新權限由擁有者授予。
+- 資料升級與正式版本切換遵循 [部署回復關卡](DEPLOYMENT.md#資料遷移與回復)。
+
+實際遷移順序由 [Workspace 建構入口](../src/index.ts) 維護；核心遷移測試見 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
 
 ## 目標規劃資料模型
 
-產品行為、時間集合的邊界與升版時機由 [GOAL_PLANNING.md](GOAL_PLANNING.md) 維護。此處定義邏輯資料結構，實體 schema、索引及 migration 在實作時確立。
+產品行為、時間集合的邊界與升版時機由 [GOAL_PLANNING.md](GOAL_PLANNING.md) 維護。此處定義邏輯資料結構，精確欄位、索引及約束由 migration 程式維護。
 
 ```mermaid
 erDiagram
@@ -111,7 +123,7 @@ erDiagram
 
 ## 初始化
 
-首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，主要面向及九宮格位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。標籤初始值依 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。正式 seed 由單一初始化模組管理，UI 從資料庫讀取設定。
+首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，主要面向及九宮格位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。標籤初始值依 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。通用初始值由 [Seed.ts](../src/infrastructure/Seed.ts)、各資料遷移及 [WorkAssessmentSeed.ts](../src/infrastructure/WorkAssessmentSeed.ts) 定義，UI 從資料庫讀取設定。
 
 使用唯一 migration/seed 版本保證重複啟動安全；使用者重新命名、調整格位及封存的設定必須持續保留。目標、正式版本、草稿、指標、日記、執行紀錄和回顧從空集合開始。正式資料從私人工作空間建立。
 
@@ -139,7 +151,7 @@ erDiagram
 | --- | --- |
 | execution_schedule | objective_state_id（唯一）、重複規則、適用起迄日期、選填星期及指定日期設定；隨所屬規劃狀態保存 |
 | target | objective_state_id、選填 metric_id、來源類型、評估期間類型及選填日期範圍、彙總方法、比較方式、選填目標值或範圍；隨所屬規劃狀態保存 |
-| execution_record | space_id、選填 daily_entry_id、實際日期、選填執行時間、記錄時間、更新時間、標題、內容、選填完成狀態 |
+| execution_record | space_id、實際日期、標題、內容、完成狀態、checklist（待辦標記）、daily_objective_id（選填正式日目標）、human_effort_minutes（選填實際人類投入）、記錄與更新時間；精確欄位見 migration |
 | execution_objective | execution_record_id、objective_id；組合唯一 |
 | metric | space_id、名稱、量測單位、有效狀態 |
 | metric_log | execution_record_id、metric_id、數值、選填說明；每個實測值獨立 ID，日期沿用來源執行記錄 |
@@ -221,7 +233,7 @@ erDiagram
 | personal_period_review | period、start_date、end_date、reflection、improvement、updated_at；週期與起日唯一 |
 | access_token | name、digest（唯一 SHA-256 雜湊）、grants（空間 ID 與權限集合）、personal_scopes、created_at、expires_at、revoked_at；舊 space_id/scopes 供遷移前憑證與歷史關聯 |
 
-回顧的文字獨立儲存，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 計算。機器憑證的權限與有效性規則見 [API_ACCESS.md](API_ACCESS.md)。兩表使用獨立自動遞增 ID；匯出資料排除憑證及認證表。
+回顧的文字獨立儲存，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 計算。機器憑證的權限與有效性規則見 [API_ACCESS.md](API_ACCESS.md)。各表使用獨立自動遞增 ID；匯出規格見 [PERIOD_REVIEW.md](PERIOD_REVIEW.md)。
 
 工作狀態表 `objective_work_state` 保存 objective_id、status、note、created_at，以每次狀態變更的獨立自動遞增 ID 保留歷史。現行狀態取同一目標最新一筆；業務語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。
 

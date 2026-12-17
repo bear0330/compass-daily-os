@@ -4,6 +4,20 @@ Compass Daily OS 將個人每日記錄、人生與企業方向、目標管理、
 
 ## 管理層級
 
+空間（Space）代表一個管理領域，例如個人或企業；面向（Dimension）是該領域的分類，例如健康或使命。方向羅盤（Compass）是主要九個面向組成的九宮格，方便每天檢視方向及記錄行動。PDCA 是 Plan（計畫）、Do（執行）、Check（檢核）、Act（改善）的持續改善循環。
+
+```mermaid
+flowchart TD
+    P[個人工作台] --> D[共用每日資料：日記、狀態、PDCA]
+    P --> T[統一時間表與全日核心目標]
+    P --> S[各管理空間]
+    S --> C[面向、方向羅盤]
+    S --> G[正式目標、標籤、指標]
+    S --> E[原始執行記錄]
+    D --> R[個人整體回顧]
+    E --> R
+```
+
 Compass 以人為中心，以空間區分管理領域，以時間整合所有事情。天氣、心情、飲水、運動、成功日記、今日目標與自由筆記、PDCA 是每日期唯一的個人紀錄；時間表與核心目標亦跨空間共用。各空間獨立管理九宮格及其筆記、空間目標與自由筆記、正式目標、面向、標籤、指標與原始執行紀錄。個人整體回顧彙整各空間，不複製原始事件；個別空間仍可獨立回顧。
 
 切換羅盤或目標規劃的空間不改變個人每日資料。頁面層級及區域設定見 [UI_THEMES.md](UI_THEMES.md)，每日時間資源見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)，來源與遷移規則見 [DATA_MODEL.md](DATA_MODEL.md)。
@@ -35,7 +49,7 @@ flowchart TD
 | 羅盤 Compass | 使用九宮格整理不同面向及核心問題 |
 | 今日狀態 | 記錄心情、天氣、飲水及運動勾選 |
 | 每日目標與 PDCA | 記錄計畫（Plan，假設與行程）、執行（Do，事實與落差）、檢核（Check，覺察）及改善（Act，行動） |
-| 成功日記 | 在 PDCA 後以文字回顧值得肯定的事情；不再提供成功點數輸入，既有歷史資料保留 |
+| 成功日記 | 在 PDCA 後以文字回顧值得肯定的事情 |
 | 目標規劃 | 在各空間整理無時程、年、月、週、日目標與正式版本；詳見 [GOAL_PLANNING.md](GOAL_PLANNING.md) |
 | 執行記錄與達成追蹤 | 自由記錄、選取目標、完成狀態、量測、頻率及週期彙總；詳見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) |
 | 每日執行控制 | 核心目標、時間預算、檢查時刻、回報及恢復點；詳見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) |
@@ -69,12 +83,13 @@ ERRC 是改善行動的四個思考方向：Eliminate（消除）、Reduce（降
 
 使用者可以直接撰寫日記與行動，也可先建立目標或指標。日記、九宮格思考、行動、目標及指標均有各自的生命週期。目標規劃的內部關聯由 [GOAL_PLANNING.md](GOAL_PLANNING.md) 定義。日常記錄與目標的關聯及達成評估由 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) 定義。
 
-## 交付範圍
+## 產品設計原則
 
-1. 私人登入、初始化、今日工作台、羅盤與成功日記、PDCA、共同 API。
-2. [目標規劃框架](GOAL_PLANNING.md) 與 [自訂欄位集合](CUSTOM_FIELDS.md)：日期看板、父子目標、標籤、草稿及正式版本。
-3. [執行記錄與目標達成](EXECUTION_TRACKING.md) 及 [每日執行控制](EXECUTION_CONTROL.md)：實際記錄、彙總、九宮格、每日核心目標與檢查流程。
-4. [週期回顧與私人資料匯出](PERIOD_REVIEW.md)。
-5. [介入策略](INTERVENTION_POLICY.md)：透過獨立助理整合與 MCP 使用已完成的 HTTP API，可另行開發。
+- 漸進式結構：自由記錄、正式目標與指標各有獨立生命週期，關聯由使用者依需求建立。
+- 可配置的管理方法：面向、標籤、指標及自訂欄位由資料定義。初始化範本讓空白工作台立即可用，使用者可自行調整。
+- 以時間及成果管理工作：日期看板安排目標，時間表分配資源，實際記錄支持達成評估及回顧。
+- 一筆事實多處使用：九宮格、目標及回顧引用同一執行記錄，由共用服務計算衍生結果。
+- 低摩擦輸入：網頁提供一般文字輸入，可搭配裝置或外部語音輸入工具。
+- 外部助理依授權使用通用功能，介入流程及設備控制責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
-每階段完成實際可使用的操作流程。分層與 API 見 [ARCHITECTURE.md](ARCHITECTURE.md)，測試及驗收見 [DEVELOPMENT.md](DEVELOPMENT.md)。
+技術實現見 [ARCHITECTURE.md](ARCHITECTURE.md)，資料設計見 [DATA_MODEL.md](DATA_MODEL.md)。

@@ -1,17 +1,10 @@
-# 個人共用資料改版驗收
+# 跨空間整合驗收
 
-產品層級、介面、資料及授權的定案規格已移入 [PRODUCT.md](PRODUCT.md)、[UI_THEMES.md](UI_THEMES.md)、[DATA_MODEL.md](DATA_MODEL.md)、[API_ACCESS.md](API_ACCESS.md) 與 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。本文件只保留跨模組上線驗收清單。
-
-## 正式遷移關卡
-
-- 確認隔離資料庫測試涵蓋不同舊每日值、跨空間重疊行程、ID 保留、重啟及舊憑證不擴權。
-- 合併前確認正式 Durable Object 的可回復備份／PITR 時點。若未取得可用回復方案，不合併觸發正式遷移。
-- 部署前後檢查匿名 API/MCP、OpenAPI 契約與遷移錯誤。正式環境只由擁有者確認真實資料，不以測試憑證或測試行程污染資料庫。
-- 資料庫回復與 Worker 版本回復須協調；回復到舊時點可能捨棄其後寫入，不能把單獨回退程式當作完整資料回復。
+Compass Daily OS 以個人日期整合每日安排，並以空間管理各領域的資料。本文件以跨模組操作情境驗證 [產品規格](PRODUCT.md)、[資料模型](DATA_MODEL.md) 及 [助理授權](API_ACCESS.md) 的整合結果。正式資料遷移的回復與部署關卡見 [DEPLOYMENT.md](DEPLOYMENT.md#資料遷移與回復)。
 
 ## 使用情境與驗收
 
-依 CODE_PRINCIPLES.md、OO、DRY、SoC、Rule 20；驗證階段及 TESTING.md 適用方式依 [DEVELOPMENT.md](DEVELOPMENT.md)。以下是交付的驗收條件，實際結果以 GitHub Actions 與 PR 審查為準。
+測試流程及執行方式見 [DEVELOPMENT.md](DEVELOPMENT.md)，情境實作見 [CoreFlow.spec.ts](../tests/e2e/CoreFlow.spec.ts) 及 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
 
 | 情境 | 預期 |
 | --- | --- |
