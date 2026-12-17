@@ -4,6 +4,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { Migration } from "../src/infrastructure/Migration.ts";
 import { PlanningMigration } from "../src/infrastructure/PlanningMigration.ts";
 import { SpaceJournalMigration } from "../src/infrastructure/SpaceJournalMigration.ts";
+import { DirectGoalActionMigration } from "../src/infrastructure/DirectGoalActionMigration.ts";
 import { ExecutionMigration } from "../src/infrastructure/ExecutionMigration.ts";
 import { MetadataMigration } from "../src/infrastructure/MetadataMigration.ts";
 import { CompassDimensionMigration } from "../src/infrastructure/CompassDimensionMigration.ts";
@@ -209,6 +210,28 @@ test("Explicit indefinite credentials survive future dates but remain revocable"
         assert.deepEqual(repository.find("indefinite-test", "2099-01-01T00:00:00Z"), token);
         repository.revoke(token.id);
         assert.equal(repository.find("indefinite-test", "2099-01-01T00:00:00Z"), null);
+    } finally {
+        database.close();
+    }
+});
+
+test("Direct goal action upgrade preserves existing execution facts and stable IDs", () => {
+    const database = new MigrationDatabase();
+    const { storage, sql } = database;
+
+    try {
+        Migration.run(storage);
+        PlanningMigration.run(storage);
+        SpaceJournalMigration.run(storage);
+        ExecutionMigration.run(storage);
+        const space = sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id LIMIT 1").one();
+        const event = sql.exec<{ id: number }>("INSERT INTO execution_record(space_id,business_date,content,created_at) VALUES (?,?,?,?) RETURNING id", space.id, "2026-12-17", "Original result", "2026-12-17T00:00:00Z").one();
+
+        DirectGoalActionMigration.run(storage);
+        DirectGoalActionMigration.run(storage);
+
+        assert.deepEqual(sql.exec("SELECT id,content,direct_objective_id FROM execution_record WHERE id=?", event.id).one(), { id: event.id, content: "Original result", direct_objective_id: null });
+        assert.equal(sql.exec("PRAGMA foreign_key_check").toArray().length, 0);
     } finally {
         database.close();
     }

@@ -46,13 +46,15 @@ export class ExecutionRepository {
             const id = this.sql.exec<{ id: number }>("INSERT INTO compass_entry_objective(compass_entry_id,objective_id) VALUES (?,?) ON CONFLICT(compass_entry_id,objective_id) DO UPDATE SET objective_id=excluded.objective_id RETURNING id", entryId, input.objectiveId).one().id;
             const records = this.list(spaceId, input.date, input.date, goal.id);
             const direct = DirectGoalAction.find(records, goal.id);
-            const legacy = DirectGoalAction.legacyCandidates(records, goal, input.itemId);
+            const legacy = this.listCompassGoals(spaceId, input.date).filter(link => link.objectiveId === goal.id)
+                .flatMap(link => DirectGoalAction.legacyCandidates(records, goal, link.itemId));
+            const candidates = [...new Map(legacy.map(record => [record.id, record])).values()];
 
-            if (!direct && legacy.length > 1) {
+            if (!direct && candidates.length > 1) {
                 throw new RangeError("Multiple matching historical actions; resolve the existing records before creating a direct action");
             }
 
-            const action = direct ?? legacy[0] ?? this.saveRecord(spaceId, DirectGoalAction.input(goal, input.date, [input.itemId]));
+            const action = direct ?? candidates[0] ?? this.saveRecord(spaceId, DirectGoalAction.input(goal, input.date, [input.itemId]));
             if (!direct) {
                 this.sql.exec("UPDATE execution_record SET direct_objective_id=? WHERE id=?", goal.id, action.id);
             }

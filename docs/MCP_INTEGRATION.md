@@ -79,6 +79,8 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 
 助理應先讀統一時間表及相關授權空間目標，再安排時間。expected 必須原樣帶回最近一次 compass_personal_time_plan 的 blocks 和 busy。upserts 每項含 spaceId（自由共用行程為 null，且兩個關聯 ID 都為 null），其他欄位沿用下方時間區塊格式。省略的區塊不變。未授權來源只顯示占用時間，不得猜測名稱或修改；操作未授權區塊回傳 403，快照過期回傳 409。寫入需要共用時間寫入權限，另對有來源的行程檢查來源與目的空間的寫入權限。更完整的權限界線由 [API_ACCESS.md](API_ACCESS.md) 維護。
 
+九宮格選取正式目標時系統已建立當日預設行動；讀取 `compass_execution_records` 查找 `directObjectiveId` 與指定日期，直接透過既有更新工具補充實際分鐘及成果。參見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#4-記錄與目標的關聯)。
+
 ## 每日 PDCA 文字
 
 先以 compass_personal_daily_summary 讀取工作日的 pdca 與 revision，再呼叫 compass_update_personal_pdca，傳入 date、expectedRevision 及 changes（每項含 phase 與 content，階段 1=P、2=D、3=C、4=A）。指定階段的完整文字會被替換；追加時先合併原文，省略階段保留。回傳最新日期、revision 與 PDCA；遇到 409 重新讀取並確認，待整理來源由擁有者處理。授權與資料保護規則見 [API_ACCESS.md](API_ACCESS.md#個人共用資料)。

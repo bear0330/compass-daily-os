@@ -216,6 +216,16 @@ export class DailyPage {
 
         const updated = await this.page.request.put(root + "/execution-records/" + action.id, { headers, data: { ...action, title: "Renamed direct action", effortMinutes: 188 } });
         expect(updated.ok()).toBe(true);
+        const timePath = root + "/time-blocks/" + date;
+        const block = await this.page.request.post(timePath, { headers, data: { title, startMinute: 750, durationMinutes: 150, objectiveId: goal.id, executionId: null } });
+        expect(block.ok()).toBe(true);
+        const comparison = await (await this.page.request.get(root + "/daily-comparison/" + date)).json();
+        const group = comparison.groups.find((item: { evidence: { id: number }[] }) => item.evidence.some(event => event.id === action.id));
+        expect(group.actualMinutes).toBe(188);
+        expect(group.gapMinutes).toBe(38);
+        const savedBlock = await block.json();
+        expect((await this.page.request.delete(timePath + "/" + savedBlock.id, { headers })).ok()).toBe(true);
+
         await this.page.reload();
         await new SpaceSwitcherPage(this.page).select("企業");
         await expect(cell.locator(".compass-task-body").getByText("Renamed direct action", { exact: true })).toBeVisible();

@@ -29,7 +29,7 @@ export class GoalChoices {
     private static isCompleted(goal: GoalSnapshot, records: GoalCompletionEvidence[], date: string) {
         const latest = records.find(record => {
             if (record.directObjectiveId != null) {
-                return record.directObjectiveId === goal.id && (goal.scale === Scale.Day || !goal.schedule && !(goal.targets?.length)) &&
+                return record.directObjectiveId === goal.id && (goal.scale === Scale.Day || goal.schedule != null || !(goal.targets?.length)) &&
                     (!goal.schedule || record.date === date);
             }
 
