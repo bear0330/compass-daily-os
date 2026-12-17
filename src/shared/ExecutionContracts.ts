@@ -58,7 +58,7 @@ export const executionUpdateSchema = z.strictObject({
     changes: executionChangesSchema,
 });
 export type ExecutionUpdate = z.infer<typeof executionUpdateSchema>;
-export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean; checklist: boolean; dailyObjectiveId: number | null; work?: ActionWork | null; continuedFrom?: string | null };
+export type ExecutionRecord = ExecutionInput & { id: number; createdAt: string; effortMinutes: number | null; isCheckIn: boolean; checklist: boolean; dailyObjectiveId: number | null; directObjectiveId?: number | null; work?: ActionWork | null; continuedFrom?: string | null };
 export const compassGoalInputSchema = z.object({ date: z.iso.date(), itemId: id, objectiveId: id });
 export const compassExecutionSchema = z.object({ itemId: id, executionId: id });
 export type CompassGoal = z.infer<typeof compassGoalInputSchema> & { id: number };

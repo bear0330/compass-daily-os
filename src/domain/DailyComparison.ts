@@ -45,15 +45,19 @@ export class DailyComparisonEvaluator {
 
         for (const block of blocks) {
             const action = block.executionId === null ? undefined : byId.get(block.executionId);
-            const key = block.executionId !== null ? "action-" + block.executionId : block.objectiveId !== null ? "goal-" + block.objectiveId : "block-" + block.id;
+            const directGoal = action?.directObjectiveId ?? null;
+            const key = directGoal !== null ? "goal-" + directGoal : block.executionId !== null ? "action-" + block.executionId : block.objectiveId !== null ? "goal-" + block.objectiveId : "block-" + block.id;
             const group = groups.get(key);
             if (group) {
                 group.blocks.push(block);
+                if (directGoal !== null) {
+                    group.actionId = block.executionId;
+                }
                 continue;
             }
 
-            // An action's parent goal is broader than the action. Only its promoted daily goal is an exact additional source.
-            groups.set(key, { blocks: [block], evidence: [], actionId: block.executionId, objectiveId: block.executionId === null ? block.objectiveId : action?.dailyObjectiveId ?? null });
+            // A direct action is the day's execution of the goal; ordinary child actions retain their own groups.
+            groups.set(key, { blocks: [block], evidence: [], actionId: block.executionId, objectiveId: directGoal ?? (block.executionId === null ? block.objectiveId : action?.dailyObjectiveId ?? null) });
         }
         return [...groups.values()];
     }

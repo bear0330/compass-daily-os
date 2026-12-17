@@ -88,7 +88,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             {mode === "record" && <SearchableSelect label="選擇今日記錄"
                 options={records.filter(record => !record.compassItemIds.includes(itemId)).map(record => ({ value: record.id, label: record.title || record.content.slice(0, 60) || "記錄 #" + record.id }))}
                 value={recordId} onChange={setRecordId} disabled={busy} placeholder="搜尋今日記錄…"/>}
-            {mode === "action" && <p className="muted">儲存後直接在九宮格打勾。備註、數值與時間可稍後補充。</p>}
+            {mode !== "record" && <p className="muted">儲存後直接在九宮格打勾。選取正式目標會自動建立當日行動；備註、數值與時間可稍後補充。</p>}
             {error && <Notice error>{error}</Notice>}
             <div className="planning-actions"><button type="button" onClick={onClose}>取消</button><button type="button" className="primary" disabled={!valid} onClick={save}>{busy ? "儲存中…" : "新增"}</button></div>
         </fieldset>

@@ -3,6 +3,7 @@ import { ContinuationKind, type ActionWork, type ActionWorkInput, type Continuat
 import { WorkStatus } from "../shared/FocusContracts.ts";
 import { Completion, executionInputSchema, type ExecutionUpdate, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
+import { DirectGoalAction } from "../domain/DirectGoalAction.ts";
 import type { GoalCompletionEvidence } from "../domain/GoalChoices.ts";
 
 export class ExecutionRepository {
@@ -15,12 +16,6 @@ export class ExecutionRepository {
     private requireObjective(spaceId: number, objectiveId: number) {
         if (!this.sql.exec("SELECT id FROM objective WHERE id=? AND space_id=?", objectiveId, spaceId).toArray().length) {
             throw new RangeError("Objective not found in space");
-        }
-    }
-
-    private requirePublishedObjective(spaceId: number, objectiveId: number) {
-        if (!this.sql.exec("SELECT os.id FROM objective_state os JOIN plan_version v ON v.id=os.plan_version_id JOIN planning_set s ON s.id=v.planning_set_id WHERE os.objective_id=? AND s.space_id=? AND v.version=(SELECT MAX(v2.version) FROM plan_version v2 WHERE v2.planning_set_id=s.id)", objectiveId, spaceId).toArray().length) {
-            throw new RangeError("Select a published objective");
         }
     }
 
@@ -46,15 +41,38 @@ export class ExecutionRepository {
 
     linkCompassGoal(spaceId: number, input: Omit<CompassGoal, "id">) {
         return this.storage.transactionSync(() => {
-            this.requirePublishedObjective(spaceId, input.objectiveId);
+            const goal = this.readGoal(spaceId, input.objectiveId);
             const entryId = this.ensureCompassEntry(spaceId, input.date, input.itemId);
             const id = this.sql.exec<{ id: number }>("INSERT INTO compass_entry_objective(compass_entry_id,objective_id) VALUES (?,?) ON CONFLICT(compass_entry_id,objective_id) DO UPDATE SET objective_id=excluded.objective_id RETURNING id", entryId, input.objectiveId).one().id;
+            const records = this.list(spaceId, input.date, input.date, goal.id);
+            const direct = DirectGoalAction.find(records, goal.id);
+            const legacy = DirectGoalAction.legacyCandidates(records, goal, input.itemId);
+
+            if (!direct && legacy.length > 1) {
+                throw new RangeError("Multiple matching historical actions; resolve the existing records before creating a direct action");
+            }
+
+            const action = direct ?? legacy[0] ?? this.saveRecord(spaceId, DirectGoalAction.input(goal, input.date, [input.itemId]));
+            if (!direct) {
+                this.sql.exec("UPDATE execution_record SET direct_objective_id=? WHERE id=?", goal.id, action.id);
+            }
+
+            this.sql.exec("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?) ON CONFLICT(compass_entry_id,execution_record_id) DO NOTHING", entryId, action.id);
+
             return { ...input, id };
         });
     }
 
     unlinkCompassGoal(spaceId: number, id: number) {
-        this.sql.exec("DELETE FROM compass_entry_objective WHERE id=? AND compass_entry_id IN (SELECT c.id FROM compass_entry c JOIN daily_entry d ON d.id=c.daily_entry_id WHERE d.space_id=?)", id, spaceId);
+        this.storage.transactionSync(() => {
+            const link = this.sql.exec<{ entryId: number; objectiveId: number; date: string }>("SELECT g.compass_entry_id AS entryId,g.objective_id AS objectiveId,d.date FROM compass_entry_objective g JOIN compass_entry c ON c.id=g.compass_entry_id JOIN daily_entry d ON d.id=c.daily_entry_id WHERE g.id=? AND d.space_id=?", id, spaceId).toArray()[0];
+            if (!link) {
+                return;
+            }
+
+            this.sql.exec("DELETE FROM compass_execution WHERE compass_entry_id=? AND execution_record_id IN (SELECT id FROM execution_record WHERE space_id=? AND business_date=? AND direct_objective_id=?)", link.entryId, spaceId, link.date, link.objectiveId);
+            this.sql.exec("DELETE FROM compass_entry_objective WHERE id=?", id);
+        });
     }
 
     linkCompassExecution(spaceId: number, itemId: number, executionId: number) {
@@ -99,13 +117,13 @@ export class ExecutionRepository {
 
     list(spaceId: number, from: string, to: string, objectiveId?: number) {
         const rows = this.sql.exec<Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds" | "isCheckIn" | "checklist"> & { isCheckIn: number; checklist: number }>(
-            "SELECT e.id,e.business_date AS date,e.title,e.content,e.completion,e.checklist,e.daily_objective_id AS dailyObjectiveId,e.created_at AS createdAt,e.human_effort_minutes AS effortMinutes,EXISTS(SELECT 1 FROM check_in c WHERE c.execution_record_id=e.id) AS isCheckIn FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND (? IS NULL OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)) ORDER BY e.business_date,e.id", spaceId, from, to, objectiveId ?? null, objectiveId ?? null).toArray();
+            "SELECT e.id,e.business_date AS date,e.title,e.content,e.completion,e.checklist,e.daily_objective_id AS dailyObjectiveId,e.direct_objective_id AS directObjectiveId,e.created_at AS createdAt,e.human_effort_minutes AS effortMinutes,EXISTS(SELECT 1 FROM check_in c WHERE c.execution_record_id=e.id) AS isCheckIn FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND (? IS NULL OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)) ORDER BY e.business_date,e.id", spaceId, from, to, objectiveId ?? null, objectiveId ?? null).toArray();
         return rows.map(row => this.hydrate(row));
     }
 
     goalCompletionEvidence(spaceId: number, date: string) {
         return this.sql.exec<GoalCompletionEvidence>(
-            "SELECT x.objective_id AS objectiveId,e.business_date AS date,e.title,e.daily_objective_id AS dailyObjectiveId,e.completion FROM execution_record e JOIN execution_objective x ON x.execution_record_id=e.id WHERE e.space_id=? AND e.business_date<=? AND e.checklist=1 ORDER BY e.business_date DESC,e.id DESC", spaceId, date).toArray();
+            "SELECT x.objective_id AS objectiveId,e.business_date AS date,e.title,e.daily_objective_id AS dailyObjectiveId,e.direct_objective_id AS directObjectiveId,e.completion FROM execution_record e JOIN execution_objective x ON x.execution_record_id=e.id WHERE e.space_id=? AND e.business_date<=? AND e.checklist=1 ORDER BY e.business_date DESC,e.id DESC", spaceId, date).toArray();
     }
 
     save(spaceId: number, value: ExecutionInput, id?: number) {
@@ -131,10 +149,16 @@ export class ExecutionRepository {
     }
 
     private saveRecord(spaceId: number, value: ExecutionInput, id?: number) {
-        const linkedGoal = id === undefined ? undefined : this.sql.exec<{ goalId: number | null }>("SELECT daily_objective_id AS goalId FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0]?.goalId;
+        const existing = id === undefined ? undefined : this.sql.exec<{ goalId: number | null; directGoalId: number | null; date: string }>("SELECT daily_objective_id AS goalId,direct_objective_id AS directGoalId,business_date AS date FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0];
         const objectiveIds = new Set(value.objectiveIds);
-        if (linkedGoal != null) {
-            objectiveIds.add(linkedGoal);
+
+        if (existing?.directGoalId != null && (value.date !== existing.date || !value.checklist)) {
+            throw new RangeError("A direct daily action keeps its original date and checklist type");
+        }
+        for (const goalId of [existing?.goalId, existing?.directGoalId]) {
+            if (goalId != null) {
+                objectiveIds.add(goalId);
+            }
         }
         for (const objectiveId of objectiveIds) {
             this.requireObjective(spaceId, objectiveId);
@@ -206,7 +230,7 @@ export class ExecutionRepository {
 
         for (const goal of goals) {
             const related = records.filter(record => record.objectiveIds.includes(goal.id));
-            if (related.some(record => record.dailyObjectiveId === goal.id || record.checklist && record.title === goal.title || !record.checklist && record.completion === Completion.Done && record.objectiveIds.length === 1)) {
+            if (related.some(record => record.directObjectiveId === goal.id || record.dailyObjectiveId === goal.id || record.directObjectiveId == null && record.checklist && record.title === goal.title || !record.checklist && record.completion === Completion.Done && record.objectiveIds.length === 1)) {
                 continue;
             }
             candidates.push({ kind: ContinuationKind.Goal, sourceId: goal.id, title: goal.title, sourceDate,
@@ -227,12 +251,17 @@ export class ExecutionRepository {
             if (candidate.kind === ContinuationKind.Action && !source) {
                 throw new RangeError("Unfinished action not found");
             }
-            const record = this.saveRecord(spaceId, { date, title: candidate.title, content: "", checklist: true, completion: null, effortMinutes: null,
+            const directGoalId = source?.directObjectiveId ?? (candidate.kind === ContinuationKind.Goal ? candidate.sourceId : null);
+            const direct = directGoalId == null ? undefined : DirectGoalAction.find(this.list(spaceId, date, date, directGoalId), directGoalId);
+            const record = direct ?? this.saveRecord(spaceId, { date, title: candidate.kind === ContinuationKind.Goal ? ("執行" + candidate.title).slice(0, 120) : candidate.title, content: "", checklist: true, completion: null, effortMinutes: null,
                 objectiveIds: candidate.objectiveIds, measurements: [], compassItemIds: candidate.itemIds });
-            if (source?.dailyObjectiveId != null) {
+            if (directGoalId != null && !direct) {
+                this.sql.exec("UPDATE execution_record SET direct_objective_id=? WHERE id=?", directGoalId, record.id);
+            }
+            if (!direct && source?.dailyObjectiveId != null) {
                 this.sql.exec("UPDATE execution_record SET daily_objective_id=? WHERE id=?", source.dailyObjectiveId, record.id);
             }
-            if (candidate.work || candidate.previousContent) {
+            if (!direct && (candidate.work || candidate.previousContent)) {
                 const work = candidate.work;
                 this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", record.id,
                     work?.status === WorkStatus.Completed ? WorkStatus.Ready : work?.status ?? WorkStatus.Ready,
