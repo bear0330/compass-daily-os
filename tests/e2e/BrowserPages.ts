@@ -212,6 +212,68 @@ export class DailyPage {
         expect(new Set(backgrounds).size, "The palette is visible in the card surfaces").toBe(4);
 
         await this.verifyExpandedReflection();
+        if (await this.page.getByRole("button", { name: "個人", exact: true }).getAttribute("aria-pressed") === "true") {
+            await this.verifyMoodNoteAndGoalChoices();
+        }
+    }
+
+    private async verifyMoodNoteAndGoalChoices() {
+        const status = this.page.getByRole("group", { name: "心情", exact: true });
+        const note = status.getByRole("button", { name: "心情筆記", exact: true });
+        await note.click();
+        const editor = this.page.getByRole("dialog", { name: "心情筆記", exact: true });
+        const text = "今天心情低落，散步之後好了一點。";
+        await editor.getByRole("textbox").fill(text);
+        await editor.getByRole("button", { name: "完成編輯", exact: true }).click();
+        await expect(note).toBeFocused();
+        await this.page.locator("#save-daily").click();
+        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.page.reload();
+        await note.click();
+        await expect(editor.getByRole("textbox")).toHaveValue(text);
+        await editor.press("Escape");
+
+        const date = await this.page.locator("#entry-date").inputValue();
+        const spaces = await (await this.page.request.get("/api/v1/spaces")).json();
+        const space = spaces.find((item: { name: string }) => item.name === "個人");
+        const root = "/api/v1/spaces/" + space.id;
+        const headers = { Origin: new URL(this.page.url()).origin };
+        const labelResponse = await this.page.request.post(root + "/labels", { headers, data: { name: "Picker regression label", color: "#336699" } });
+        expect(labelResponse.ok()).toBe(true);
+        const label = await labelResponse.json();
+        const create = async (title: string) => {
+            const response = await this.page.request.post(root + "/daily-objectives", { headers, data: { title, date, dimensionId: null, parentId: null, labelIds: [label.id] } });
+            expect(response.ok()).toBe(true);
+            return response.json();
+        };
+
+        const removed = await create("Picker removed objective");
+        const completed = await create("Picker completed objective");
+        const active = await create("Picker active objective");
+        const work = await this.page.request.put(root + "/objectives/" + completed.id + "/work-state", { headers, data: { status: 6, note: "Finished" } });
+        expect(work.ok()).toBe(true);
+        const draft = await (await this.page.request.get(root + "/planning-draft")).json();
+        const removal = await this.page.request.put(root + "/planning-draft", { headers, data: { revision: draft.revision, goals: draft.goals.filter((goal: { id: number }) => goal.id !== removed.id), collectionFields: draft.collectionFields } });
+        expect(removal.ok()).toBe(true);
+        await this.page.reload();
+
+        const cell = this.page.locator(".compass-cell").first();
+        await cell.getByRole("button", { name: "＋ 新增目標／行動" }).click();
+        const picker = this.page.getByRole("dialog");
+        await picker.getByRole("button", { name: "已有目標", exact: true }).click();
+        const search = picker.getByRole("combobox", { name: "選擇目標", exact: true });
+        await search.fill("Picker");
+        await expect(picker.getByRole("option", { name: /Picker active objective.*Picker regression label/ })).toBeVisible();
+        await expect(picker.getByRole("option", { name: /Picker removed objective|Picker completed objective/ })).toHaveCount(0);
+        await search.fill("Picker regression label");
+        await expect(picker.getByRole("option", { name: /Picker active objective/ })).toBeVisible();
+        await picker.getByRole("button", { name: "取消", exact: true }).click();
+
+        const latest = await (await this.page.request.get(root + "/planning-draft")).json();
+        const ids = [removed.id, completed.id, active.id];
+        const publication = await this.page.request.post(root + "/planning-publications", { headers, data: { revision: latest.revision, goals: latest.goals.filter((goal: { id: number }) => !ids.includes(goal.id)), collectionFields: latest.collectionFields } });
+        expect(publication.ok()).toBe(true);
+        await this.page.reload();
     }
 
     async verifyExpandedReflection() {
