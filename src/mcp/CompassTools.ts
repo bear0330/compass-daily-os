@@ -1,4 +1,5 @@
 import { executionInputSchema, executionUpdateSchema } from "../shared/ExecutionContracts.ts";
+import { personalPDCAUpdateSchema } from "../shared/PersonalDailyContracts.ts";
 import { goalUpdateSchema } from "../shared/PlanningContracts.ts";
 import { timePlanUpdateSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
 import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
@@ -125,17 +126,25 @@ export class CompassTools {
     }
 
     private registerPersonalTools(server: McpServer) {
-        server.registerTool("compass_spaces", { description: "List the explicitly granted spaces and their IDs.", inputSchema: CompassTools.empty, annotations: CompassTools.annotations }, () => this.invoke(() => this.client.readPersonal("authorized-spaces")));
+        server.registerTool("compass_spaces", { description: "List the currently authorized spaces and their IDs.", inputSchema: CompassTools.empty, annotations: CompassTools.annotations }, () => this.invoke(() => this.client.readPersonal("authorized-spaces")));
 
         const resources = [
             { name: "compass_personal_time_plan", path: "time-plan", description: "Read the unified time plan. Unauthorized blocks appear only as busy intervals; do not change them." },
-            { name: "compass_personal_daily_summary", path: "daily-summary", description: "Read explicitly authorized personal shared daily fields." },
+            { name: "compass_personal_daily_summary", path: "daily-summary", description: "Read authorized personal shared daily fields, including revision when PDCA is readable." },
             { name: "compass_personal_daily_focus", path: "daily-focus", description: "Read active focus across authorized spaces. A private focus is indicated without exposing its content." },
         ];
         for (const resource of resources) {
             if (this.client.canAccessPersonal(resource.path + "/2027-01-01")) {
                 server.registerTool(resource.name, { description: resource.description, inputSchema: CompassTools.dateInput, annotations: CompassTools.annotations }, ({ date }) => this.invoke(() => this.client.readPersonal(resource.path + "/" + date)));
             }
+        }
+
+        if (this.client.canAccessPersonal("daily-pdca/2027-01-01", "PUT")) {
+            server.registerTool("compass_update_personal_pdca", {
+                description: "Update selected phases of the shared daily PDCA (1 Plan, 2 Do, 3 Check, 4 Act). Read compass_personal_daily_summary first and use its revision as expectedRevision. Only specified phases are replaced; preserve existing text when appending. Other fields are unchanged. On HTTP 409 reread and reconsider; unresolved migrated data requires owner review.",
+                inputSchema: personalPDCAUpdateSchema.safeExtend({ date: CompassTools.date }),
+                annotations: { ...CompassTools.annotations, readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+            }, ({ date, ...input }) => this.invoke(() => this.client.updatePersonalPDCA(date, input)));
         }
 
         if (this.client.canAccessPersonal("time-plan/2027-01-01", "PUT")) {

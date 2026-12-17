@@ -52,3 +52,11 @@ export const personalDailyUpdateSchema = z.strictObject({
     }
 });
 export type PersonalDailyUpdate = z.infer<typeof personalDailyUpdateSchema>;
+
+export const personalPDCAUpdateSchema = z.strictObject({
+    expectedRevision: z.number().int().nonnegative(),
+    changes: z.array(z.strictObject(dailySchema.shape.pdca.element.shape)).min(1).max(4),
+}).refine(value => new Set(value.changes.map(item => item.phase)).size === value.changes.length, "Each changed phase must be unique");
+
+export type PersonalPDCAUpdate = z.infer<typeof personalPDCAUpdateSchema>;
+export const personalPDCAResultSchema = personalDailyStateSchema.pick({ date: true, revision: true }).extend({ pdca: dailySchema.shape.pdca });

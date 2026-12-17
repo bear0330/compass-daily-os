@@ -1,4 +1,4 @@
-import { AccessScope, AccessScopeRequirements, PersonalScope, type AccessTokenInfo, type AuthorizedAccess } from "../shared/AccessContracts.ts";
+import { AccessScope, AccessScopeRequirements, PersonalScope, PersonalScopeRequirements, type AccessTokenInfo, type AuthorizedAccess } from "../shared/AccessContracts.ts";
 
 export class AccessPolicy {
     private static readonly paths: Record<AccessScope, RegExp[]> = {
@@ -41,15 +41,25 @@ export class AccessPolicy {
             }
         }
 
-        if (request.method === "PUT" && this.isPersonalTimeWrite(path) && has(PersonalScope.TimeRead) && has(PersonalScope.TimeWrite)) {
-            return { ...token, scopes };
-        }
+        const writeScope = this.getPersonalWriteScope(request);
 
-        return null;
+        return writeScope !== undefined && PersonalScopeRequirements.allows(writeScope, token.personalScopes) ? { ...token, scopes } : null;
     }
 
-    private static isPersonalTimeWrite(path: string) {
-        return /^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/.test(path);
+    private static getPersonalWriteScope(request: Request) {
+        if (request.method !== "PUT") {
+            return undefined;
+        }
+
+        const path = new URL(request.url).pathname;
+        if (/^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/.test(path)) {
+            return PersonalScope.TimeWrite;
+        }
+        if (/^\/api\/v1\/personal\/daily-pdca\/\d{4}-\d{2}-\d{2}$/.test(path)) {
+            return PersonalScope.PDCAWrite;
+        }
+
+        return undefined;
     }
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {
@@ -85,7 +95,7 @@ export class AccessPolicy {
     }
 
     static isAssistantWrite(request: Request) {
-        return this.getWriteScope(request) !== undefined || (request.method === "PUT" && this.isPersonalTimeWrite(new URL(request.url).pathname));
+        return this.getWriteScope(request) !== undefined || this.getPersonalWriteScope(request) !== undefined;
     }
 
     private static getWriteScope(request: Request) {

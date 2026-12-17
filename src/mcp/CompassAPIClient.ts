@@ -1,4 +1,5 @@
 import type { ExecutionInput, ExecutionUpdate } from "../shared/ExecutionContracts.ts";
+import type { PersonalPDCAUpdate } from "../shared/PersonalDailyContracts.ts";
 import type { GoalUpdate } from "../shared/PlanningContracts.ts";
 import type { TimePlanUpdate, PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
@@ -44,6 +45,10 @@ export class CompassAPIClient {
         return this.send(this.personalRequest("time-plan/" + date, "PUT", input));
     }
 
+    updatePersonalPDCA(date: string, input: PersonalPDCAUpdate) {
+        return this.send(this.personalRequest("daily-pdca/" + date, "PUT", input));
+    }
+
     read(resource: string, query: Query = {}, spaceId?: number) {
         return this.send(this.request(resource, query, "GET", undefined, spaceId));
     }
@@ -86,7 +91,7 @@ export class CompassAPIClient {
         return this.buildRequest("/api/v1/spaces/" + selected + "/" + resource, query, method, body);
     }
 
-    private personalRequest(resource: string, method: "GET" | "PUT" = "GET", body?: PersonalTimePlanUpdate) {
+    private personalRequest(resource: string, method: "GET" | "PUT" = "GET", body?: PersonalTimePlanUpdate | PersonalPDCAUpdate) {
         return this.buildRequest("/api/v1/personal/" + resource, {}, method, body);
     }
 

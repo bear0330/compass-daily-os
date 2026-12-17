@@ -21,11 +21,11 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 2. 在助理宿主設定 Remote MCP，傳輸方式選 Streamable HTTP。
 3. URL 使用 Compass Worker origin 加上 `/mcp`，HTTP Header 為 `Authorization: Bearer <TOKEN>`。Token 由宿主的安全憑證儲存提供，不放在 URL、公開設定檔或對話紀錄。
 
-單一憑證可明確授權多個空間。以 compass_spaces 查詢授權空間及其 ID；多空間憑證呼叫空間工具時必須傳入 spaceId，單一空間憑證可省略。共用工具不需要 spaceId。既有單空間憑證不自動擴權。撤銷或到期後，每次新請求都會拒絕。支援自訂 Bearer Header 的遠端 MCP Client 可使用此入口；僅支援 OAuth 授權流程的宿主需要另行整合 OAuth。權限細節見 [API_ACCESS.md](API_ACCESS.md)。
+單一憑證可明確授權多個空間。以 compass_spaces 查詢授權空間及其 ID；多空間憑證呼叫空間工具時必須傳入 spaceId，單一空間憑證可省略。共用工具不需要 spaceId。個別授權維持指定範圍，全權限模式見 [API_ACCESS.md](API_ACCESS.md#建立及管理)。撤銷或到期後，每次新請求都會拒絕。支援自訂 Bearer Header 的遠端 MCP Client 可使用此入口；僅支援 OAuth 授權流程的宿主需要另行整合 OAuth。權限細節見 [API_ACCESS.md](API_ACCESS.md)。
 
 ### 更新授權及工具清單
 
-工具清單由目前使用的 Token 授權範圍決定。啟用新的寫入能力須建立包含對應權限的新憑證，在助理宿主更新憑證並重新整理或重新連線，再確認工具清單包含所需工具。僅更改 URL 查詢參數不會增加既有 Token 權限；宿主若快取工具清單，依其重新整理機制處理。
+工具清單依每次請求的授權範圍產生。擁有者可在原憑證啟用全部助理權限，使新增工具自動納入授權；Token 字串維持不變。助理宿主重新呼叫 tools/list 即可取得最新清單；快取工具定義的宿主依其重新整理或重新連線機制處理。
 
 共享連接器可能讓其他獲授權的使用者透過同一憑證存取資料。個人與企業權限應分別設定；只在確有需要且宿主使用範圍適當時開放日記等私人內容，詳見 [API_ACCESS.md](API_ACCESS.md)。
 
@@ -50,7 +50,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 
 ## 檢查點調整
 
-預設憑證只讀；要啟用 `compass_schedule_checkpoint`，另勾選「調整下一次檢查時刻」與每日核心安排權限。既有憑證不自動升權。
+預設憑證只讀；要啟用 `compass_schedule_checkpoint`，另勾選「調整下一次檢查時刻」與每日核心安排權限。個別授權憑證維持原範圍；全權限憑證涵蓋此能力。
 
 助理先呼叫 `compass_daily_focus`，讀取當日 active focus、checkpoints 和最新進度。呼叫 `compass_schedule_checkpoint` 的參數：
 
@@ -73,10 +73,15 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | compass_spaces | 取得可存取的空間 ID |
 | compass_personal_time_plan | 以 date 讀取統一時間表，回應 blocks 與不透明 busy 區間 |
 | compass_update_personal_time_plan | 以 date、expected、upserts、removeIds 原子更新授權行程 |
-| compass_personal_daily_summary | 以 date 讀取獨立授權的共用每日欄位 |
+| compass_personal_daily_summary | 以 date 讀取授權的共用每日欄位，PDCA 讀取包含 revision |
+| compass_update_personal_pdca | 以 date、expectedRevision、changes 更新指定每日 PDCA 階段 |
 | compass_personal_daily_focus | 以 date 讀取授權來源的核心承諾；以 hasPrivateFocus 與 needsResolution 表示不可見承諾及遷移衝突 |
 
 助理應先讀統一時間表及相關授權空間目標，再安排時間。expected 必須原樣帶回最近一次 compass_personal_time_plan 的 blocks 和 busy。upserts 每項含 spaceId（自由共用行程為 null，且兩個關聯 ID 都為 null），其他欄位沿用下方時間區塊格式。省略的區塊不變。未授權來源只顯示占用時間，不得猜測名稱或修改；操作未授權區塊回傳 403，快照過期回傳 409。寫入需要共用時間寫入權限，另對有來源的行程檢查來源與目的空間的寫入權限。更完整的權限界線由 [API_ACCESS.md](API_ACCESS.md) 維護。
+
+## 每日 PDCA 文字
+
+先以 compass_personal_daily_summary 讀取工作日的 pdca 與 revision，再呼叫 compass_update_personal_pdca，傳入 date、expectedRevision 及 changes（每項含 phase 與 content，階段 1=P、2=D、3=C、4=A）。指定階段的完整文字會被替換；追加時先合併原文，省略階段保留。回傳最新日期、revision 與 PDCA；遇到 409 重新讀取並確認，待整理來源由擁有者處理。授權與資料保護規則見 [API_ACCESS.md](API_ACCESS.md#個人共用資料)。
 
 ## 每日 P 時間表（指定空間）
 
@@ -107,4 +112,4 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 
 ## 執行紀錄寫入
 
-另勾選「新增及修改執行記錄」及「執行記錄、指標及達成情況」。新建工具接受日期、標題、內容、完成狀態（1 未完成、2 完成、null 未設定）、實際投入分鐘、目標 ID、量測及九宮格 ID；只記錄已知事實。修改工具接受 executionId、expected（由 compass_execution_records 取得的完整原紀錄）、changes（僅欲變更欄位）。可更新標題、內容、完成狀態、工時與關聯；日期、行動類型不變，檢查點回報及刪除不在此授權範圍。過期快照回傳 409；跨空間 ID 或引用會被拒絕。多空間憑證需指定 spaceId。既有憑證不自動取得寫入權限。
+另勾選「新增及修改執行記錄」及「執行記錄、指標及達成情況」。新建工具接受日期、標題、內容、完成狀態（1 未完成、2 完成、null 未設定）、實際投入分鐘、目標 ID、量測及九宮格 ID；只記錄已知事實。修改工具接受 executionId、expected（由 compass_execution_records 取得的完整原紀錄）、changes（僅欲變更欄位）。可更新標題、內容、完成狀態、工時與關聯；日期、行動類型不變，檢查點回報及刪除不在此授權範圍。過期快照回傳 409；跨空間 ID 或引用會被拒絕。多空間憑證需指定 spaceId。授權模式見 [API_ACCESS.md](API_ACCESS.md#建立及管理)。

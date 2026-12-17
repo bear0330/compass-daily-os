@@ -76,7 +76,7 @@ flowchart TD
 
 - 同日相同共用欄位可以合併；不同值保留原快照與來源，標記待整理。
 - 時間區塊保留 ID、來源及原有重疊安排；重建 SQLite 自增表須保留已配置 ID 的最高序號（包括已刪除 ID），防止新資料重用歷史 ID。
-- 既有憑證維持其授權範圍，新權限由擁有者明確授予。
+- 機器憑證依擁有者選定的個別或持續全權限模式解析授權，詳見 [API_ACCESS.md](API_ACCESS.md#建立及管理)。
 - 正式資料升級遵循 [部署回復關卡](DEPLOYMENT.md#資料遷移與回復)。
 
 遷移的核心驗證見 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
@@ -227,7 +227,7 @@ erDiagram
 | personal_period_review | period、start_date、end_date、reflection、improvement、updated_at；週期及起日唯一 |
 | access_token | name、digest（唯一）、grants、personal_scopes、created_at、expires_at、revoked_at；space_id、scopes 為已存在的資料關聯及舊憑證所需欄位 |
 
-回顧保存使用者文字，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 從原始資料計算。機器憑證保存雜湊及授權 JSON；永久有效在資料庫以空的 expires_at 表示，API 轉換為 null。新憑證的授權以 grants、personal_scopes 為準，舊憑證只在 grants 為 null 時依既有範圍解讀。權限語意及撤銷見 [API_ACCESS.md](API_ACCESS.md)，實體來源為 [AccessRepository.ts](../src/infrastructure/AccessRepository.ts)。
+回顧保存使用者文字，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 從原始資料計算。機器憑證保存雜湊及授權 JSON；永久有效在資料庫以空的 expires_at 表示，API 轉換為 null。grants 的 JSON 陣列保存個別空間授權；全權限模式保存含 fullAccess 與原 grants 的 JSON 物件，personal_scopes 保留個別共用授權。既有 grants 為 null 的憑證依原空間範圍解讀。授權模式切換維持 digest、效期及撤銷欄位不變；若回退至不支援全權限物件的舊程式版本，依部署回復流程先備份並將所有 fullAccess JSON 物件還原成內部 grants 陣列（包含已撤銷及到期憑證），保留 digest、personal_scopes、效期及撤銷狀態。權限語意及撤銷見 [API_ACCESS.md](API_ACCESS.md)，實體來源為 [AccessRepository.ts](../src/infrastructure/AccessRepository.ts)。
 
 帳號認證表 user、session、account、verification、rate_limit 由 [AuthSchema.ts](../src/infrastructure/AuthSchema.ts) 與 Better Auth 管理，安全邊界見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 

@@ -1,6 +1,9 @@
-import type { AccessTokenInfo, AccessScope, AccessInput, SpaceGrant, PersonalScope } from "../shared/AccessContracts.ts";
+import { z } from "zod";
+import { spaceGrantSchema, type AccessTokenInfo, type AccessScope, type AccessInput, type SpaceGrant, type PersonalScope } from "../shared/AccessContracts.ts";
 
-type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy" | "expiresAt"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string; expiresAt: string };
+const grantStorageSchema = z.union([z.array(spaceGrantSchema), z.strictObject({ fullAccess: z.literal(true), grants: z.array(spaceGrantSchema) })]);
+
+type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy" | "expiresAt" | "fullAccess"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string; expiresAt: string };
 
 export class AccessRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -15,7 +18,18 @@ export class AccessRepository {
     private hydrate(row: TokenRow): AccessTokenInfo {
         const { spaceId, scopes, grants, personalScopes, expiresAt, ...info } = row;
 
-        return { ...info, expiresAt: expiresAt || null, legacy: grants === null, grants: grants === null ? [{ spaceId, scopes: JSON.parse(scopes) as AccessScope[] }] : JSON.parse(grants) as SpaceGrant[], personalScopes: JSON.parse(personalScopes) as PersonalScope[] };
+        const stored = grants === null ? [{ spaceId, scopes: JSON.parse(scopes) as AccessScope[] }] : grantStorageSchema.parse(JSON.parse(grants));
+        const fullAccess = !Array.isArray(stored);
+
+        return { ...info, expiresAt: expiresAt || null, legacy: grants === null, fullAccess, grants: Array.isArray(stored) ? stored : stored.grants, personalScopes: JSON.parse(personalScopes) as PersonalScope[] };
+    }
+
+    private encodeGrants(grants: SpaceGrant[], fullAccess: boolean) {
+        return JSON.stringify(fullAccess ? { fullAccess: true, grants } : grants);
+    }
+
+    listSpaceIds() {
+        return this.sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id").toArray().map(space => space.id);
     }
 
     list() {
@@ -33,7 +47,7 @@ export class AccessRepository {
         // The historical space_id foreign key is retained for existing checkpoint references.
         // It is not used as an authorization grant for newly issued credentials.
         const anchor = grants[0]?.spaceId ?? this.sql.exec<{ id: number }>("SELECT id FROM space ORDER BY id LIMIT 1").one().id;
-        const row = this.sql.exec<TokenRow>("INSERT INTO access_token(space_id,name,digest,scopes,grants,personal_scopes,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?) RETURNING " + AccessRepository.columns, anchor, input.name, digest, "[]", JSON.stringify(grants), JSON.stringify([...new Set(input.personalScopes)]), createdAt, expiresAt ?? "").one();
+        const row = this.sql.exec<TokenRow>("INSERT INTO access_token(space_id,name,digest,scopes,grants,personal_scopes,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?) RETURNING " + AccessRepository.columns, anchor, input.name, digest, "[]", this.encodeGrants(grants, input.fullAccess), JSON.stringify([...new Set(input.personalScopes)]), createdAt, expiresAt ?? "").one();
 
         return this.hydrate(row);
     }
@@ -41,6 +55,23 @@ export class AccessRepository {
     find(digest: string, now: string) {
         const row = this.sql.exec<TokenRow>("SELECT " + AccessRepository.columns + " FROM access_token WHERE digest=? AND revoked_at IS NULL AND (expires_at='' OR expires_at>?)", digest, now).toArray()[0];
         return row ? this.hydrate(row) : null;
+    }
+
+    setFullAccess(id: number, fullAccess: boolean) {
+        return this.storage.transactionSync(() => {
+            const row = this.sql.exec<TokenRow>("SELECT " + AccessRepository.columns + " FROM access_token WHERE id=? AND revoked_at IS NULL AND (expires_at='' OR expires_at>?)", id, new Date().toISOString()).toArray()[0];
+            if (!row) {
+                throw new RangeError("Active access token not found");
+            }
+
+            const token = this.hydrate(row);
+            if (token.fullAccess === fullAccess) {
+                return token;
+            }
+
+            const updated = this.sql.exec<TokenRow>("UPDATE access_token SET grants=? WHERE id=? RETURNING " + AccessRepository.columns, this.encodeGrants(token.grants, fullAccess), id).one();
+            return this.hydrate(updated);
+        });
     }
 
     revoke(id: number) {

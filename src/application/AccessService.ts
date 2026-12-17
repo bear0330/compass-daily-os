@@ -1,4 +1,4 @@
-import { accessInputSchema, AccessScopeRequirements, PersonalScopeRequirements } from "../shared/AccessContracts.ts";
+import { accessInputSchema, fullAccessUpdateSchema, AccessScope, AccessScopeRequirements, PersonalScope, PersonalScopeRequirements } from "../shared/AccessContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
 import { AccessRepository } from "../infrastructure/AccessRepository.ts";
 
@@ -22,11 +22,16 @@ export class AccessService {
         }
 
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+
         const now = new Date();
         const expiresAt = input.validDays === null ? null : new Date(now.getTime() + input.validDays * 86400000).toISOString();
         const info = this.repository.create(input, await AccessService.digest(token), now.toISOString(), expiresAt);
 
         return { ...info, token };
+    }
+
+    setFullAccess(id: number, value: unknown) {
+        return this.repository.setFullAccess(id, fullAccessUpdateSchema.parse(value).fullAccess);
     }
 
     revoke(id: number) {
@@ -44,6 +49,16 @@ export class AccessService {
             return null;
         }
 
-        return this.repository.find(await AccessService.digest(match[1]), new Date().toISOString());
+        const token = this.repository.find(await AccessService.digest(match[1]), new Date().toISOString());
+        if (!token?.fullAccess) {
+            return token;
+        }
+
+        const scopes = Object.values(AccessScope).filter((scope): scope is AccessScope => typeof scope === "number");
+        const personalScopes = Object.values(PersonalScope).filter((scope): scope is PersonalScope => typeof scope === "number");
+
+        const grants = this.repository.listSpaceIds().map(spaceId => ({ spaceId, scopes }));
+
+        return { ...token, grants, personalScopes };
     }
 }

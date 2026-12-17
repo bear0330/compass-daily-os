@@ -327,6 +327,10 @@ export class HTTPClient {
         return this.request<IssuedAccessToken>("/api/v1/access-tokens", "POST", input);
     }
 
+    setFullAssistantAccess(id: number, fullAccess: boolean) {
+        return this.request<AccessTokenInfo>("/api/v1/access-tokens/" + id + "/full-access", "PUT", { fullAccess });
+    }
+
     revokeAccessToken(id: number) {
         return this.request<AccessTokenInfo>("/api/v1/access-tokens/" + id, "DELETE");
     }
