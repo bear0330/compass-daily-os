@@ -28,13 +28,16 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
     const [coreError, setCoreError] = useState("");
     const [coreBusy, setCoreBusy] = useState(false);
     const [compassIds, setCompassIds] = useState<Record<number, number>>({});
+
     const compassId = compassIds[spaceId] ?? compasses[0]?.id;
     const compass = compasses.find(item => item.id === compassId);
+
     const candidates = spaces.flatMap(space => {
         const entry = executions.data.get(space.id);
         return (entry?.goals.filter(goal => entry.availableGoals.some(item => item.id === goal.id) || entry.focus?.objectiveId === goal.id) ?? []).map(goal => ({ space, goal }));
     });
     const coreOptions = candidates.filter(({ space, goal }) => executions.data.get(space.id)?.availableGoals.some(item => item.id === goal.id));
+
     const active = spaces.flatMap(space => {
         const focus = executions.data.get(space.id)?.focus;
         return focus ? [{ space, focus }] : [];

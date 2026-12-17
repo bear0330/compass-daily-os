@@ -228,9 +228,11 @@ export class DailyPage {
         const text = "今天心情低落，散步之後好了一點。";
         await editor.getByRole("textbox").fill(text);
         await editor.getByRole("button", { name: "完成編輯", exact: true }).click();
+
         await expect(note).toBeFocused();
         await this.page.locator("#save-daily").click();
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+
         await this.page.reload();
         await note.click();
         await expect(editor.getByRole("textbox")).toHaveValue(text);
@@ -243,9 +245,11 @@ export class DailyPage {
         const space = spaces.find((item: { name: string }) => item.name === "個人");
         const root = "/api/v1/spaces/" + space.id;
         const headers = { Origin: new URL(this.page.url()).origin };
+
         const labelResponse = await this.page.request.post(root + "/labels", { headers, data: { name: "Picker regression label", color: "#336699" } });
         expect(labelResponse.ok()).toBe(true);
         const label = await labelResponse.json();
+
         const create = async (title: string) => {
             const response = await this.page.request.post(root + "/daily-objectives", { headers, data: { title, date, dimensionId: null, parentId: null, labelIds: [label.id] } });
             expect(response.ok()).toBe(true);
@@ -256,8 +260,10 @@ export class DailyPage {
         const completed = await create("Picker completed objective");
         const active = await create("Picker active objective");
         const checked = await create("Picker checked objective");
+
         const work = await this.page.request.put(root + "/objectives/" + completed.id + "/work-state", { headers, data: { status: WorkStatus.Completed, note: "Finished" } });
         expect(work.ok()).toBe(true);
+
         const previous = new Date(date + "T00:00:00Z");
         previous.setUTCDate(previous.getUTCDate() - 1);
         const previousDate = previous.toISOString().slice(0, 10);
@@ -265,6 +271,7 @@ export class DailyPage {
             date: previousDate, title: checked.title, content: "", completion: Completion.Done, checklist: true, objectiveIds: [checked.id], measurements: [], compassItemIds: [],
         } });
         expect(check.ok(), "A previously checked goal is saved").toBe(true);
+
         const child = await this.page.request.post(root + "/execution-records", { headers, data: {
             date, title: "Finish one related action", content: "", completion: Completion.Done, checklist: true, objectiveIds: [active.id], measurements: [], compassItemIds: [],
         } });
@@ -284,6 +291,7 @@ export class DailyPage {
         await expect(picker.getByRole("option", { name: /Picker removed objective|Picker completed objective|Picker checked objective/ }), "Removed and completed goals are absent from new choices").toHaveCount(0);
         await expect(picker.getByRole("option", { name: /Picker active objective.*Picker regression label/ }), "A goal with a completed child action remains available and shows its label").toBeVisible();
         await search.fill("Picker regression label");
+
         await expect(picker.getByRole("option", { name: /Picker active objective/ })).toBeVisible();
         await picker.getByRole("button", { name: "取消", exact: true }).click();
 
@@ -293,6 +301,7 @@ export class DailyPage {
         expect(publication.ok(), "Publishing the removal succeeds").toBe(true);
         const published = await (await this.page.request.get(root + "/objectives")).json();
         expect(published.goals.filter((goal: { id: number }) => ids.includes(goal.id)), "Removed goals are absent from the current formal plan").toHaveLength(0);
+
         const records = await Promise.all([check.json(), child.json()]);
         for (const record of records) {
             const response = await this.page.request.delete(root + "/execution-records/" + record.id, { headers });

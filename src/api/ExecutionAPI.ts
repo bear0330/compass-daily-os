@@ -33,6 +33,7 @@ export class ExecutionAPI {
         router.delete(root + "/execution-records/:id", { summary: "Delete execution", response: R.identifier }, context => context.json(service.deleteExecution(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
         router.get(root + "/goal-choices", { summary: "Read owner goal choices for daily work", response: z.object({ plan: R.planning, ids: z.array(id), pendingRemoval: z.boolean() }), query: APIQueries.dateInput }, context => {
             const spaceId = id.parse(context.req.param("spaceId"));
+
             return context.json(service.goalChoices(spaceId, date.parse(context.req.query("date")), focus.listWorkStates(spaceId)));
         });
         router.get(root + "/execution-schedule", { summary: "Read scheduled objectives", response: z.array(R.goal), query: APIQueries.dateInput }, context => context.json(service.schedule(id.parse(context.req.param("spaceId")), date.parse(context.req.query("date")))));

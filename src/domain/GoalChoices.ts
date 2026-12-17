@@ -10,6 +10,7 @@ export class GoalChoices {
     static select(published: PlanningState, draft: PlanningState, work: WorkState[], evidence: GoalCompletionEvidence[], date: string) {
         const draftIds = new Set(draft.goals.map(goal => goal.id));
         const completed = new Set(work.filter(state => state.status === WorkStatus.Completed).map(state => state.objectiveId));
+
         const byGoal = new Map<number, GoalCompletionEvidence[]>();
 
         for (const record of evidence) {
