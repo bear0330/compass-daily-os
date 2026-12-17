@@ -9,6 +9,7 @@ import { LocalClock } from "./LocalClock.ts";
 import { TextField } from "./Fields.tsx";
 import { AssignmentEditor } from "./CustomFieldEditor.tsx";
 import type { FieldSet } from "../shared/CustomFieldContracts.ts";
+import { GoalExecutionHistory } from "./GoalExecutionHistory.tsx";
 import { GoalTrackingEditor } from "./GoalTrackingEditor.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { goalSchema } from "../shared/PlanningContracts.ts";
@@ -112,6 +113,7 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
             </div>
             <GoalLabelPicker labels={labels} value={value.labelIds} onChange={ids => update("labelIds", ids)}/>
             <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} labels={labels} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
+            {!isNew && <GoalExecutionHistory client={client} spaceId={spaceId} goal={goal}/>}
             <details><summary>自訂欄位集合</summary><AssignmentEditor definitions={definitions} value={value.customFields ?? []} onChange={fields => update("customFields", fields)}/></details>
             {error && <p role="alert" className="notice error">{error}</p>}
             <div className="planning-actions">{!isNew && <button onClick={remove}>移除目標</button>}<button onClick={cancel}>取消</button><button className="primary" disabled={dimensionBusy} onClick={save}>確認修改</button></div>

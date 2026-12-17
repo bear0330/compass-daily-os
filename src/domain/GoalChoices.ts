@@ -1,9 +1,9 @@
 import { Completion } from "../shared/ExecutionContracts.ts";
 import { WorkStatus, type WorkState } from "../shared/FocusContracts.ts";
-import type { GoalSnapshot, PlanningState } from "../shared/PlanningContracts.ts";
+import { Scale, type GoalSnapshot, type PlanningState } from "../shared/PlanningContracts.ts";
 
 export type GoalCompletionEvidence = {
-    objectiveId: number; date: string; title: string; dailyObjectiveId: number | null; completion: Completion | null;
+    objectiveId: number; date: string; title: string; dailyObjectiveId: number | null; directObjectiveId?: number | null; completion: Completion | null;
 };
 
 export class GoalChoices {
@@ -27,8 +27,15 @@ export class GoalChoices {
     }
 
     private static isCompleted(goal: GoalSnapshot, records: GoalCompletionEvidence[], date: string) {
-        const latest = records.find(record => (record.dailyObjectiveId !== null ? record.dailyObjectiveId === goal.id : record.title === goal.title) &&
-            (!goal.schedule || record.date === date));
+        const latest = records.find(record => {
+            if (record.directObjectiveId != null) {
+                return record.directObjectiveId === goal.id && (goal.scale === Scale.Day || goal.schedule != null || !(goal.targets?.length)) &&
+                    (!goal.schedule || record.date === date);
+            }
+
+            return (record.dailyObjectiveId !== null ? record.dailyObjectiveId === goal.id : record.title === goal.title) &&
+                (!goal.schedule || record.date === date);
+        });
 
         return latest?.completion === Completion.Done;
     }

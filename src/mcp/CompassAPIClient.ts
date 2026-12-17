@@ -65,6 +65,10 @@ export class CompassAPIClient {
         return this.send(this.request("time-blocks/" + date, {}, "PUT", input, spaceId));
     }
 
+    ensureDirectAction(objectiveId: number, date: string, spaceId?: number) {
+        return this.send(this.request("objectives/" + objectiveId + "/daily-action/" + date, {}, "PUT", undefined, spaceId));
+    }
+
     createExecution(input: ExecutionInput, spaceId?: number) {
         return this.send(this.request("execution-records", {}, "POST", input, spaceId));
     }

@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { LocalWorkspaceFixture } from "./LocalWorkspaceFixture.ts";
 import { WorkStatus } from "../../src/shared/FocusContracts.ts";
-import { Completion } from "../../src/shared/ExecutionContracts.ts";
+import { Aggregate, Comparison, Completion, EvaluationPeriod } from "../../src/shared/ExecutionContracts.ts";
+import { Scale } from "../../src/shared/PlanningContracts.ts";
 
 export class LoginPage {
     constructor(private readonly page: Page) {}
@@ -191,6 +192,104 @@ export class DailyPage {
         await dialog.getByRole("option", { name: new RegExp(title) }).click();
         await dialog.getByRole("button", { name: "新增", exact: true }).click();
         await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
+
+        const date = await this.page.locator("#entry-date").inputValue();
+        const spaces = await (await this.page.request.get("/api/v1/spaces")).json();
+        const space = spaces.find((item: { name: string }) => item.name === "企業");
+        const root = "/api/v1/spaces/" + space.id;
+        const plan = await (await this.page.request.get(root + "/objectives")).json();
+        const goal = plan.goals.find((item: { title: string }) => item.title === title);
+        const recordsPath = root + "/execution-records?from=" + date + "&to=" + date;
+        const records = await (await this.page.request.get(recordsPath)).json();
+        const action = records.find((record: { directObjectiveId?: number }) => record.directObjectiveId === goal.id);
+
+        expect(action, "Selecting a formal goal creates an editable action immediately").toBeDefined();
+        expect(action.title).toBe("執行" + title);
+        expect(action.effortMinutes).toBeNull();
+        expect(action.completion).toBeNull();
+
+        const links = await (await this.page.request.get(root + "/compass-goals?date=" + date)).json();
+        const link = links.find((item: { objectiveId: number }) => item.objectiveId === goal.id);
+        const headers = { Origin: new URL(this.page.url()).origin };
+
+        const repeated = await this.page.request.post(root + "/compass-goals", { headers, data: { date, itemId: link.itemId, objectiveId: goal.id } });
+        expect(repeated.ok()).toBe(true);
+        const saved = await (await this.page.request.get(recordsPath)).json();
+        expect(saved.filter((record: { directObjectiveId?: number }) => record.directObjectiveId === goal.id).map((record: { id: number }) => record.id), "Retry reuses the same action").toEqual([action.id]);
+
+        const updated = await this.page.request.put(root + "/execution-records/" + action.id, { headers, data: { ...action, title: "Renamed direct action", effortMinutes: 188 } });
+        expect(updated.ok()).toBe(true);
+
+        const afterUpdateLinks = await (await this.page.request.get(root + "/compass-goals?date=" + date)).json();
+        expect(afterUpdateLinks.find((item: { objectiveId: number }) => item.objectiveId === goal.id).id, "Editing an action preserves the compass link ID").toBe(link.id);
+
+        const timePath = root + "/time-blocks/" + date;
+        const block = await this.page.request.post(timePath, { headers, data: { title, startMinute: 750, durationMinutes: 150, objectiveId: goal.id, executionId: null } });
+        expect(block.ok()).toBe(true);
+        const secondBlock = await this.page.request.post(timePath, { headers, data: { title, startMinute: 900, durationMinutes: 15, objectiveId: goal.id, executionId: action.id } });
+        expect(secondBlock.ok()).toBe(true);
+
+        const comparison = await (await this.page.request.get(root + "/daily-comparison/" + date)).json();
+        const group = comparison.groups.find((item: { evidence: { id: number }[] }) => item.evidence.some(event => event.id === action.id));
+        expect(group.actualMinutes).toBe(188);
+        expect(group.plannedMinutes).toBe(165);
+        expect(group.gapMinutes).toBe(23);
+        expect(group.evidence.filter((event: { id: number }) => event.id === action.id)).toHaveLength(1);
+
+        for (const response of [block, secondBlock]) {
+            const savedBlock = await response.json();
+            expect((await this.page.request.delete(timePath + "/" + savedBlock.id, { headers })).ok()).toBe(true);
+        }
+
+        await this.page.reload();
+        await new SpaceSwitcherPage(this.page).select("企業");
+        await expect(cell.locator(".compass-task-body").getByText("Renamed direct action", { exact: true })).toBeVisible();
+        await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
+    }
+
+    async verifyWeeklyDirectActions(spaceId: number) {
+        const root = "/api/v1/spaces/" + spaceId;
+        const headers = { Origin: new URL(this.page.url()).origin };
+        const plan = await (await this.page.request.get(root + "/planning-draft")).json();
+        const allocation = await this.page.request.post(root + "/objectives", { headers });
+        expect(allocation.ok()).toBe(true);
+        const { id } = await allocation.json();
+
+        const goal = { id, title: "Exercise three times weekly", description: "", dimensionId: null, parentId: null,
+            scale: Scale.Week, period: "2024-02-26", deadline: null, labelIds: [], position: plan.goals.length,
+            targets: [{ metricId: null, aggregate: Aggregate.Count, period: EvaluationPeriod.Week, comparison: Comparison.AtLeast,
+                threshold: 3, upper: null, from: null, to: null }] };
+        const publication = await this.page.request.post(root + "/planning-publications", { headers, data: {
+            revision: plan.revision, goals: [...plan.goals, goal], collectionFields: plan.collectionFields,
+        } });
+        expect(publication.ok()).toBe(true);
+
+        const ids: number[] = [];
+        for (const [index, date] of ["2024-02-27", "2024-02-28", "2024-02-29"].entries()) {
+            const response = await this.page.request.put(root + "/objectives/" + id + "/daily-action/" + date, { headers });
+            expect(response.ok()).toBe(true);
+            const action = await response.json();
+            ids.push(action.id);
+            expect(action.directObjectiveId).toBe(id);
+            expect(action.effortMinutes).toBeNull();
+
+            const result = await this.page.request.put(root + "/execution-records/" + action.id, { headers, data: { ...action, completion: Completion.Done, effortMinutes: 30 } });
+            expect(result.ok()).toBe(true);
+
+            const achievement = await (await this.page.request.get(root + "/objectives/" + id + "/achievement?date=" + date)).json();
+            expect(achievement[0].actual, "Each distinct exercise event counts exactly once").toBe(index + 1);
+            if (index < 2) {
+                const choices = await (await this.page.request.get(root + "/goal-choices?date=" + date)).json();
+                expect(choices.ids, "A single exercise does not complete the weekly goal").toContain(id);
+            }
+        }
+
+        expect(new Set(ids).size).toBe(3);
+        const latest = await (await this.page.request.get(root + "/planning-draft")).json();
+        const removed = await this.page.request.post(root + "/planning-publications", { headers, data: {
+            revision: latest.revision, goals: latest.goals.filter((item: { id: number }) => item.id !== id), collectionFields: latest.collectionFields,
+        } });
+        expect(removed.ok()).toBe(true);
     }
 
     async verifySearchableExistingRecord(title: string) {
@@ -525,6 +624,20 @@ export class PlanningPage {
 
         await expect(dialog, "Cancel closes the editor").toHaveCount(0);
         await expect(this.page.locator(".goal-card").getByRole("heading", { name: title, exact: true }), "Cancel preserves the title").toBeVisible();
+    }
+
+    async verifyGoalExecutionHistory(title: string) {
+        const dialog = await this.openEditor(title);
+        await dialog.getByRole("button", { name: "目標執行記錄", exact: true }).click();
+        await expect(dialog.getByText("Renamed direct action", { exact: true })).toBeVisible();
+        await expect(dialog.getByText(/188 分鐘/)).toBeVisible();
+
+        await dialog.getByRole("button", { name: "＋ 新增目標執行記錄", exact: true }).click();
+        await dialog.getByLabel("行動名稱").fill("Independent goal observation");
+        await dialog.getByLabel("執行結果／備註").fill("Separate event on the same goal");
+        await dialog.getByRole("button", { name: "儲存執行記錄", exact: true }).click();
+        await expect(dialog.getByText("Independent goal observation", { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
     async editDailyDescription(title: string, description: string) {

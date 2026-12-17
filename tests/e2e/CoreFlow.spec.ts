@@ -57,6 +57,9 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await planning.verifyEditorDialog("Publish service introduction");
     await planning.returnToday();
     await daily.verifySearchableCompassReference("Publish service introduction");
+    await planning.open();
+    await planning.verifyGoalExecutionHistory("Publish service introduction");
+    await planning.returnToday();
     await daily.verifySearchableGoalPicker("Publish service introduction");
 
     await focus.commit("Complete an article draft");
@@ -78,6 +81,8 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(current.ok()).toBe(true);
     const data = await current.json();
     expect(data.focus.budgetMinutes).toBe(180);
+    const coreRecords = await (await page.request.get("/api/v1/spaces/" + businessId + "/execution-records?from=" + date + "&to=" + date)).json();
+    expect(coreRecords.filter((record: { directObjectiveId?: number }) => record.directObjectiveId === data.focus.objectiveId), "Core selection also creates exactly one direct action").toHaveLength(1);
     expect(data.checkIns[0].outcome, "Check-in outcome persists").toBe("Outline completed");
 
     const events = await page.request.get("/api/v1/spaces/" + businessId + "/execution-records?from=" + date + "&to=" + date);
@@ -398,6 +403,11 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const available = await writer.tools();
         expect(available).toContain("compass_create_execution_record");
         expect(available).toContain("compass_update_execution_record");
+        expect(available).toContain("compass_ensure_daily_goal_action");
+
+        const ensured = await writer.call("compass_ensure_daily_goal_action", { spaceId: businessId, objectiveId: data.focus.objectiveId, date });
+        expect(ensured.id).toBe(coreRecords.find((record: { directObjectiveId?: number }) => record.directObjectiveId === data.focus.objectiveId).id);
+        await writer.expectRejected("compass_ensure_daily_goal_action", { spaceId: personalId, objectiveId: data.focus.objectiveId, date }, "Compass API returned HTTP 401");
 
         const input = { date, title: "Assistant meeting summary", content: "Draft notes", completion: null, effortMinutes: 20, objectiveIds: [quickGoal.id], measurements: [], compassItemIds: [] };
         const record = await writer.call("compass_create_execution_record", { ...input, spaceId: businessId });
@@ -426,6 +436,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     }
 
     await new ReviewPage(page).verifySharedAndSpaceReviews(switcher);
+    await daily.verifyWeeklyDirectActions(personalId);
 
     const fullToken = await settings.issueMultiSpaceToken("Trusted full assistant", [], [], true, true);
     const fullAssistant = new RemoteMCPClient(endpoint, fullToken);

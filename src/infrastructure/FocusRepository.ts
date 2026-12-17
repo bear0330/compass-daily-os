@@ -1,10 +1,11 @@
 import type { FocusRepository } from "../application/FocusService.ts";
 import type { Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
 import { CheckpointStatus, type Checkpoint, type CheckpointScheduleInput, type ResumeInput, type ResumePoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
+import type { ExecutionRepository } from "./ExecutionRepository.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
 
 export class SQLiteFocusRepository implements FocusRepository {
-    constructor(private readonly storage: DurableObjectStorage) {}
+    constructor(private readonly storage: DurableObjectStorage, private readonly execution: ExecutionRepository) {}
 
     private get sql() {
         return this.storage.sql;
@@ -92,6 +93,8 @@ export class SQLiteFocusRepository implements FocusRepository {
             if (active.length > 1) {
                 throw new CheckpointConflict();
             }
+
+            this.execution.ensureDirectActionInTransaction(spaceId, date, input.objectiveId);
 
             const now = new Date().toISOString();
             for (const id of active) {

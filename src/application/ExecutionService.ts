@@ -28,6 +28,10 @@ export class ExecutionService {
         return this.repository.linkCompassGoal(spaceId, compassGoalInputSchema.parse(input));
     }
 
+    ensureDirectAction(spaceId: number, date: string, objectiveId: number) {
+        return this.repository.ensureDirectAction(spaceId, z.iso.date().parse(date), objectiveId);
+    }
+
     unlinkCompassGoal(spaceId: number, id: number) {
         this.repository.unlinkCompassGoal(spaceId, id);
         return { id };

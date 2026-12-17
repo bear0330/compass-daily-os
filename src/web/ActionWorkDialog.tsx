@@ -20,7 +20,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
-    const linkedObjective = record?.dailyObjectiveId ?? objectiveId;
+    const linkedObjective = record?.dailyObjectiveId ?? record?.directObjectiveId ?? objectiveId;
     useEffect(() => {
         if (linkedObjective == null) {
             return;
