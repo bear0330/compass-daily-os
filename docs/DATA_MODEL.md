@@ -1,10 +1,8 @@
 # 資料模型
 
-Compass Daily OS 的資料庫保存日記、九宮格、目標、指標、執行及回顧。資料可先獨立建立，再依實際需求關聯，使日常使用保持簡單。
+Compass Daily OS 保存個人每日狀態、各領域的目標與行動、量測及回顧。資料設計的核心是讓使用者可以先記錄，再逐步建立關聯；每筆實際成果只保存一次，目標規劃改變後仍可追溯當時的方向與成果。
 
 ## 核心關係
-
-資料以個人日期與管理空間兩個層級組織。個人共用日記、統一時間表及整體回顧有各自的資料來源；空間保存目標、羅盤及實際執行。目標 ID 表示長期存在的目標，規劃版本保存當時的目標內容。執行事件與量測以穩定 ID 引用目標，讓規劃更新後仍能查閱歷史成果。
 
 ```mermaid
 flowchart TD
@@ -26,223 +24,223 @@ flowchart TD
     TB -. 可選來源 .-> ER
 ```
 
-圖為邏輯關係總覽，精確外鍵、索引及欄位由 [src/infrastructure](../src/infrastructure) 的 migration 與 repository 維護。規劃及執行的完整關係見下方各資料模型。
+上圖表達邏輯關係。SQLite 實體表以 [src/infrastructure](../src/infrastructure) 的 migration（資料結構升級）程式為準；repository（資料存取模組）負責查詢、寫入與交易。下方的實體資料表名稱均對應現行程式。目標快照的 JSON 欄位、API 的物件與領域概念不一定各自對應一張 SQL 表。
+
+資料責任依用途劃分：
+
+| 資料 | 唯一主要來源 |
+| --- | --- |
+| 每日共用文字及狀態 | personal_daily |
+| 空間與九宮格筆記 | daily_entry、compass_entry |
+| 正式目標與草稿內容 | objective_state 及規劃版本 |
+| 實際執行及量測 | execution_record、metric_log |
+| 時間安排 | time_block |
+| 核心承諾、檢查與回報 | daily_focus、checkpoint、check_in |
+| 回顧文字 | personal_period_review、period_review；統計由原始記錄計算 |
+
+產品層級與使用情境見 [PRODUCT.md](PRODUCT.md)，執行環境與資料存取分層見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 資料表慣例
 
-每筆資料使用穩定整數 ID（識別碼），便於跨時間、版本及資料關聯。採單數 snake_case（小寫、底線分隔）表名及欄位名。
-
-- 每張應用程式管理的表（包含關聯表及 migration 紀錄表）都有自己的 `id INTEGER PRIMARY KEY AUTOINCREMENT`。
-- 表名與欄位名稱使用 snake_case；表名為單數，例如 `daily_entry`、`metric_log`。
-- Foreign key（外鍵）欄位採 `<entity>_id`，例如 objective_id，建立參照完整性及查詢索引。
-- 關聯表使用獨立 ID，另以 UNIQUE 約束組合避免重複關聯；自然鍵同樣作為唯一約束，而非主鍵。
-- 日期為 Asia/Taipei 業務日期（YYYY-MM-DD）；時間戳記採 UTC ISO 8601。各查詢的日期範圍與是否包含結束日依實際 API 契約，週期回顧的邊界見 [PERIOD_REVIEW.md](PERIOD_REVIEW.md)。
-- 使用參數化 SQL、明確資料驗證、交易及 migration。Migration 是依版本演進資料結構與資料的可重複執行流程。
+- 每張應用程式管理的表以獨立 `id INTEGER PRIMARY KEY AUTOINCREMENT` 作為穩定識別碼。表名為單數，表名及欄位名使用 snake_case（小寫底線分隔）。
+- Foreign key（外鍵）欄位採 `<entity>_id`。需要獨立管理的關聯使用具外鍵的關聯表，以 UNIQUE 約束組合避免重複；自然鍵另設唯一約束。
+- 結構化快照使用 JSON，內容以 [src/shared](../src/shared) 的契約及應用層驗證維護。JSON 中的參照由服務及 repository 驗證，與 SQLite 外鍵約束的責任不同。
+- 業務日期使用 Asia/Taipei 的 YYYY-MM-DD；時間戳記依契約保存，例如業務事件使用 ISO 8601、認證資料使用整數時間。各查詢是否包含結束日以 API 契約為準。
+- 參數化 SQL、資料驗證及 SQLite 交易共同維護一致性。重建資料表時維持原 ID、必要索引、外鍵及自增序號。
 
 ## 邏輯資料表
 
-下表說明用途及重要欄位，正式 schema migration 是實體欄位、約束及索引的唯一實作來源。
+以下是每日筆記及羅盤的實體表。欄位、預設值及完整約束以相應 migration 為準。
 
-| 表名 | 主要用途及欄位 |
+| 表名 | 用途及重要欄位 |
 | --- | --- |
-| compass | space_id、羅盤名稱、排序、封存狀態 |
-| compass_item | compass_id、dimension_id、選填 position（1–9 為主要面向，null 為未選入）；每羅盤面向及有效格位唯一 |
-| personal_daily | 日期唯一、revision、共用每日欄位 JSON、待整理欄位 JSON |
-| personal_daily_source | personal_daily_id、原 daily_entry ID（唯一）、原空間 ID 與名稱、原共用欄位快照 |
-| daily_entry | space_id、日期（空間內唯一）、空間日記與目標；保留改版前生活狀態欄位作為歷史資料 |
-| compass_entry | daily_entry_id、compass_item_id、文字 |
-| success_entry | 改版前的空間成功事項與點數，原值保留；當日共用成功事項由 personal_daily 保存 |
-| pdca_entry | 改版前的空間 PDCA 原值；當日共用四階段由 personal_daily 保存 |
-| action_item | 選填 daily_entry_id、計畫中的自由行動、狀態；實際執行事件依執行記錄模型保存 |
-| period_review | space_id、週期類型、開始日、結束日、檢討文字 |
-| daily_entry_objective | daily_entry_id、objective_id |
-| compass_entry_objective | compass_entry_id、objective_id |
-| setting | 設定鍵（唯一）、值 |
-| schema_migration | migration 版本（唯一）、套用時間 |
+| space | name、選填 source_dimension_id：由某面向展開的管理空間 |
+| dimension | space_id、name、position、archived |
+| compass | name、space_id：空間的羅盤 |
+| compass_item | compass_id、dimension_id、position（1–9 或 null）；每羅盤面向及有效格位唯一 |
+| daily_entry | space_id、date（組合唯一）、journal、goal：空間筆記；保留原生活狀態欄位作資料來源 |
+| compass_entry | daily_entry_id、compass_item_id、content；同日同格唯一 |
+| compass_entry_objective | compass_entry_id、objective_id：羅盤目標關聯 |
+| personal_daily | date（唯一）、revision、content（共用欄位 JSON）、conflicts（待整理欄位 JSON） |
+| personal_daily_source | personal_daily_id、source_entry_id（唯一）、space_id、space_name、content：原始來源快照 |
+| success_entry、pdca_entry | 既有空間成功日記與 PDCA 原始資料；日常共用內容由 personal_daily 維護 |
+| schema_migration | version（唯一）、applied_at：記錄已套用的資料升級 |
 
-每張表皆遵循前述獨立自增 ID 規則。關聯依使用情境逐步建立，避免空目標或空指標造成假資料。新增關聯種類時採具外鍵的明確關聯表，維持參照完整性。刪除關聯只解除關係；有歷史引用的羅盤項目、目標及指標採封存，保留資料。
+九宮格顯示名稱取 dimension.name。調整主要面向及格位時保留 compass_item.id 與其筆記、目標及執行引用；新面向首次選入時配置新 ID。面向及羅盤屬同一空間，主要格位的面向須先更換才可封存。規則來源：[CompassDimensionMigration.ts](../src/infrastructure/CompassDimensionMigration.ts)、[CompassDimensionRepository.ts](../src/infrastructure/CompassDimensionRepository.ts)。
 
 ## 個人每日資料與遷移
 
-`personal_daily` 以日期唯一識別共用每日資料。儲存時比對 expectedRevision，可在同一交易內提交各空間的新筆記及羅盤文字；衝突拒絕整批寫入。`daily_entry` 保存空間筆記及各格記錄；`personal_daily_source` 保存原始來源與快照。助理依獨立授權讀取共用或空間資料，見 [API_ACCESS.md](API_ACCESS.md)。
+[PersonalDailyRepository.ts](../src/infrastructure/PersonalDailyRepository.ts) 以日期讀取 personal_daily，儲存時檢查 expectedRevision，並在同一交易內保存共用內容與各空間筆記。衝突拒絕整批寫入。原始來源透過 personal_daily_source 保留；待整理欄位由擁有者明確選擇及儲存。個人與空間資料的授權語意見 [API_ACCESS.md](API_ACCESS.md)。
 
-資料升級（migration）按版本與交易執行，由 `schema_migration` 記錄，確保重啟安全。遷移既有正式資料須維持以下不變量：
+資料升級由 [Workspace 建構入口](../src/index.ts) 依序執行，使用 schema_migration 與 SQLite 交易維持重啟安全。維護既有正式資料時，須保留下列不變量：
 
-- 同日共用欄位的相同值可合併；不同值保留來源及快照，標記待整理，由擁有者明確選擇並儲存。
-- 時間區塊保留 ID、來源及原有重疊安排。重建 SQLite 自增表須保留已配置 ID 的最高序號（包括已刪除 ID），防止歷史引用指向新資料。
-- 既有憑證的有效授權範圍保持不變；新權限由擁有者授予。
-- 資料升級與正式版本切換遵循 [部署回復關卡](DEPLOYMENT.md#資料遷移與回復)。
+- 同日相同共用欄位可以合併；不同值保留原快照與來源，標記待整理。
+- 時間區塊保留 ID、來源及原有重疊安排；重建 SQLite 自增表須保留已配置 ID 的最高序號（包括已刪除 ID），防止新資料重用歷史 ID。
+- 既有憑證維持其授權範圍，新權限由擁有者明確授予。
+- 正式資料升級遵循 [部署回復關卡](DEPLOYMENT.md#資料遷移與回復)。
 
-實際遷移順序由 [Workspace 建構入口](../src/index.ts) 維護；核心遷移測試見 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
+遷移的核心驗證見 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
 
 ## 目標規劃資料模型
 
-產品行為、時間集合的邊界與升版時機由 [GOAL_PLANNING.md](GOAL_PLANNING.md) 維護。此處定義邏輯資料結構，精確欄位、索引及約束由 migration 程式維護。
+使用者以日期安排目標，透過正式版本保留每次承諾的內容。Objective（目標）提供長期穩定 ID，Objective State（目標狀態）保存某個草稿或正式版本的內容。Planning Set（規劃集合）表示一組共同升版的時間範圍，集合的規則由 [GOAL_PLANNING.md](GOAL_PLANNING.md) 維護。
 
 ```mermaid
 erDiagram
-  space ||--o{ dimension : owns
-  dimension o|--o{ space : expands
-  space ||--o{ objective : owns
-  space ||--o{ planning_set : owns
-  space ||--o| planning_draft : edits
-  planning_set ||--o{ plan_version : publishes
-  planning_set ||--o{ objective_state : allocates
-  objective ||--o{ objective_state : identifies
-  objective o|--o{ objective_state : parent
-  dimension o|--o{ objective_state : categorizes
-  planning_draft o|--o{ objective_state : stages
-  plan_version o|--o{ objective_state : snapshots
+    space ||--o{ objective : owns
+    space ||--o{ planning_set : owns
+    space ||--o| planning_draft : edits
+    space ||--o{ dimension : categorizes
+    space ||--o{ label : defines
+    planning_set ||--o{ plan_version : publishes
+    objective ||--o{ objective_state : identifies
+    planning_draft o|--o{ objective_state : stages
+    plan_version o|--o{ objective_state : snapshots
 ```
 
-| 表名 | 用途及主要欄位 |
+| 表名 | 用途及重要欄位 |
 | --- | --- |
-| space | 名稱、排序、選填 source_dimension_id、封存狀態 |
-| dimension | space_id、名稱、排序、封存狀態 |
-| objective | space_id、穩定的目標識別碼及建立時間；可由各版內容追溯生命週期 |
-| planning_set | space_id、時間尺度、範圍識別鍵、latest_version_id；空間內尺度及範圍組合唯一 |
-| planning_draft | space_id（唯一）、基準版本資訊、修改時間 |
-| plan_version | planning_set_id、version_number、正式儲存時間；集合內版本號唯一 |
-| objective_state | objective_id、planning_set_id、選填 plan_version_id 或 planning_draft_id、標題、說明、選填 dimension_id、選填 parent_objective_id、配置類型、選填期間起迄、選填 deadline_date、deadline_at、deadline_kind、排序、選填文字達成條件；正式快照同時保存顯示所需的面向及父目標當時資訊 |
-| draft_plan_set | planning_draft_id、planning_set_id、選填 base_version_id；記錄草稿涉及的集合與起始正式版本 |
-| label | space_id、名稱、顏色、排序、封存狀態 |
-| objective_state_label | objective_state_id、label_id；組合唯一，正式快照保存當時名稱與顏色 |
+| objective | space_id、穩定目標 ID；目標內容由 objective_state 保存 |
+| planning_set | space_id、set_key（組合唯一）：規劃集合識別 |
+| plan_version | planning_set_id、version、created_at；集合內版本號唯一 |
+| planning_draft | space_id（唯一）、revision、active：空間完整工作稿 |
+| objective_state | objective_id、plan_version_id 或 planning_draft_id（二者擇一）、payload（目標內容 JSON） |
+| dimension、label | 空間的分類定義；label 額外保存 color |
 
-上述各表均遵循[資料表慣例](#資料表慣例)。Objective 提供不隨安排變更的獨立 ID；Objective State 保存可修改的草稿狀態或不可變的正式版本內容。每筆狀態只能隸屬草稿或正式版本其中之一。正式規劃由各集合最新正式版本組成，草稿對受影響集合提供完整替代狀態；兩者共用相同資料結構與讀取服務。Draft Plan Set 即使集合被清空也保留其變更範圍。
+objective_state.payload 保存目標標題、說明、父目標 ID、面向 ID、日期尺度、期間、期限、標籤 ID、順序、執行頻率、達成條件，以及快照顯示值（面向名稱、父目標標題、標籤名稱及顏色等）。這些 JSON 鍵的精確結構由 [PlanningContracts.ts](../src/shared/PlanningContracts.ts) 與 [ExecutionContracts.ts](../src/shared/ExecutionContracts.ts) 定義。自訂欄位套用及答案由下方自訂欄位資料模型保存。
 
 ### 一致性與保存
 
-- 面向、目標、規劃集合與版本均受其空間約束；空間來源面向可跨空間，且展開關係無循環。目標面向及父目標屬同一空間，父子關係無循環。
-- 同一目標在同一空間的有效正式規劃中最多有一個配置；草稿也遵守此規則。跨集合移動同時更新來源及目的集合。建立新目標時即分配穩定 ID。
-- 草稿保存及正式儲存均為交易。正式儲存檢查各受影響集合的基準版本仍為最新版本，避免多視窗覆蓋；所有變更集合的完整快照、版本號及最新版本指標一併提交，成功後清理已提交草稿。
-- 正式版本內容不可修改；還原舊版是以該版內容建立新草稿，若目標在其他集合已有配置，同步處理相關集合並提示使用者。歷史快照保留參照顯示值；目前名稱變更不修改歷史。
-- 規劃集合的時間尺度使用領域列舉及規範化範圍鍵；日期使用前述資料表慣例。對年度集合，範圍代表整個跨年度集合；其餘時間尺度依產品規格定義。
-- 同一 Durable Object 內的 SQLite 交易負責所有空間與版本一致性。以空間、集合、版本、目標 ID 和日期建立適當查詢索引。
+```mermaid
+flowchart LR
+    D[完整空間草稿及 revision] --> V[驗證目標及同空間參照]
+    V --> C[按時間集合比較變更]
+    C --> P[同一交易建立有變更集合的新版本]
+    P --> R[更新 revision 並清理草稿]
+    R --> S[各集合最大版本組成現行正式規劃]
+```
 
-標籤定義與目標狀態分開保存；標籤關聯隨草稿與正式快照複製，歷史快照保留顯示值。期限按業務日期及可選 UTC 時刻保存，配置期間和期限各自驗證，允許跨日工作。自訂欄位資料見[自訂欄位資料模型](#自訂欄位資料模型)。
+[PlanningService.ts](../src/application/PlanningService.ts)、[PlanningRepository.ts](../src/infrastructure/PlanningRepository.ts) 及 [PlanningCalendar.ts](../src/domain/PlanningCalendar.ts) 負責驗證、分組及保存。
+
+- 草稿以空間為單位保存完整目標集合；revision 檢查防止多視窗或助理覆蓋其他變更。
+- 目標父子關係及分類須符合空間邊界，父子關係維持無循環。應用層驗證 JSON 參照、日期、指標及目標 ID。
+- 正式發行比較新舊集合內容與自訂欄位，為有變更的集合建立完整快照；跨集合移動及清空集合在同一交易完成。各集合以最大 version 取得最新版本。
+- 歷史快照保留當時的顯示值與規則。還原歷史版本建立新草稿，正式儲存才產生新版本。原始執行事件持續引用穩定目標 ID。
 
 ## 初始化
 
-首次建立私人工作環境時，以交易建立資料結構並套用一次性通用 seed（初始化預設資料）。空間及面向依 [GOAL_PLANNING.md](GOAL_PLANNING.md#2-空間與面向)，主要面向及九宮格位置依 [PRODUCT.md](PRODUCT.md#九宮格初始範本)。標籤初始值依 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。通用初始值由 [Seed.ts](../src/infrastructure/Seed.ts)、各資料遷移及 [WorkAssessmentSeed.ts](../src/infrastructure/WorkAssessmentSeed.ts) 定義，UI 從資料庫讀取設定。
-
-使用唯一 migration/seed 版本保證重複啟動安全；使用者重新命名、調整格位及封存的設定必須持續保留。目標、正式版本、草稿、指標、日記、執行紀錄和回顧從空集合開始。正式資料從私人工作空間建立。
+首次建立資料結構時，migration 及 seed（初始化通用預設資料）建立可立即使用的空間、面向及九宮格。[Seed.ts](../src/infrastructure/Seed.ts) 定義羅盤初始範本，[WorkAssessmentSeed.ts](../src/infrastructure/WorkAssessmentSeed.ts) 定義工作必要性評估初始集合。使用者可自行調整設定；版本化初始化維持重啟安全與使用者資料。實際操作見 [PRODUCT.md](PRODUCT.md)。
 
 ## 執行記錄資料模型
 
-使用情境及計算語意以 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) 為準。本節定義支援自由記錄、執行頻率、可選量測及版本化達成條件的邏輯結構。
+執行記錄代表實際事件或待辦，與規劃快照有獨立生命週期。Metric（指標）定義量測名稱及單位，Metric Log（量測紀錄）保存執行事件上的實測值；達成條件與頻率保存在 objective_state.payload，由評估服務使用其規則計算。
 
 ```mermaid
 erDiagram
-  space ||--o{ execution_record : owns
-  space ||--o{ metric : owns
-  objective_state ||--o| execution_schedule : schedules
-  objective_state ||--o{ target : evaluates
-  metric o|--o{ target : source
-  execution_record ||--o{ execution_objective : links
-  objective ||--o{ execution_objective : links
-  execution_record ||--o{ metric_log : measures
-  metric ||--o{ metric_log : defines
-  compass_entry ||--o{ compass_execution : references
-  execution_record ||--o{ compass_execution : references
-  daily_entry o|--o{ execution_record : groups
+    space ||--o{ execution_record : owns
+    space ||--o{ metric : owns
+    execution_record ||--o{ execution_objective : links
+    objective ||--o{ execution_objective : links
+    execution_record ||--o{ metric_log : measures
+    metric ||--o{ metric_log : defines
+    compass_entry ||--o{ compass_execution : references
+    execution_record ||--o{ compass_execution : references
 ```
 
-| 表名 | 用途及主要欄位 |
+| 表名 | 用途及重要欄位 |
 | --- | --- |
-| execution_schedule | objective_state_id（唯一）、重複規則、適用起迄日期、選填星期及指定日期設定；隨所屬規劃狀態保存 |
-| target | objective_state_id、選填 metric_id、來源類型、評估期間類型及選填日期範圍、彙總方法、比較方式、選填目標值或範圍；隨所屬規劃狀態保存 |
-| execution_record | space_id、實際日期、標題、內容、完成狀態、checklist（待辦標記）、daily_objective_id（選填正式日目標）、human_effort_minutes（選填實際人類投入）、記錄與更新時間；精確欄位見 migration |
+| execution_record | space_id、business_date、title、content、completion、checklist、選填 daily_objective_id、human_effort_minutes、created_at、updated_at |
 | execution_objective | execution_record_id、objective_id；組合唯一 |
-| metric | space_id、名稱、量測單位、有效狀態 |
-| metric_log | execution_record_id、metric_id、數值、選填說明；每個實測值獨立 ID，日期沿用來源執行記錄 |
-| compass_execution | compass_entry_id、execution_record_id；組合唯一，同一執行事件可在不同視圖引用 |
-
-全部表遵循[資料表慣例](#資料表慣例)。自由記錄可沒有目標或實測值；完成及事件計數可使用直接目標關聯；量化評估透過共用 metric_log 取得數值。目標與指標的量測關聯由 target 定義，作為同一份維護來源。單位語意改變時建立新指標，保留原指標實測值的解讀方式。
+| metric | space_id、name、unit |
+| metric_log | execution_record_id、metric_id、value；日期沿用執行記錄 |
+| compass_execution | compass_entry_id、execution_record_id；組合唯一 |
 
 ### 版本與資料一致性
 
-- execution_schedule 及 target 隸屬 objective_state，草稿可編輯，正式快照不可變。正式發行與跨集合移動使用[目標規劃資料模型](#目標規劃資料模型)定義的交易，保存相應設定。
-- execution_record、execution_objective 與 metric_log 獨立於規劃版本；以穩定目標與指標 ID 關聯。所有關聯及量測須符合空間邊界；選填日記關聯須符合空間及業務日期。
-- 執行與實測值的保存及修改使用交易；同一筆實際事件在九宮格、工作台及目標頁共享 ID。純思考與目標關聯可使用 compass_entry_objective，實際執行則透過 compass_execution，兩者語意分離。
-- 評估以正式版本的 target、execution_schedule 及實際資料計算；彙總服務集中處理期間、去重、單位、缺少資料與比較規則。正式規劃快照保存規則及指標顯示資訊。規劃升版獨立於執行資料變更。
-- 指標來源以同空間的 metric_log ID 去重，直接事件來源以 execution_record ID 去重；有效記錄與期間依產品規格篩選。計算結果為衍生資料，原始資料及正式條件為唯一來源。
-- 以 space_id、日期、objective_id、metric_id 及關聯組合建立查詢索引；外部來源識別及轉換版本在後續整合專項確立。
+實際事件可有多個目標關聯與量測，並可在九宮格引用同一事件。保存及修改使用交易；解除關聯與刪除實際事件各有獨立語意。日期、完成、量測、頻率、統計期間及去重規則見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md)。規劃版本保存達成條件，實際事件修正後由共用評估服務重新計算。
 
-資料存取分層及 API 見 [ARCHITECTURE.md](ARCHITECTURE.md)。
+實體來源：[ExecutionMigration.ts](../src/infrastructure/ExecutionMigration.ts)、[ChecklistMigration.ts](../src/infrastructure/ChecklistMigration.ts)、[ExecutionRepository.ts](../src/infrastructure/ExecutionRepository.ts)。評估語意由 [AchievementEvaluator.ts](../src/domain/AchievementEvaluator.ts) 及共享契約維護。
 
 ## 執行控制資料模型
 
-產品行為由 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 維護。此模型將當日資源分配與規劃快照、實際事件分離，使用穩定目標 ID 保持關聯。
+每日核心安排（Focus）記錄當日最重要的成果承諾與資源預算；Checkpoint（檢查點）是下一次檢視工作的時間；Check-in（回報）保存進度判斷及其實際執行事件。工作恢復及跨日延續則保存重新投入工作所需的背景。
 
 ```mermaid
 erDiagram
-  space ||--o{ daily_focus : owns
-  objective ||--o{ daily_focus : focuses
-  objective_state ||--o{ daily_focus : based_on
-  daily_focus ||--o{ checkpoint : schedules
-  daily_focus ||--o{ check_in : receives
-  checkpoint o|--o| check_in : answered_by
-  execution_record ||--o| check_in : describes
-  objective ||--o{ resume_point : resumes
-  daily_focus o|--o{ resume_point : context
+    space ||--o{ daily_focus : owns
+    objective ||--o{ daily_focus : focuses
+    objective_state ||--o{ daily_focus : based_on
+    daily_focus ||--o{ checkpoint : schedules
+    daily_focus ||--o{ check_in : receives
+    checkpoint o|--o{ check_in : answered_by
+    execution_record ||--o| check_in : describes
+    objective ||--o{ resume_point : resumes
+    objective ||--o{ objective_work_state : tracks
+    execution_record ||--o{ execution_work_state : tracks
+    execution_record ||--o{ action_continuation : continues
 ```
 
-| 表名 | 用途及主要欄位 |
+| 表名 | 用途及重要欄位 |
 | --- | --- |
-| daily_focus | space_id、business_date、objective_id、objective_state_id（承諾當時的正式狀態）、預期成果、選填最低成果與下一步、選填 budget_minutes、minimum_outcome、work_estimate_minutes、狀態、建立與更新時間、選填變更原因及前次安排 ID |
-| checkpoint | daily_focus_id、due_at、狀態、建立時間、選填完成或取消時間 |
-| check_in | daily_focus_id、選填 checkpoint_id、execution_record_id（唯一）、卡點、下一步、可行性、選填完成比例；實際成果與時間由 execution_record 保存 |
-| resume_point | objective_id、選填 daily_focus_id、目前狀態、卡點、下一個動作、選填背景參照、等待原因、預計恢復時間、建立時間、選填恢復時間 |
+| daily_focus | space_id、business_date、objective_id、objective_state_id、outcome、minimum_outcome、work_estimate_minutes、budget_minutes、next_action、reason、active、created_at |
+| checkpoint | daily_focus_id、due_at、status、created_at、reason、replaces_checkpoint_id、assistant_token_id |
+| check_in | daily_focus_id、execution_record_id（唯一）、選填 checkpoint_id、blocker、next_action、forecast、next_checkpoint_at |
+| resume_point | objective_id、content、blocker、next_action、reference、reason、resume_at、created_at、resumed_at |
+| objective_work_state | objective_id、status、note、created_at；最新狀態由 ID 取得 |
+| execution_work_state | execution_record_id、status、note、next_action、reference、created_at；最新狀態由 ID 取得 |
+| action_continuation | space_id、source_date、target_date、source_kind、source_id、execution_record_id；來源及目標日期組合唯一 |
 
-各表遵循[資料表慣例](#資料表慣例)。新操作跨空間每日期最多一筆現行核心安排；舊資料多筆現行承諾由擁有者明確整理；更換核心或修改承諾時保留先前安排與變更理由，原安排的檢查點及回報仍可查詢。單純記錄實際進度不建立正式規劃版本。目標期限與標籤隨 objective_state 版本保存。
+每天跨空間只維持一筆現行核心承諾；更換或取消核心、檢查點及回報保存依 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 的業務語意。新檢查點保留原被替換 ID 與調整來源，回報的實際成果與工時由 execution_record 保存。檢查點狀態及回報的跨表變更在交易內完成。恢復及行動延續保留原有背景及來源，新的每日行動有獨立 ID。
 
-檢查時刻採 UTC 時戳並依業務時區顯示；每筆檢查點具有穩定 ID 和待回報、已回報或取消狀態，逾期由時刻及狀態推導。更新下一次檢查時保留歷史，已取消或已回報的檢查點不重複觸發。完成回報、更新檢查點、建立下一次檢查及實際事件保存採同一交易。助理可查詢現行安排、已到期檢查點及其回報。時間預算以分鐘保存；execution_record 增加選填 human_effort_minutes（實際人類投入），可後續擴充獨立計時資料，避免與量測數值及經過時間混淆。
-
-同一目標可跨日重複安排；每日核心、回報、恢復點及執行事件均受空間邊界約束。恢復點以穩定目標 ID 查詢，保留原工作背景。實際工作狀態可由執行記錄及最近恢復／狀態事件取得，避免改寫正式規劃快照。介入策略端的儲存責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
+實體來源：[FocusRepository.ts](../src/infrastructure/FocusRepository.ts)、[CheckpointMigration.ts](../src/infrastructure/CheckpointMigration.ts)、[ActionContinuationMigration.ts](../src/infrastructure/ActionContinuationMigration.ts)。介入策略的決策責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
 ## 自訂欄位資料模型
 
-產品語意由 [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) 維護。欄位定義可重用，套用及答案屬各個位置。
+自訂欄位集合保存可重複使用的問題及輸入欄位。套用（Assignment）表示將一組定義用於某個空間、目標狀態或規劃集合，答案隨該位置保存。正式版本保存當時的定義及答案。
 
 ```mermaid
 erDiagram
-  custom_field_set ||--o{ custom_field : defines
-  custom_field_set ||--o{ custom_field_assignment : applies
-  custom_field_assignment ||--o{ custom_field_value : contains
-  custom_field ||--o{ custom_field_value : identifies
-  space o|--o{ custom_field_assignment : space_scope
-  objective_state o|--o{ custom_field_assignment : objective_scope
-  draft_plan_set o|--o{ custom_field_assignment : draft_scope
-  plan_version o|--o{ custom_field_assignment : version_scope
+    custom_field_set ||--o{ custom_field : defines
+    custom_field_set ||--o{ custom_field_assignment : applies
+    custom_field_assignment ||--o{ custom_field_value : contains
+    custom_field ||--o{ custom_field_value : identifies
+    space o|--o{ custom_field_assignment : space_scope
+    objective_state o|--o{ custom_field_assignment : objective_scope
+    planning_draft o|--o{ custom_field_assignment : draft_scope
+    plan_version o|--o{ custom_field_assignment : version_scope
 ```
 
-| 表名 | 用途及主要欄位 |
+| 表名 | 用途及重要欄位 |
 | --- | --- |
-| custom_field_set | 名稱、說明、排序、封存狀態；私人帳號內共享 |
-| custom_field | custom_field_set_id、標題、說明、型別、選項、排序、封存狀態 |
-| custom_field_assignment | custom_field_set_id、四種選填位置外鍵（space_id、objective_state_id、draft_plan_set_id、plan_version_id）、集合名稱及欄位定義快照 |
-| custom_field_value | custom_field_assignment_id、custom_field_id、型別化值；組合唯一 |
+| custom_field_set | name、description、archived |
+| custom_field | custom_field_set_id、title、description、type、options（JSON）、position、archived |
+| custom_field_assignment | custom_field_set_id、space_id / objective_state_id / plan_version_id / planning_draft_id（四者擇一）、set_key（草稿集合識別）、definition（定義快照 JSON） |
+| custom_field_value | custom_field_assignment_id、custom_field_id、value（型別化 JSON）；組合唯一 |
 
-每筆套用只選一個位置，使用明確外鍵與唯一約束維持完整性；規劃草稿的位置為 draft_plan_set，正式集合的位置為 plan_version，個別目標的位置為 objective_state。集合名稱及欄位定義快照可採結構化 JSON，保存所有欄位 ID、型別、選項及順序，包含尚未填寫者。欄位答案以型別化值驗證，空白保持 null 或無答案列。歷史欄位 ID 透過封存保留。正式儲存時將套用、定義快照及答案一併複製並凍結；舊版還原沿用所選版本內容。空間層級的套用獨立保存，更新定義時以穩定 ID 處理相容答案。套用集合到規劃或目標須驗證空間權限及版本一致性。
+草稿集合的套用透過 planning_draft_id 與 set_key 區分。目標層套用屬於 objective_state，正式規劃集合層屬於 plan_version。快照保存欄位 ID、型別與選項，空白及答案語意由 [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) 與 [CustomFieldContracts.ts](../src/shared/CustomFieldContracts.ts) 維護。實體來源：[CustomFieldMigration.ts](../src/infrastructure/CustomFieldMigration.ts)、[CustomFieldRepository.ts](../src/infrastructure/CustomFieldRepository.ts)。
 
 ## 週期回顧與機器憑證
 
-| 表名 | 主要欄位與責任 |
+| 表名 | 用途及重要欄位 |
 | --- | --- |
-| period_review | space_id、period、start_date、end_date、reflection、improvement、updated_at；空間、週期與起日唯一 |
-| personal_period_review | period、start_date、end_date、reflection、improvement、updated_at；週期與起日唯一 |
-| access_token | name、digest（唯一 SHA-256 雜湊）、grants（空間 ID 與權限集合）、personal_scopes、created_at、expires_at、revoked_at；舊 space_id/scopes 供遷移前憑證與歷史關聯 |
+| period_review | space_id、period、start_date、end_date、reflection、improvement、updated_at；空間、週期及起日唯一 |
+| personal_period_review | period、start_date、end_date、reflection、improvement、updated_at；週期及起日唯一 |
+| access_token | name、digest（唯一）、grants、personal_scopes、created_at、expires_at、revoked_at；space_id、scopes 為已存在的資料關聯及舊憑證所需欄位 |
 
-回顧的文字獨立儲存，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 計算。機器憑證的權限與有效性規則見 [API_ACCESS.md](API_ACCESS.md)。各表使用獨立自動遞增 ID；匯出規格見 [PERIOD_REVIEW.md](PERIOD_REVIEW.md)。
+回顧保存使用者文字，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 從原始資料計算。機器憑證保存雜湊及授權 JSON；永久有效在資料庫以空的 expires_at 表示，API 轉換為 null。新憑證的授權以 grants、personal_scopes 為準，舊憑證只在 grants 為 null 時依既有範圍解讀。權限語意及撤銷見 [API_ACCESS.md](API_ACCESS.md)，實體來源為 [AccessRepository.ts](../src/infrastructure/AccessRepository.ts)。
 
-工作狀態表 `objective_work_state` 保存 objective_id、status、note、created_at，以每次狀態變更的獨立自動遞增 ID 保留歷史。現行狀態取同一目標最新一筆；業務語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。
+帳號認證表 user、session、account、verification、rate_limit 由 [AuthSchema.ts](../src/infrastructure/AuthSchema.ts) 與 Better Auth 管理，安全邊界見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 每日時間配置
 
-`time_block` 具有獨立自動遞增 ID，包含選填 space_id、business_date、title、start_minute、duration_minutes、選填 objective_id 與 execution_id，並依空間、日期、開始分鐘及全日日期建立索引。無空間行程不得關聯目標或執行記錄；有關聯時必須屬同一來源空間。兩項選填關聯採外鍵 ON DELETE SET NULL，保留行程文字與時間。產品操作及時間語意見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)。
+```mermaid
+erDiagram
+    space o|--o{ time_block : source
+    objective o|--o{ time_block : planned_goal
+    execution_record o|--o{ time_block : planned_action
+```
 
-每日行動的狀態歷史由 `execution_work_state` 保存 execution_record_id、status、note、next_action、reference、created_at；最新 ID 為現行狀態。`action_continuation` 保存 space_id、source_date、target_date、source_kind、source_id、execution_record_id，空間、來源與目標日期組合唯一，指向今日的執行記錄。兩表均具獨立自動遞增 ID。跨日操作語意見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#6-中斷平行工作與恢復)。
+time_block 保存 business_date、title、start_minute、duration_minutes 及選填 space_id、objective_id、execution_id。無空間行程為個人自由安排，目標與執行引用均為空；有關聯的行程須符合來源空間。兩項關聯採外鍵 ON DELETE SET NULL，保留行程時間及文字。
 
-`checkpoint` 同時保存安排原因 `reason`、被替換的 `replaces_checkpoint_id` 及執行調整的 `assistant_token_id`（擁有者為 null）。調整以交易取消原待檢查列並新增新列，既有 ID 與歷史保留，不新增 check_in 或 execution_record。來源憑證名稱從 access_token 取得。
+共用時間表的批次儲存以 expected 快照驗證並原子更新；授權及不透明 busy 區間見 [API_ACCESS.md](API_ACCESS.md)，時間粒度及 P/D 對照語意見 [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md)。實體來源：[PersonalTimeBlockMigration.ts](../src/infrastructure/PersonalTimeBlockMigration.ts)、[TimeBlockRepository.ts](../src/infrastructure/TimeBlockRepository.ts)。
 
-九宮格的顯示名稱來自 `dimension.name`，`compass_item` 僅保存羅盤、面向與位置的關聯。更換主要面向保留原 `compass_item.id` 與其日記、目標和執行引用；新面向初次選入時分配新關聯 ID。面向及羅盤同空間，已選入的面向須先更換才能封存。
