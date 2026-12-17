@@ -6,6 +6,8 @@ import { ExecutionRepository } from "../infrastructure/ExecutionRepository.ts";
 import { PlanningService } from "./PlanningService.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { Scale } from "../shared/PlanningContracts.ts";
+import { GoalChoices } from "../domain/GoalChoices.ts";
+import type { WorkState } from "../shared/FocusContracts.ts";
 
 export class ExecutionService {
     constructor(private readonly repository: ExecutionRepository, private readonly planning: PlanningService) {}
@@ -79,6 +81,14 @@ export class ExecutionService {
             const candidate = candidates.find(item => item.kind === choice.kind && item.sourceId === choice.sourceId);
             return candidate ? [this.repository.continueAction(spaceId, value.date, candidate)] : [];
         });
+    }
+
+    goalChoices(spaceId: number, date: string, work: WorkState[]) {
+        const published = this.planning.read(spaceId, false);
+        const draft = this.planning.read(spaceId);
+        const evidence = this.repository.goalCompletionEvidence(spaceId, date);
+
+        return GoalChoices.select(published, draft, work, evidence, date);
     }
 
     schedule(spaceId: number, date: string) {

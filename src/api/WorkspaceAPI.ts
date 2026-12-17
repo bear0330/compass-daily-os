@@ -96,7 +96,7 @@ export class WorkspaceAPI {
 
         PlanningAPI.register(routes, planning);
         FocusAPI.register(routes, focus);
-        ExecutionAPI.register(routes, execution);
+        ExecutionAPI.register(routes, execution, focus);
         CustomFieldAPI.register(routes, customFields);
         ReviewAPI.register(routes, review);
         AccessAPI.register(routes, access);

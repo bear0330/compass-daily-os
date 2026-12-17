@@ -49,6 +49,8 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 | 讀取統一時間表 | GET time-plan/{date} |
 | 安排統一時間表 | PUT time-plan/{date}；需要讀取統一時間表 |
 | 天氣、心情與健康狀態 | GET daily-summary/{date} 的 weather、mood、water、exercise |
+
+心情筆記屬於擁有者每日紀錄，透過擁有者每日完整資料讀寫；外部助理的狀態與筆記授權維持表列範圍。
 | 今日目標與自由筆記 | 同上，goal、journal |
 | 每日 PDCA | 同上，pdca |
 | 成功日記 | 同上，success |

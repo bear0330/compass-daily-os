@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { LocalWorkspaceFixture } from "./LocalWorkspaceFixture.ts";
+import { WorkStatus } from "../../src/shared/FocusContracts.ts";
+import { Completion } from "../../src/shared/ExecutionContracts.ts";
 
 export class LoginPage {
     constructor(private readonly page: Page) {}
@@ -213,11 +215,12 @@ export class DailyPage {
 
         await this.verifyExpandedReflection();
         if (await this.page.getByRole("button", { name: "個人", exact: true }).getAttribute("aria-pressed") === "true") {
-            await this.verifyMoodNoteAndGoalChoices();
+            await this.verifyActiveGoalChoices();
+            await this.verifyMoodNote();
         }
     }
 
-    private async verifyMoodNoteAndGoalChoices() {
+    private async verifyMoodNote() {
         const status = this.page.getByRole("group", { name: "心情", exact: true });
         const note = status.getByRole("button", { name: "心情筆記", exact: true });
         await note.click();
@@ -232,7 +235,9 @@ export class DailyPage {
         await note.click();
         await expect(editor.getByRole("textbox")).toHaveValue(text);
         await editor.press("Escape");
+    }
 
+    private async verifyActiveGoalChoices() {
         const date = await this.page.locator("#entry-date").inputValue();
         const spaces = await (await this.page.request.get("/api/v1/spaces")).json();
         const space = spaces.find((item: { name: string }) => item.name === "個人");
@@ -250,8 +255,21 @@ export class DailyPage {
         const removed = await create("Picker removed objective");
         const completed = await create("Picker completed objective");
         const active = await create("Picker active objective");
-        const work = await this.page.request.put(root + "/objectives/" + completed.id + "/work-state", { headers, data: { status: 6, note: "Finished" } });
+        const checked = await create("Picker checked objective");
+        const work = await this.page.request.put(root + "/objectives/" + completed.id + "/work-state", { headers, data: { status: WorkStatus.Completed, note: "Finished" } });
         expect(work.ok()).toBe(true);
+        const previous = new Date(date + "T00:00:00Z");
+        previous.setUTCDate(previous.getUTCDate() - 1);
+        const previousDate = previous.toISOString().slice(0, 10);
+        const check = await this.page.request.post(root + "/execution-records", { headers, data: {
+            date: previousDate, title: checked.title, content: "", completion: Completion.Done, checklist: true, objectiveIds: [checked.id], measurements: [], compassItemIds: [],
+        } });
+        expect(check.ok(), "A previously checked goal is saved").toBe(true);
+        const child = await this.page.request.post(root + "/execution-records", { headers, data: {
+            date, title: "Finish one related action", content: "", completion: Completion.Done, checklist: true, objectiveIds: [active.id], measurements: [], compassItemIds: [],
+        } });
+        expect(child.ok(), "A completed related action is saved").toBe(true);
+
         const draft = await (await this.page.request.get(root + "/planning-draft")).json();
         const removal = await this.page.request.put(root + "/planning-draft", { headers, data: { revision: draft.revision, goals: draft.goals.filter((goal: { id: number }) => goal.id !== removed.id), collectionFields: draft.collectionFields } });
         expect(removal.ok()).toBe(true);
@@ -263,14 +281,14 @@ export class DailyPage {
         await picker.getByRole("button", { name: "已有目標", exact: true }).click();
         const search = picker.getByRole("combobox", { name: "選擇目標", exact: true });
         await search.fill("Picker");
-        await expect(picker.getByRole("option", { name: /Picker active objective.*Picker regression label/ })).toBeVisible();
-        await expect(picker.getByRole("option", { name: /Picker removed objective|Picker completed objective/ })).toHaveCount(0);
+        await expect(picker.getByRole("option", { name: /Picker removed objective|Picker completed objective|Picker checked objective/ }), "Removed and completed goals are absent from new choices").toHaveCount(0);
+        await expect(picker.getByRole("option", { name: /Picker active objective.*Picker regression label/ }), "A goal with a completed child action remains available and shows its label").toBeVisible();
         await search.fill("Picker regression label");
         await expect(picker.getByRole("option", { name: /Picker active objective/ })).toBeVisible();
         await picker.getByRole("button", { name: "取消", exact: true }).click();
 
         const latest = await (await this.page.request.get(root + "/planning-draft")).json();
-        const ids = [removed.id, completed.id, active.id];
+        const ids = [removed.id, completed.id, active.id, checked.id];
         const publication = await this.page.request.post(root + "/planning-publications", { headers, data: { revision: latest.revision, goals: latest.goals.filter((goal: { id: number }) => !ids.includes(goal.id)), collectionFields: latest.collectionFields } });
         expect(publication.ok()).toBe(true);
         await this.page.reload();

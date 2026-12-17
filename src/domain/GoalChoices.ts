@@ -1,23 +1,34 @@
-import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.ts";
+import { Completion } from "../shared/ExecutionContracts.ts";
 import { WorkStatus, type WorkState } from "../shared/FocusContracts.ts";
 import type { GoalSnapshot, PlanningState } from "../shared/PlanningContracts.ts";
 
+export type GoalCompletionEvidence = {
+    objectiveId: number; date: string; title: string; dailyObjectiveId: number | null; completion: Completion | null;
+};
+
 export class GoalChoices {
-    static available(published: PlanningState, draft: PlanningState, work: WorkState[], records: ExecutionRecord[]) {
+    static select(published: PlanningState, draft: PlanningState, work: WorkState[], evidence: GoalCompletionEvidence[], date: string) {
         const draftIds = new Set(draft.goals.map(goal => goal.id));
         const completed = new Set(work.filter(state => state.status === WorkStatus.Completed).map(state => state.objectiveId));
+        const byGoal = new Map<number, GoalCompletionEvidence[]>();
 
-        for (const goal of published.goals) {
-            if (records.some(record => this.isCompletedGoal(record, goal))) {
-                completed.add(goal.id);
-            }
+        for (const record of evidence) {
+            const items = byGoal.get(record.objectiveId) ?? [];
+            items.push(record);
+            byGoal.set(record.objectiveId, items);
         }
 
-        return published.goals.filter(goal => (!draft.hasDraft || draftIds.has(goal.id)) && !completed.has(goal.id));
+        const pendingRemoval = draft.hasDraft && published.goals.some(goal => !draftIds.has(goal.id));
+        const ids = published.goals.filter(goal => (!draft.hasDraft || draftIds.has(goal.id)) &&
+            !completed.has(goal.id) && !this.isCompleted(goal, byGoal.get(goal.id) ?? [], date)).map(goal => goal.id);
+
+        return { ids, pendingRemoval };
     }
 
-    private static isCompletedGoal(record: ExecutionRecord, goal: GoalSnapshot) {
-        return record.completion === Completion.Done && (record.dailyObjectiveId === goal.id ||
-            (record.checklist && record.objectiveIds.includes(goal.id) && record.title === goal.title));
+    private static isCompleted(goal: GoalSnapshot, records: GoalCompletionEvidence[], date: string) {
+        const latest = records.find(record => (record.dailyObjectiveId === goal.id || record.title === goal.title) &&
+            (!goal.schedule || record.date === date));
+
+        return latest?.completion === Completion.Done;
     }
 }

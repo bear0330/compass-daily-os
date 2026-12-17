@@ -1,5 +1,5 @@
 .daily-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 8px 0 10px; }
-.status-group { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.status-group { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .status-label { color: var(--accent); font-size: 12px; white-space: nowrap; margin-right: 4px; }
 .icon-choices { display: flex; gap: 2px; }
 .status-icon { display: inline-grid; place-items: center; width: 40px; height: 42px; padding: 0; background: transparent; border-color: transparent; font-size: 23px; line-height: 1; border-radius: 9px; opacity: .65; }

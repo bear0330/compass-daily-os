@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Aggregate, Comparison, EvaluationPeriod, type Metric, type Target, type Schedule } from "../shared/ExecutionContracts.ts";
-import type { Goal } from "../shared/PlanningContracts.ts";
+import type { Goal, Label } from "../shared/PlanningContracts.ts";
+import { GoalOptions } from "./GoalOptions.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
 import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
@@ -17,8 +18,8 @@ const comparisonLabels = {
     [Comparison.AtLeast]: "至少", [Comparison.AtMost]: "至多", [Comparison.Range]: "範圍",
 };
 
-export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, schedule, onTargets, onSchedule }: {
-    client: HTTPClient; spaceId: number; goalId: number; goals: Goal[]; targets: Target[]; schedule: Schedule | null;
+export function GoalTrackingEditor({ client, spaceId, goalId, goals, labels, targets, schedule, onTargets, onSchedule }: {
+    client: HTTPClient; spaceId: number; goalId: number; goals: Goal[]; labels: Label[]; targets: Target[]; schedule: Schedule | null;
     onTargets: (targets: Target[]) => void; onSchedule: (schedule: Schedule | null) => void;
 }) {
     const [metrics, setMetrics] = useState<Metric[]>([]);
@@ -35,7 +36,7 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, targets, sc
         onTargets(targets.map((target, position) => position === index ? { ...target, ...patch } : target));
     }
 
-    const sources = goals.map(goal => ({ value: goal.id, label: (goal.title || "目前目標") + (goal.id === goalId ? "（自身）" : "") }));
+    const sources = goals.map(goal => ({ value: goal.id, label: (GoalOptions.label(goal, labels) || "目前目標") + (goal.id === goalId ? "（自身）" : "") }));
 
     if (!sources.some(option => option.value === goalId)) {
         sources.push({ value: goalId, label: "目前目標" });

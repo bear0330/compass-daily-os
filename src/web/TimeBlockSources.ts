@@ -15,7 +15,7 @@ export class TimeBlockSources {
         const caption = (items: number[]) => [space.name, ...items.map(id => labels.get(id)).filter(Boolean)].join(" · ");
 
         for (const goal of data.availableGoals.filter(goal => data.links.some(link => link.objectiveId === goal.id) || data.schedule.some(item => item.id === goal.id) || data.focus?.objectiveId === goal.id)) {
-            sources.push({ key: "goal-" + goal.id, title: goal.title, caption: [caption(data.links.filter(link => link.objectiveId === goal.id).map(link => link.itemId)), ...(goal.labels ?? []).map(label => "[" + label.name + "]")].join(" · "), spaceId: space.id, objectiveId: goal.id, executionId: null });
+            sources.push({ key: "goal-" + goal.id, title: goal.title, caption: [caption(data.links.filter(link => link.objectiveId === goal.id).map(link => link.itemId)), GoalOptions.tags(goal, data.labels)].filter(Boolean).join(" · "), spaceId: space.id, objectiveId: goal.id, executionId: null });
         }
         for (const record of data.records.filter(record => record.checklist)) {
             sources.push({ key: "action-" + record.id, title: record.title || "今日行動", caption: caption(record.compassItemIds), spaceId: space.id, objectiveId: record.dailyObjectiveId ?? record.objectiveIds[0] ?? null, executionId: record.id });

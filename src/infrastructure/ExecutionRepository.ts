@@ -3,6 +3,7 @@ import { ContinuationKind, type ActionWork, type ActionWorkInput, type Continuat
 import { WorkStatus } from "../shared/FocusContracts.ts";
 import { Completion, executionInputSchema, type ExecutionUpdate, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
+import type { GoalCompletionEvidence } from "../domain/GoalChoices.ts";
 
 export class ExecutionRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -100,6 +101,11 @@ export class ExecutionRepository {
         const rows = this.sql.exec<Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds" | "isCheckIn" | "checklist"> & { isCheckIn: number; checklist: number }>(
             "SELECT e.id,e.business_date AS date,e.title,e.content,e.completion,e.checklist,e.daily_objective_id AS dailyObjectiveId,e.created_at AS createdAt,e.human_effort_minutes AS effortMinutes,EXISTS(SELECT 1 FROM check_in c WHERE c.execution_record_id=e.id) AS isCheckIn FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND (? IS NULL OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)) ORDER BY e.business_date,e.id", spaceId, from, to, objectiveId ?? null, objectiveId ?? null).toArray();
         return rows.map(row => this.hydrate(row));
+    }
+
+    goalCompletionEvidence(spaceId: number, date: string) {
+        return this.sql.exec<GoalCompletionEvidence>(
+            "SELECT x.objective_id AS objectiveId,e.business_date AS date,e.title,e.daily_objective_id AS dailyObjectiveId,e.completion FROM execution_record e JOIN execution_objective x ON x.execution_record_id=e.id WHERE e.space_id=? AND e.business_date<=? AND e.checklist=1 ORDER BY e.business_date DESC,e.id DESC", spaceId, date).toArray();
     }
 
     save(spaceId: number, value: ExecutionInput, id?: number) {

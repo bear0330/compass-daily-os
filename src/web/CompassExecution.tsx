@@ -8,17 +8,18 @@ import { Notice } from "./Fields.tsx";
 import { Modal } from "./Modal.tsx";
 import { CompassActionDialog } from "./CompassActionDialog.tsx";
 import { ExecutionRecordDetails } from "./ExecutionRecordDetails.tsx";
-import { GoalChoices } from "../domain/GoalChoices.ts";
 
 class DailyExecutionReader {
     static async read(client: HTTPClient, spaceId: number, date: string) {
-        const [plan, metrics, links, records, schedule, current, draft, work] = await Promise.all([
+        const [plan, metrics, links, records, schedule, current, choices] = await Promise.all([
             client.readPlanning(spaceId, false), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date),
             client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date),
-            client.readPlanning(spaceId), client.listWorkStates(spaceId),
+            client.readGoalChoices(spaceId, date),
         ]);
 
-        return { goals: plan.goals, availableGoals: GoalChoices.available(plan, draft, work, records), pendingRemoval: draft.hasDraft && plan.goals.some(goal => !draft.goals.some(item => item.id === goal.id)), dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
+        const available = new Set(choices.ids);
+
+        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), pendingRemoval: choices.pendingRemoval, dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
     }
 }
 

@@ -53,7 +53,7 @@ export function DailyStatus({ value, onChange, disabled }: {
         <IconChoices label="天氣" value={value.weather} options={weatherOptions} onChange={next => update("weather", next)}/>
         <IconChoices label="心情" value={value.mood} options={moodOptions} onChange={next => update("mood", next)}
             action={<ActionIconButton icon={ActionIcon.Record} label="心情筆記" className="status-note" data-filled={Boolean(value.moodNote.trim())} aria-haspopup="dialog" onClick={() => setEditingMood(true)}/>}/>
-        {editingMood && !disabled && <DailyNoteDialog id="mood-note" title="心情筆記" value={value.moodNote} onChange={note => update("moodNote", note)} onClose={() => setEditingMood(false)}/> }
+        {editingMood && !disabled && <DailyNoteDialog id="mood-note" title="心情筆記" value={value.moodNote} onChange={note => update("moodNote", note)} onClose={() => setEditingMood(false)}/>}
         <div className="status-group" role="group" aria-label="飲水杯數">
             <span className="status-label">飲水</span>
             <button type="button" className="status-step" aria-label="減少一杯" disabled={value.water === 0} onClick={() => update("water", value.water - 1)}>−</button>
