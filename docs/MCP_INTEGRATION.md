@@ -46,7 +46,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | 回顧成果 | compass_review |
 | 讀取特別授權的自訂欄位 | compass_custom_fields |
 
-各工具由 `src/mcp/CompassTools.ts` 註冊，工具輸入以 camelCase，HTTP 查詢參數以 snake_case。底層 API 契約位於 `/api/openapi.json`。
+工具的精確名稱、描述、輸入及註冊條件由 [CompassTools.ts](../src/mcp/CompassTools.ts) 維護，呼叫時使用 MCP tools/list 回傳的當前授權工具契約。HTTP 契約及命名規則見 [ARCHITECTURE.md](ARCHITECTURE.md#api-first共用介面契約)。
 
 ## 檢查點調整
 

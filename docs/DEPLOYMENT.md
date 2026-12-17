@@ -28,7 +28,7 @@ flowchart TD
 
 ## 持續整合與部署
 
-GitHub Actions 是在 GitHub 執行專案建置與部署的服務。依 [DEVELOPMENT.md](DEVELOPMENT.md#開發階段與啟用條件)，正式測試階段先驗證 PR 最新 commit 的單元測試、建置及完整 Core Flow，再合併。main 分支更新或手動執行部署 workflow 時，安裝依賴、建置及部署。部署工作設定十分鐘上限；含資料遷移的版本另需可回復備份或 PITR 時點確認。
+GitHub Actions 是在 GitHub 執行專案建置與部署的服務。依 [DEVELOPMENT.md](DEVELOPMENT.md#標準工作流程)，合併前由審查者先驗證 PR 最新 commit 的單元測試、建置及完整 Core Flow，再合併。main 分支更新或手動執行部署 workflow 時，安裝依賴、建置及部署。部署工作設定十分鐘上限；資料遷移另須通過下方回復關卡。測試 workflow 依分支與路徑觸發，部署 workflow 由 main 更新獨立觸發；合併前的 CI 結果由審查者確認。
 
 在個人 Cloudflare 帳戶建立部署 API token，授權範圍限定該帳戶及必要的 Workers 編輯權限。於 GitHub Repository Settings → Secrets and variables → Actions 建立以下 Secrets：
 
@@ -45,10 +45,18 @@ Workflow 使用 Cloudflare CLI 的 `cf deploy --secrets-file` 將私人執行環
 
 首次開啟登入頁選擇「首次使用？初始化帳號」，輸入擁有者電子郵件、自己設定的至少 12 字元密碼及初始化代碼。建立帳號後，日常使用電子郵件與密碼登入。帳號初始化只允許空白帳號資料庫，並核對部署設定。憑證與私人資料安全邊界見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-投入個人資料前，人工確認真實登入、未授權 API、持久化及登出。正式測試階段的自動化驗收依 [DEVELOPMENT.md](DEVELOPMENT.md) 執行。
+投入個人資料前，人工確認真實登入、未授權 API、持久化及登出。自動化驗收依 [DEVELOPMENT.md](DEVELOPMENT.md) 執行。
 
 公開 OpenAPI 規格端點 /api/openapi.json 提供機器可讀介面，部署流程確認規格可讀及匿名業務 API 回應 401。遠端 MCP 連線與驗證見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。
 
+## 資料遷移與回復
+
+PITR（Point-in-Time Recovery，時間點回復）是將資料庫回到指定可回復時點的能力。涉及正式 SQLite Durable Object 資料升級的版本，在合併前確認可回復備份或 PITR 時點、隔離遷移測試及回復方案；具備回復能力後才合併觸發部署。部署前後確認匿名 API/MCP、安全契約與遷移錯誤，正式資料驗收由擁有者操作。
+
+資料庫與 Worker 版本回復須協調，回復到較早資料時點可能捨棄其後的寫入。單獨回退程式版本不能取代資料庫回復。資料一致性規則見 [DATA_MODEL.md](DATA_MODEL.md#個人每日資料與遷移)。
+
 ## 可觀測性
 
-Worker 設定明確啟用 Workers Logs、Invocation Logs 及 Traces；開發迭代期間保留 100% 取樣，並隱藏 URL 查詢字串。可於 Cloudflare Dashboard 的 Observability 查看請求結果及耗時。依使用量調整取樣率以控制儲存及攝取成本。日誌不得記錄日記、目標內容、密碼、Session 或 API 憑證。
+Observability（可觀測性）透過 Logs（事件及請求紀錄）與 Traces（執行追蹤）協助分析錯誤及延遲。
+
+[cloudflare.config.ts](../cloudflare.config.ts) 明確啟用 Workers Logs、Invocation Logs 及 Traces；開發迭代期間保留 100% 取樣，並隱藏 URL 查詢字串。可於 Cloudflare Dashboard 的 Observability 查看請求結果及耗時。依使用量調整取樣率以控制儲存及攝取成本。日誌不得記錄日記、目標內容、密碼、Session 或 API 憑證。

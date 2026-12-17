@@ -1,86 +1,82 @@
 # 開發與測試標準
 
-Compass Daily OS 的工程流程以實際使用情境為核心。每次交付應保持架構責任清楚、規則一致，並依開發階段選擇適當的驗證方式。
+Compass Daily OS 的工程流程以實際使用情境為核心，透過清楚的架構責任、可執行契約及自動化驗收維護可靠的私人管理系統。
 
 ## 開發規範來源
 
-實作人員與 coding agent 開始工作前須取得並閱讀專案適用的 CODE_PRINCIPLES.md（含 Rule 20）。正式測試階段開始前須完整閱讀 TESTING.md。兩份原始規範由其權責來源維護，透過經授權的私人位置提供；專案公開文件只記錄專案適用的決策。CODE_PRINCIPLES.md 的完整版本及 Rule 20 的原文為正式實作前必備資料。
+開始修改程式碼或測試前，取得並完整閱讀授權的私人 `CODE_PRINCIPLES.md` 與 `TESTING.md`。兩份規範由其權責來源維護，本文件定義 Compass 的適用方式。OO（物件導向）、DRY（共用邏輯單一維護來源）、SoC（關注點分離）及 Rule 20（依語意區隔程式碼邏輯單元）依原文執行。資料庫規則見 [DATA_MODEL.md](DATA_MODEL.md)，依賴方向見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-採 OO（物件導向）、DRY（共用邏輯單一維護來源）、SoC（關注點分離），測試程式碼適用同樣標準。命名、註解、錯誤處理與格式遵循 CODE_PRINCIPLES.md；資料庫命名及 ID 契約見 [DATA_MODEL.md](DATA_MODEL.md)。架構依賴方向見 [ARCHITECTURE.md](ARCHITECTURE.md)。
-
-## 開發階段與啟用條件
-
-目前依擁有者明確指示啟用**正式測試階段**。
-
-先前的探索與快速迭代階段：介面、使用情境、資料模型及架構以實際操作和回饋逐步定案。實作持續遵循 CODE_PRINCIPLES.md、OO、DRY、SoC 與 Rule 20。此階段以建置、部署、人工操作與必要的安全確認為主，保留既有測試程式，暫停新增、維護及例行執行自動化測試；GitHub Actions 專注於建置與部署。
-
-正式測試階段依 TESTING.md 建立或更新情境測試、確認程序可正常結束，並將測試作為部署前的必要關卡。以下測試工作流程與規格為目前適用的要求。
-
-## 正式測試階段的標準工作流程
+## 標準工作流程
 
 ```mermaid
 flowchart TD
-  A[閱讀產品、架構與原始規範] --> B[定義實際使用情境與驗收條件]
-  B --> C[實作最小完整功能及相關測試]
-  C --> D[執行受影響測試與 Core Flow]
-  D --> E[依 Rule 20 進行最後格式檢查]
-  E --> F[檢視 diff 確認只有排版變更]
-  F --> G[重跑測試及靜態檢查]
-  G --> H[驗收並提交]
+    A[閱讀需求、產品規格及工程規範] --> B[定義真實使用情境與驗收條件]
+    B --> C{已知 Bug}
+    C -->|是| R[Red：同一情境重現錯誤]
+    C -->|新功能或重構| I[實作及更新測試]
+    R --> I
+    I --> G[Green：相關測試及 Core Flow 通過]
+    G --> D[審查架構與同步責任文件]
+    D --> F[Rule 20：只調整排版]
+    F --> V[確認差異並重跑測試與建置]
+    V --> P[PR 審查與交付]
 ```
 
-已知 bug 的流程為先寫回歸測試、確認因正確原因失敗（red）、修正、重跑確認通過（green），再執行相關測試與核心流程。永久保留可防止重犯的回歸測試。每次重構後重跑測試。Rule 20 最後檢查只允許排版修改，確認 diff 並重跑測試。
+不貳過：已知 Bug 在修改正式程式前建立回歸測試，確認因報告的原因失敗（Red），修正原因後重跑同一測試（Green），保留該測試與 Red/Green 證據於 PR。每次重構重新執行受影響測試及核心流程。Rule 20 最後檢查依原文執行，獨立確認只改變排版並重跑驗證。
 
-## 測試分層
+Pull Request（PR）是提交程式變更供審查的 GitHub 機制。合併前確認最新提交的必要驗收結果；資料遷移與正式發布關卡見 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
-| 類型 | 驗證範圍 |
+## 測試架構
+
+E2E（End-to-End，端到端測試）從使用者實際入口走完整操作。Core Flow 是可獨立執行的核心情境驗證，以 Playwright（瀏覽器自動化工具）驅動 Chromium，使用真實本地 Worker、HTTP、SQLite Durable Object 及 MCP Client。
+
+```mermaid
+flowchart LR
+    P[Playwright 真實瀏覽器] --> W[本地 Worker]
+    M[MCP Client] --> W
+    W --> DB[(隔離 SQLite Durable Object)]
+    U[Node 單元與遷移測試] --> C[共享契約及核心邏輯]
+```
+
+| 驗證層次 | 程式入口與責任 |
 | --- | --- |
-| Core Flow E2E | 主要使用情境，真實瀏覽器、運行中的 Worker、真實 SQLite-backed Durable Object 測試資料庫 |
-| 其他 E2E | 核心流程之外的實際操作與錯誤情境 |
-| API integration | HTTP 路由、驗證、回應及持久化結果 |
-| Unit | 核心計算、複雜邏輯及不適合用 E2E 窮舉的邊界 |
+| Core Flow E2E | [CoreFlow.spec.ts](../tests/e2e/CoreFlow.spec.ts)：主要使用情境、真實登入、操作、重新讀取及 MCP |
+| 共用瀏覽器操作 | [BrowserPages.ts](../tests/e2e/BrowserPages.ts)：頁面操作、定位與等待 |
+| MCP 整合 | [RemoteMCPClient.ts](../tests/e2e/RemoteMCPClient.ts)：真實工具呼叫 |
+| 資料庫測試輔助 | [LocalWorkspaceFixture.ts](../tests/e2e/LocalWorkspaceFixture.ts)：隔離測試資料庫的特殊資料情境 |
+| Unit / migration | [tests](../tests)：重要計算、契約、更新衝突、遷移及時間布局等獨立邊界 |
+| CI（持續整合） | [prototype-check.yml](../.github/workflows/prototype-check.yml)：單元測試、建置、瀏覽器情境及報告 |
 
-E2E（End-to-End）是從使用者真實入口操作至資料保存的完整流程。以 TESTING.md 的真實瀏覽器要求為基準，TypeScript 專案使用 Playwright 驅動 Chromium，Workers 測試環境使用持久化、隔離的 SQLite Durable Object 測試儲存。Django 專用的 test runner、測試 Client 與 Python 目錄慣例對應至本專案的 TypeScript/Workers 工具鏈；不直接依賴 Django。核心瀏覽器測試以獨立 test mode 啟動 Worker、使用本地 SQLite Durable Object，測試資料與正式資料隔離。正式測試階段的 CI 由 GitHub Actions 執行。
+依 TESTING.md，以真實系統及使用情境優先，每個測試提供獨立驗證價值；共用基礎設施，測試程式遵循與產品相同的工程規則。真實認證至少由核心流程驗證，瀏覽器操作使用穩定定位與條件等待；驗證使用者畫面及資料保存結果。外部副作用服務依私人測試規範配置測試帳號或隔離替代。
 
-測試使用真實系統優先；外部有副作用的服務在具備測試憑證時使用真實測試環境，其餘依 TESTING.md 採隔離替代。至少一個流程驗證真實認證路徑。測試不得存取正式資料；憑證透過環境變數提供。共享瀏覽器管理、登入、資料準備、頁面物件及驗證 helper，避免冗餘測試與重複基礎設施。UI 透過穩定 id/name 與條件等待操作，驗證頁面結果和資料庫狀態。
+## 本地驗證
 
-## 核心驗收情境
-
-| 情境 | 驗收重點 |
-| --- | --- |
-| 初次登入 | 兩組九宮格存在；目標與個人記錄為空；可直接記錄 |
-| 記錄、重新開啟 | 真實保存、刷新後仍存在 |
-| 修改九宮格 | 名稱、位置可變更；歷史資料仍可查詢；重啟保留修改 |
-| 延後關聯 | 已有日記或行動後建立目標並連結；解除連結保留內容 |
-| 指標追蹤 | 單次實際值支援不同週期統計，驗證空資料、0、區間與目標變更 |
-| 權限 | 未授權的網頁、API 與替代入口無法存取個人資料 |
-| 跨空間每日管理 | 共用輸入不隨羅盤切換、空間筆記獨立、統一時間表、舊資料整理與跨空間憑證保護 |
-
-正式測試階段建立或更新核心瀏覽器測試，涵蓋登入、空白工作空間、輸入及重開確認。後續功能加入獨有情境；每個測試必須提供獨立的驗證價值。API 回應與資料庫結果共同驗證。MCP 階段追加以 MCP client 呼叫已驗證 API 的整合情境。
-
-## 測試命令
+在專案根目錄執行 `npm install`、`npx playwright install chromium`。實際命令由 [package.json](../package.json) 維護。
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | 核心資料契約與領域邏輯測試 |
-| `npm run test:e2e` | Core Flow 真實 Chromium 操作與 API 持久化驗證 |
-| `npm run test:all` | 完整測試 |
-| `npm run build` | Worker 與前端建置 |
+| `npm test` | Node 單元及資料遷移等測試 |
+| `npm run test:e2e` | 核心瀏覽器及 MCP 情境 |
+| `npm run test:all` | 上述兩組完整測試 |
+| `npm run build` | Worker 與前端正式建置 |
+| `npm run typecheck` | TypeScript 靜態型別檢查 |
 
-初次準備測試環境執行 `npm install`、`npx playwright install chromium`。瀏覽器測試建立短期測試設定，使用不持久化的獨立本地資料庫，完成後清除測試設定。正式測試階段的 CI 產生 JUnit 報告。正式部署設定見 [DEPLOYMENT.md](DEPLOYMENT.md)。
+[RunBrowserTests.mjs](../tests/RunBrowserTests.mjs) 建立短期 .dev.vars.test 並於結束清理；[playwright.config.ts](../playwright.config.ts) 在 localhost:8788 啟動獨立 test mode Worker；[vite.config.ts](../vite.config.ts) 設定 persistState: false，讓該次執行使用隔離、可在測試期間保存資料的 SQLite Durable Object，執行間不沿用既有本地或正式資料。JUnit XML（測試結果報告）由 Playwright 產生於 test-results/junit.xml。
+
+使用情境依 [產品規格](PRODUCT.md) 及各責任文件；跨空間整合驗收見 [PERSON_CENTERED_WORKSPACE.md](PERSON_CENTERED_WORKSPACE.md)。正式安全確認由部署流程維護。
 
 ## 文件寫作
 
-本 docs 目錄是持續維護的專案知識入口。
+文件的目的是讓人類及新 coding agent 能獨立理解、使用及維護專案。
 
-1. 每份文件先解釋專案目的與主題，使用淺白語言由整體到細節。
-2. 專案術語或縮寫首次出現時解釋其用途。
-3. 描述理想的標準流程與有效規格，以正向表述為主；重大容易誤解的限制明確提示。
-4. 保留長期有用的規則、設計理由、陷阱及注意事項；交付歷史由 Git commit 與 PR 管理。
-5. 同一規格只有一個維護來源；其他文件使用相對連結引用。
-6. 架構、流程及關係優先使用 Mermaid、SVG 或清楚的 ASCII 圖，再補充文字。
-7. 文件與程式契約同步更新；實作後以可執行契約為技術細節的唯一來源。
+1. 先說明專案目的、主題解決的問題與使用價值，採深入淺出的語言。
+2. 專有名詞、縮寫或特定工具首次出現時，先解釋其概念、用途及責任。
+3. 知識文件保存現行規格與長期知識；修改經過、一次性證據與驗收結果由 PR、commit 或 issue 保存。
+4. 以正向語句描述理想設計、標準操作與有效契約；重大安全風險或容易誤解的限制應明確警示。
+5. 以已定案的標準流程為主；尚未落實的設計須明確標為規劃，現況差異只在維護所需且取得確認時記載。
+6. 保存重要設計理由、來源、資料不變量、操作陷阱及工程規則，讓後續工作沿用正確決策。
+7. DRY（單一維護來源）：每項規格由 [文件責任表](README.md#文件責任與維護來源) 指定的文件或程式契約維護，其他位置以連結引用。
+8. 大架構、關係與流程先以 Mermaid、SVG、PNG 或 ASCII 圖表達，再補充文字。
+9. 依目的、整體架構、模組責任、使用流程、技術細節的順序組織內容。
 
-文件責任與閱讀順序見 [README.md](README.md)。
-
-遠端 MCP 使用真實 HTTP Client 與現有核心瀏覽器情境一起驗證，執行 `npm run test:all`。部署後匿名 MCP 驗證不使用正式 Token。
+每次實作同步更新責任文件，確認連結、名詞、圖及程式契約一致。精確欄位、路由、工具與執行設定以可執行契約為技術細節的唯一來源。
