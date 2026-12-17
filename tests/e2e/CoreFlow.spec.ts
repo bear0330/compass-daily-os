@@ -15,6 +15,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await login.initializeOwner("owner@example.test", "local-test-password-123", "local-test-initialization-token");
     await expect(page.locator(".compass-cell")).toHaveCount(9);
     await daily.verifyCompassAppearance();
+    await daily.verifyPreviousWorkday();
     await expect(page.locator("#journal")).toHaveValue("");
 
     await page.getByText("此空間的目標與筆記", { exact: true }).click();
