@@ -64,7 +64,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
     }
 
     const grants = spaces.flatMap(space => spaceScopes[space.id]?.length ? [{ spaceId: space.id, scopes: spaceScopes[space.id] }] : []);
-    const valid = (fullAccess || grants.length > 0 || personalScopes.length > 0) && grants.every(grant => AccessScopeRequirements.isValid(grant.scopes)) && PersonalScopeRequirements.isValid(personalScopes);
+    const valid = fullAccess || ((grants.length > 0 || personalScopes.length > 0) && grants.every(grant => AccessScopeRequirements.isValid(grant.scopes)) && PersonalScopeRequirements.isValid(personalScopes));
 
     function changeTokenMode(token: AccessTokenInfo, enabled: boolean) {
         if (enabled && !window.confirm("授予此憑證目前及未來所有助理讀寫權限，包含所有管理空間與個人共用資料？")) {
@@ -86,7 +86,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
         <fieldset disabled={busy || loading}>
             <label className="field" htmlFor="assistant-name">憑證名稱<input id="assistant-name" value={name} onChange={event => setName(event.target.value)}/></label>
             <label className="check-field" htmlFor="assistant-full-access"><input id="assistant-full-access" type="checkbox" checked={fullAccess} onChange={event => setFullAccess(event.target.checked)}/>全部助理權限（含未來新增）</label>
-            <p className="muted">全權限涵蓋所有現有及未來管理空間、個人共用資料與助理讀寫能力。僅授予可信任的助理；可在原憑證切換回個別授權。</p>
+            <p className="muted">全權限涵蓋所有現有及未來管理空間、個人共用資料與助理讀寫能力。僅授予可信任的助理；可在原憑證切換回原個別授權；直接建立全權限憑證時，取消全權限會回到未授予個別權限的狀態。</p>
             <fieldset disabled={fullAccess}>
             <div className="permission-heading">
                 <h3>空間權限</h3>
@@ -101,7 +101,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
             <label className="check-field"><input type="checkbox" checked={unlimited} onChange={event => setUnlimited(event.target.checked)}/>永久有效（直到撤銷）</label>
             <label className="field">有效天數（1–90）<input type="number" min={1} max={90} disabled={unlimited} value={validDays} onChange={event => setValidDays(Number(event.target.value))}/></label>
             <button className="primary" disabled={!name.trim() || !valid || (!unlimited && (!Number.isInteger(validDays) || validDays < 1 || validDays > 90))} onClick={() => run(async () => {
-                const token = await client.createAccessToken({ name, fullAccess, grants, personalScopes, validDays: unlimited ? null : validDays });
+                const token = await client.createAccessToken({ name, fullAccess, grants: fullAccess ? [] : grants, personalScopes: fullAccess ? [] : personalScopes, validDays: unlimited ? null : validDays });
                 const { token: secret, ...info } = token;
                 setIssued(secret);
                 setTokens(previous => [info, ...previous]);

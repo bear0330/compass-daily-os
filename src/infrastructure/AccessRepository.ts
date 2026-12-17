@@ -3,7 +3,7 @@ import { spaceGrantSchema, type AccessTokenInfo, type AccessScope, type AccessIn
 
 const grantStorageSchema = z.union([z.array(spaceGrantSchema), z.strictObject({ fullAccess: z.literal(true), grants: z.array(spaceGrantSchema) })]);
 
-type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy" | "expiresAt"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string; expiresAt: string };
+type TokenRow = Omit<AccessTokenInfo, "grants" | "personalScopes" | "legacy" | "expiresAt" | "fullAccess"> & { spaceId: number; scopes: string; grants: string | null; personalScopes: string; expiresAt: string };
 
 export class AccessRepository {
     constructor(private readonly storage: DurableObjectStorage) {}

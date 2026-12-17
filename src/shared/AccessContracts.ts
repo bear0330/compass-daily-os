@@ -68,9 +68,17 @@ export const personalScopeLabels = {
 };
 
 export class PersonalScopeRequirements {
-    static isValid(scopes: PersonalScope[]) {
-        return (!scopes.includes(PersonalScope.TimeWrite) || scopes.includes(PersonalScope.TimeRead)) &&
-            (!scopes.includes(PersonalScope.PDCAWrite) || scopes.includes(PersonalScope.PDCARead));
+    private static readonly dependencies: Partial<Record<PersonalScope, PersonalScope[]>> = {
+        [PersonalScope.TimeWrite]: [PersonalScope.TimeRead],
+        [PersonalScope.PDCAWrite]: [PersonalScope.PDCARead],
+    };
+
+    static allows(scope: PersonalScope, granted: PersonalScope[]) {
+        return granted.includes(scope) && (this.dependencies[scope] ?? []).every(required => granted.includes(required));
+    }
+
+    static isValid(granted: PersonalScope[]) {
+        return granted.every(scope => this.allows(scope, granted));
     }
 }
 
