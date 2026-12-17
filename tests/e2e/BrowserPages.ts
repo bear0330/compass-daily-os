@@ -73,6 +73,42 @@ export class SpaceSwitcherPage {
 export class DailyPage {
     constructor(private readonly page: Page) {}
 
+    async verifyPreviousWorkday() {
+        const date = this.page.locator("#entry-date");
+        const originalDate = await date.inputValue();
+        const previous = this.page.getByRole("button", { name: "前一天", exact: true });
+        const reflection = this.page.locator("#pdca-3");
+        const note = "Review the leap day results";
+
+        await date.fill("2024-02-29");
+        await expect(reflection).toBeVisible();
+        await reflection.fill(note);
+        await this.page.locator("#save-daily").click();
+        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+
+        await date.fill("2024-03-01");
+        await expect(reflection).toHaveValue("");
+        await reflection.fill("Unsaved reflection");
+        this.page.once("dialog", dialog => dialog.dismiss());
+        await previous.click();
+        await expect(date).toHaveValue("2024-03-01");
+        await expect(reflection).toHaveValue("Unsaved reflection");
+
+        this.page.once("dialog", dialog => dialog.accept());
+        await previous.click();
+        await expect(date).toHaveValue("2024-02-29");
+        await expect(reflection, "Previous day's saved PDCA is displayed").toHaveValue(note);
+
+        await date.fill("2025-01-01");
+        await expect(reflection).toHaveValue("");
+        await previous.click();
+        await expect(date).toHaveValue("2024-12-31");
+        await expect(reflection).toHaveValue("");
+
+        await date.fill(originalDate);
+        await expect(reflection).toBeVisible();
+    }
+
     async record(journal: string, success: string) {
         await this.page.locator("#journal").fill(journal);
         await this.page.locator("#success").fill(success);
