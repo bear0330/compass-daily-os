@@ -202,6 +202,7 @@ export class DailyPage {
         const recordsPath = root + "/execution-records?from=" + date + "&to=" + date;
         const records = await (await this.page.request.get(recordsPath)).json();
         const action = records.find((record: { directObjectiveId?: number }) => record.directObjectiveId === goal.id);
+
         expect(action, "Selecting a formal goal creates an editable action immediately").toBeDefined();
         expect(action.title).toBe("執行" + title);
         expect(action.effortMinutes).toBeNull();
@@ -210,6 +211,7 @@ export class DailyPage {
         const links = await (await this.page.request.get(root + "/compass-goals?date=" + date)).json();
         const link = links.find((item: { objectiveId: number }) => item.objectiveId === goal.id);
         const headers = { Origin: new URL(this.page.url()).origin };
+
         const repeated = await this.page.request.post(root + "/compass-goals", { headers, data: { date, itemId: link.itemId, objectiveId: goal.id } });
         expect(repeated.ok()).toBe(true);
         const saved = await (await this.page.request.get(recordsPath)).json();
@@ -217,6 +219,7 @@ export class DailyPage {
 
         const updated = await this.page.request.put(root + "/execution-records/" + action.id, { headers, data: { ...action, title: "Renamed direct action", effortMinutes: 188 } });
         expect(updated.ok()).toBe(true);
+
         const afterUpdateLinks = await (await this.page.request.get(root + "/compass-goals?date=" + date)).json();
         expect(afterUpdateLinks.find((item: { objectiveId: number }) => item.objectiveId === goal.id).id, "Editing an action preserves the compass link ID").toBe(link.id);
 
@@ -225,12 +228,14 @@ export class DailyPage {
         expect(block.ok()).toBe(true);
         const secondBlock = await this.page.request.post(timePath, { headers, data: { title, startMinute: 900, durationMinutes: 15, objectiveId: goal.id, executionId: action.id } });
         expect(secondBlock.ok()).toBe(true);
+
         const comparison = await (await this.page.request.get(root + "/daily-comparison/" + date)).json();
         const group = comparison.groups.find((item: { evidence: { id: number }[] }) => item.evidence.some(event => event.id === action.id));
         expect(group.actualMinutes).toBe(188);
         expect(group.plannedMinutes).toBe(165);
         expect(group.gapMinutes).toBe(23);
         expect(group.evidence.filter((event: { id: number }) => event.id === action.id)).toHaveLength(1);
+
         for (const response of [block, secondBlock]) {
             const savedBlock = await response.json();
             expect((await this.page.request.delete(timePath + "/" + savedBlock.id, { headers })).ok()).toBe(true);
@@ -249,6 +254,7 @@ export class DailyPage {
         const allocation = await this.page.request.post(root + "/objectives", { headers });
         expect(allocation.ok()).toBe(true);
         const { id } = await allocation.json();
+
         const goal = { id, title: "Exercise three times weekly", description: "", dimensionId: null, parentId: null,
             scale: Scale.Week, period: "2024-02-26", deadline: null, labelIds: [], position: plan.goals.length,
             targets: [{ metricId: null, aggregate: Aggregate.Count, period: EvaluationPeriod.Week, comparison: Comparison.AtLeast,
@@ -266,8 +272,10 @@ export class DailyPage {
             ids.push(action.id);
             expect(action.directObjectiveId).toBe(id);
             expect(action.effortMinutes).toBeNull();
+
             const result = await this.page.request.put(root + "/execution-records/" + action.id, { headers, data: { ...action, completion: Completion.Done, effortMinutes: 30 } });
             expect(result.ok()).toBe(true);
+
             const achievement = await (await this.page.request.get(root + "/objectives/" + id + "/achievement?date=" + date)).json();
             expect(achievement[0].actual, "Each distinct exercise event counts exactly once").toBe(index + 1);
             if (index < 2) {

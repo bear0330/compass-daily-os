@@ -43,6 +43,7 @@ export class ExecutionRepository {
         return this.storage.transactionSync(() => {
             this.ensureDirectActionInTransaction(spaceId, input.date, input.objectiveId, [input.itemId]);
             const link = this.listCompassGoals(spaceId, input.date).find(item => item.objectiveId === input.objectiveId && item.itemId === input.itemId);
+
             if (!link) {
                 throw new Error("Compass goal link not found");
             }
@@ -60,16 +61,19 @@ export class ExecutionRepository {
         const goal = this.readGoal(spaceId, objectiveId);
         const records = this.list(spaceId, date, date, goal.id);
         const direct = DirectGoalAction.find(records, goal.id);
+
         const links = this.listCompassGoals(spaceId, date).filter(link => link.objectiveId === goal.id);
         const legacy = links.flatMap(link => DirectGoalAction.legacyCandidates(records, goal, link.itemId));
         const promoted = records.filter(record => record.checklist && !record.isCheckIn && record.dailyObjectiveId === goal.id && record.directObjectiveId == null);
         const candidates = [...new Map([...legacy, ...promoted].map(record => [record.id, record])).values()];
+
         if (!direct && candidates.length > 1) {
             throw new RangeError("Multiple matching historical actions; resolve the existing records before creating a direct action");
         }
 
         const itemIds = [...new Set([...links.map(link => link.itemId), ...requestedItems])];
         const action = direct ?? candidates[0] ?? this.saveRecord(spaceId, DirectGoalAction.input(goal, date, itemIds));
+
         if (!direct) {
             this.sql.exec("UPDATE execution_record SET direct_objective_id=? WHERE id=?", goal.id, action.id);
         }

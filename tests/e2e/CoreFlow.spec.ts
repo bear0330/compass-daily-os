@@ -404,6 +404,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect(available).toContain("compass_create_execution_record");
         expect(available).toContain("compass_update_execution_record");
         expect(available).toContain("compass_ensure_daily_goal_action");
+
         const ensured = await writer.call("compass_ensure_daily_goal_action", { spaceId: businessId, objectiveId: data.focus.objectiveId, date });
         expect(ensured.id).toBe(coreRecords.find((record: { directObjectiveId?: number }) => record.directObjectiveId === data.focus.objectiveId).id);
         await writer.expectRejected("compass_ensure_daily_goal_action", { spaceId: personalId, objectiveId: data.focus.objectiveId, date }, "Compass API returned HTTP 401");

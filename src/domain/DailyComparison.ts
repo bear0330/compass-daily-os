@@ -46,8 +46,10 @@ export class DailyComparisonEvaluator {
         for (const block of blocks) {
             const action = block.executionId === null ? undefined : byId.get(block.executionId);
             const directGoal = action?.directObjectiveId ?? null;
+
             const key = directGoal !== null ? "goal-" + directGoal : block.executionId !== null ? "action-" + block.executionId : block.objectiveId !== null ? "goal-" + block.objectiveId : "block-" + block.id;
             const group = groups.get(key);
+
             if (group) {
                 group.blocks.push(block);
                 if (directGoal !== null) {

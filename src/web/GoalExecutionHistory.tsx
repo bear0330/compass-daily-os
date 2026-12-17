@@ -10,6 +10,7 @@ import { Notice } from "./Fields.tsx";
 
 export function GoalExecutionHistory({ client, spaceId, goal }: { client: HTTPClient; spaceId: number; goal: Goal }) {
     const [open, setOpen] = useState(false);
+
     return <section>
         <button type="button" onClick={() => setOpen(previous => !previous)} aria-expanded={open}>目標執行記錄</button>
         {open && <GoalExecutionList client={client} spaceId={spaceId} goal={goal}/>}
@@ -19,6 +20,7 @@ export function GoalExecutionHistory({ client, spaceId, goal }: { client: HTTPCl
 function GoalExecutionList({ client, spaceId, goal }: { client: HTTPClient; spaceId: number; goal: Goal }) {
     const today = LocalClock.display(new Date().toISOString()).slice(0, 10);
     const bounds = PlanningCalendar.goalBounds(goal) ?? [PlanningCalendar.addDays(today, -30), today];
+
     const [from, setFrom] = useState(bounds[0]);
     const [to, setTo] = useState(bounds[1]);
     const [date, setDate] = useState(today < bounds[0] ? bounds[0] : today > bounds[1] ? bounds[1] : today);
