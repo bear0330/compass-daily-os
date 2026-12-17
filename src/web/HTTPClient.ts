@@ -249,6 +249,10 @@ export class HTTPClient {
         return this.request<Achievement[]>(this.spacePath(spaceId, "objectives/" + objectiveId + "/achievement") + "?" + new URLSearchParams({ date }));
     }
 
+    readGoalChoices(spaceId: number, date: string) {
+        return this.request<{ plan: PlanningState; ids: number[]; pendingRemoval: boolean }>(this.spacePath(spaceId, "goal-choices") + "?" + new URLSearchParams({ date }));
+    }
+
     readSchedule(spaceId: number, date: string) {
         return this.request<GoalSnapshot[]>(this.spacePath(spaceId, "execution-schedule") + "?" + new URLSearchParams({ date }));
     }

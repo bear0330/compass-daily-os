@@ -11,12 +11,15 @@ import { ExecutionRecordDetails } from "./ExecutionRecordDetails.tsx";
 
 class DailyExecutionReader {
     static async read(client: HTTPClient, spaceId: number, date: string) {
-        const [plan, metrics, links, records, schedule, current] = await Promise.all([
-            client.readPlanning(spaceId, false), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date),
+        const [choices, metrics, links, records, schedule, current] = await Promise.all([
+            client.readGoalChoices(spaceId, date), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date),
             client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date),
         ]);
 
-        return { goals: plan.goals, dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
+        const plan = choices.plan;
+        const available = new Set(choices.ids);
+
+        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), pendingRemoval: choices.pendingRemoval, dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
     }
 }
 
@@ -165,8 +168,8 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
         })}
         <button type="button" className="compass-add" onClick={() => setAdding(true)}>＋ 新增目標／行動</button>
         {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} itemId={itemId} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
-        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} itemDimensionId={itemDimensionId} goals={data.goals} dimensions={data.dimensions} labels={data.labels} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
-        {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
+        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} itemDimensionId={itemDimensionId} goals={data.availableGoals} pendingRemoval={data.pendingRemoval} dimensions={data.dimensions} labels={data.labels} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
+        {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} availableGoals={data.availableGoals} labels={data.labels} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {error && <Notice error>{error}</Notice>}
     </div>;
 }
@@ -220,7 +223,7 @@ export function DailyExecutionList({ client, spaceId, spaceName, date, data, onC
         </article>)}
         {unassignedRecords.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p><ActionWorkSummary record={record}/>{record.checklist && <label className="check-field"><input type="checkbox" checked={record.completion === Completion.Done} disabled={busy} onChange={async () => { setBusy(true); try { await client.saveExecution(spaceId, { ...record, completion: record.completion === Completion.Done ? null : Completion.Done }, record.id); data.refresh(); } catch (reason) { console.error("Checklist update failed", reason); setError("未能更新完成狀態"); } finally { setBusy(false); } }}/>完成</label>}{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => record.checklist ? setWorking({ title: record.title, record }) : setEditing({ record })}>工作狀態與記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
         {error && <Notice error>{error}</Notice>}
-        {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
+        {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} availableGoals={data.availableGoals} labels={data.labels} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
         <button type="button" onClick={() => setEditing({})}>＋ 新增執行記錄</button>
     </div>;

@@ -1,4 +1,5 @@
 import { SearchableSelect } from "./SearchableMultiSelect.tsx";
+import { GoalOptions } from "./GoalOptions.ts";
 import { Modal } from "./Modal.tsx";
 import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
 import { useState } from "react";
@@ -100,7 +101,7 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
                 </select></label>
                     {addingDimension ? <div className="goal-actions"><input aria-label="新面向名稱" value={dimensionName} maxLength={120} onChange={event => setDimensionName(event.target.value)}/><button type="button" disabled={dimensionBusy || !dimensionName.trim()} onClick={createDimension}>建立面向</button><button type="button" disabled={dimensionBusy} onClick={() => setAddingDimension(false)}>取消新增</button></div> : <button type="button" className="plain" onClick={() => setAddingDimension(true)}>＋ 新增面向</button>}
                 </div>
-                <SearchableSelect label="上層目標" options={goals.filter(item => item.id !== goal.id).map(item => ({ value: item.id, label: item.title + (item.period ? " · " + item.period : "") }))}
+                <SearchableSelect label="上層目標" options={goals.filter(item => item.id !== goal.id).map(item => GoalOptions.option(item, labels, true))}
                     value={value.parentId ?? undefined} onChange={id => update("parentId", id ?? null)} placeholder="搜尋上層目標…"/>
                 <label className="field">規劃尺度<select value={value.scale} onChange={event => changeScale(Number(event.target.value) as Scale)}>
                     {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -110,7 +111,7 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
                 {value.deadline && <><label className="field">期限時刻（選填）<input type="time" value={LocalClock.display(value.deadlineAt ?? null).slice(11)} onChange={event => update("deadlineAt", LocalClock.instant(event.target.value ? value.deadline + "T" + event.target.value : ""))}/></label><label className="field">期限類型<select value={value.deadlineKind ?? DeadlineKind.Adjustable} onChange={event => update("deadlineKind", Number(event.target.value) as DeadlineKind)}><option value={DeadlineKind.Adjustable}>可調整</option><option value={DeadlineKind.Fixed}>固定承諾</option></select></label></>}
             </div>
             <GoalLabelPicker labels={labels} value={value.labelIds} onChange={ids => update("labelIds", ids)}/>
-            <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
+            <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} labels={labels} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
             <details><summary>自訂欄位集合</summary><AssignmentEditor definitions={definitions} value={value.customFields ?? []} onChange={fields => update("customFields", fields)}/></details>
             {error && <p role="alert" className="notice error">{error}</p>}
             <div className="planning-actions">{!isNew && <button onClick={remove}>移除目標</button>}<button onClick={cancel}>取消</button><button className="primary" disabled={dimensionBusy} onClick={save}>確認修改</button></div>

@@ -39,19 +39,19 @@ function SearchableControl<T extends Key, Multi extends boolean>({ label, ...pro
     </div>;
 }
 
-export function SearchableSelect<T extends Key>({ label, options, value, onChange, disabled = false, placeholder = "搜尋或選擇…" }: PickerProps<T> & {
-    value: T | undefined; onChange: (value: T | undefined) => void;
+export function SearchableSelect<T extends Key>({ label, options, selectedOptions = options, value, onChange, disabled = false, placeholder = "搜尋或選擇…" }: PickerProps<T> & {
+    value: T | undefined; onChange: (value: T | undefined) => void; selectedOptions?: Option<T>[];
 }) {
-    const selected = value === undefined ? null : PickerOptions.selected(options, [value])[0];
+    const selected = value === undefined ? null : PickerOptions.selected(selectedOptions, [value])[0];
 
     return <SearchableControl<T, false> label={label} options={options} value={selected} isDisabled={disabled} placeholder={placeholder}
         isClearable onChange={item => onChange(item?.value)}/>;
 }
 
-export function SearchableMultiSelect({ label, options, value, onChange, disabled = false }: PickerProps<number> & {
-    value: number[]; onChange: (value: number[]) => void;
+export function SearchableMultiSelect({ label, options, selectedOptions = options, value, onChange, disabled = false }: PickerProps<number> & {
+    value: number[]; onChange: (value: number[]) => void; selectedOptions?: Option<number>[];
 }) {
-    const selected = PickerOptions.selected(options, value);
+    const selected = PickerOptions.selected(selectedOptions, value);
 
     return <SearchableControl<number, true> label={label} options={options} value={selected} isDisabled={disabled}
         isMulti closeMenuOnSelect={false} onChange={items => onChange(items.map(item => item.value))}/>;

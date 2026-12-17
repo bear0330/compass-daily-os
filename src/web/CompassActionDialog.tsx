@@ -6,12 +6,13 @@ import type { CompassGoal, ExecutionRecord } from "../shared/ExecutionContracts.
 import { HTTPClient } from "./HTTPClient.ts";
 import { Modal } from "./Modal.tsx";
 import { Notice } from "./Fields.tsx";
+import { GoalOptions } from "./GoalOptions.ts";
 
 type Mode = "action" | "goal" | "reference" | "record";
 
-export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, itemDimensionId, goals, dimensions, labels, links, records, onSaved, onClose }: {
+export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, itemDimensionId, goals, pendingRemoval, dimensions, labels, links, records, onSaved, onClose }: {
     client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string; itemDimensionId: number;
-    goals: GoalSnapshot[]; dimensions: Dimension[]; labels: Label[]; links: CompassGoal[]; records: ExecutionRecord[];
+    goals: GoalSnapshot[]; pendingRemoval: boolean; dimensions: Dimension[]; labels: Label[]; links: CompassGoal[]; records: ExecutionRecord[];
     onSaved: () => void; onClose: () => void;
 }) {
     const [mode, setMode] = useState<Mode>("action");
@@ -78,8 +79,9 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             }}>{option.label}</button>)}</div>
             {(mode === "action" || mode === "goal") && <label className="field">{mode === "action" ? "想做什麼？" : "目標名稱"}<input autoFocus maxLength={120} value={title} disabled={createdGoalId !== undefined} placeholder="例如：看一下黃金走勢" onChange={event => setTitle(event.target.value)}/></label>}
             {mode !== "record" && <SearchableSelect label={mode === "reference" ? "選擇目標" : mode === "goal" ? "上層目標（選填）" : "關聯目標（選填）"}
-                options={choices.map(goal => ({ value: goal.id, label: goal.title + (goal.period ? " · " + goal.period : "") }))}
+                options={choices.map(goal => GoalOptions.option(goal, labels, true))}
                 value={goalId} onChange={setGoalId} disabled={busy || createdGoalId !== undefined} placeholder="搜尋正式目標…"/>}
+            {mode !== "record" && pendingRemoval && <p className="muted">草稿中移除的目標已從新增選單隱藏；在目標規劃按「正式儲存」即可更新正式版本。</p>}
             {mode === "goal" && <><label className="field">面向（選填）<select value={dimensionId ?? ""} disabled={createdGoalId !== undefined} onChange={event => setDimensionId(event.target.value ? Number(event.target.value) : undefined)}>
                 <option value="">未分類</option>{dimensions.filter(item => !item.archived).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label><GoalLabelPicker labels={labels} value={labelIds} onChange={setLabelIds} disabled={createdGoalId !== undefined}/><p className="muted">建立 {date} 的正式日目標，既有草稿將保留。</p></>}

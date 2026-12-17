@@ -5,9 +5,10 @@ import { APIResponses as R } from "./APIResponses.ts";
 import { metricInputSchema, compassGoalInputSchema, compassExecutionSchema, executionInputSchema, executionUpdateSchema } from "../shared/ExecutionContracts.ts";
 import { z } from "zod";
 import { ExecutionService } from "../application/ExecutionService.ts";
+import type { FocusService } from "../application/FocusService.ts";
 
 export class ExecutionAPI {
-    static register(router: APIRoutes, service: ExecutionService) {
+    static register(router: APIRoutes, service: ExecutionService, focus: FocusService) {
         const id = APIQueries.id;
         const date = APIQueries.date;
         const root = "/api/v1/spaces/:spaceId";
@@ -30,6 +31,11 @@ export class ExecutionAPI {
         router.put(root + "/execution-records/:id", { summary: "Update execution", response: R.execution, body: executionInputSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), id.parse(context.req.param("id")))));
         router.put(root + "/execution-records/:id/changes", { summary: "Update specified execution fields with an expected snapshot", response: R.execution, body: executionUpdateSchema }, async context => context.json(service.update(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
         router.delete(root + "/execution-records/:id", { summary: "Delete execution", response: R.identifier }, context => context.json(service.deleteExecution(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
+        router.get(root + "/goal-choices", { summary: "Read owner goal choices for daily work", response: z.object({ plan: R.planning, ids: z.array(id), pendingRemoval: z.boolean() }), query: APIQueries.dateInput }, context => {
+            const spaceId = id.parse(context.req.param("spaceId"));
+
+            return context.json(service.goalChoices(spaceId, date.parse(context.req.query("date")), focus.listWorkStates(spaceId)));
+        });
         router.get(root + "/execution-schedule", { summary: "Read scheduled objectives", response: z.array(R.goal), query: APIQueries.dateInput }, context => context.json(service.schedule(id.parse(context.req.param("spaceId")), date.parse(context.req.query("date")))));
         router.get(root + "/objectives/:id/achievement", { summary: "Evaluate achievement", response: z.array(R.achievement), query: APIQueries.achievement }, context => {
             const query = APIQueries.achievement.parse(context.req.query());
