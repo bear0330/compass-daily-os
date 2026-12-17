@@ -227,7 +227,7 @@ erDiagram
 | personal_period_review | period、start_date、end_date、reflection、improvement、updated_at；週期及起日唯一 |
 | access_token | name、digest（唯一）、grants、personal_scopes、created_at、expires_at、revoked_at；space_id、scopes 為已存在的資料關聯及舊憑證所需欄位 |
 
-回顧保存使用者文字，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 從原始資料計算。機器憑證保存雜湊及授權 JSON；永久有效在資料庫以空的 expires_at 表示，API 轉換為 null。grants 的 JSON 陣列保存個別空間授權；全權限模式保存含 fullAccess 與原 grants 的 JSON 物件，personal_scopes 保留個別共用授權。既有 grants 為 null 的憑證依原空間範圍解讀。授權模式切換維持 digest、效期及撤銷欄位不變；若回退至不支援全權限物件的舊程式版本，須先在新版關閉全權限模式。權限語意及撤銷見 [API_ACCESS.md](API_ACCESS.md)，實體來源為 [AccessRepository.ts](../src/infrastructure/AccessRepository.ts)。
+回顧保存使用者文字，摘要依 [PERIOD_REVIEW.md](PERIOD_REVIEW.md) 從原始資料計算。機器憑證保存雜湊及授權 JSON；永久有效在資料庫以空的 expires_at 表示，API 轉換為 null。grants 的 JSON 陣列保存個別空間授權；全權限模式保存含 fullAccess 與原 grants 的 JSON 物件，personal_scopes 保留個別共用授權。既有 grants 為 null 的憑證依原空間範圍解讀。授權模式切換維持 digest、效期及撤銷欄位不變；若回退至不支援全權限物件的舊程式版本，依部署回復流程先備份並將所有 fullAccess JSON 物件還原成內部 grants 陣列（包含已撤銷及到期憑證），保留 digest、personal_scopes、效期及撤銷狀態。權限語意及撤銷見 [API_ACCESS.md](API_ACCESS.md)，實體來源為 [AccessRepository.ts](../src/infrastructure/AccessRepository.ts)。
 
 帳號認證表 user、session、account、verification、rate_limit 由 [AuthSchema.ts](../src/infrastructure/AuthSchema.ts) 與 Better Auth 管理，安全邊界見 [ARCHITECTURE.md](ARCHITECTURE.md)。
 

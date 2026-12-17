@@ -22,6 +22,7 @@ export class AccessService {
         }
 
         const token = "compass_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+
         const now = new Date();
         const expiresAt = input.validDays === null ? null : new Date(now.getTime() + input.validDays * 86400000).toISOString();
         const info = this.repository.create(input, await AccessService.digest(token), now.toISOString(), expiresAt);
@@ -55,6 +56,7 @@ export class AccessService {
 
         const scopes = Object.values(AccessScope).filter((scope): scope is AccessScope => typeof scope === "number");
         const personalScopes = Object.values(PersonalScope).filter((scope): scope is PersonalScope => typeof scope === "number");
+
         const grants = this.repository.listSpaceIds().map(spaceId => ({ spaceId, scopes }));
 
         return { ...token, grants, personalScopes };

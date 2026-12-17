@@ -42,6 +42,7 @@ export class AccessPolicy {
         }
 
         const writeScope = this.getPersonalWriteScope(request);
+
         return writeScope !== undefined && PersonalScopeRequirements.allows(writeScope, token.personalScopes) ? { ...token, scopes } : null;
     }
 

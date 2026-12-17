@@ -16,6 +16,7 @@ export class PersonalDailyService {
     updatePDCA(date: string, input: unknown) {
         const update = personalPDCAUpdateSchema.parse(input);
         const current = this.read(date);
+
         const changes = new Map(update.changes.map(item => [item.phase, item]));
         const pdca = current.value.pdca.map(item => changes.get(item.phase) ?? item);
 
