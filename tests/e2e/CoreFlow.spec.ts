@@ -305,6 +305,33 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         await objectiveEditor.close();
     }
 
+    const pdcaToken = await settings.issueMultiSpaceToken("PDCA assistant", [], ["每日 PDCA"]);
+    const pdcaAssistant = new RemoteMCPClient(endpoint, pdcaToken);
+    try {
+        await pdcaAssistant.connect();
+        expect(await pdcaAssistant.tools(), "Read-only PDCA grant excludes the writer").not.toContain("compass_update_personal_pdca");
+
+        await settings.setFullAssistantAccess("PDCA assistant", true);
+        expect(await pdcaAssistant.tools(), "Existing credential discovers newly granted tools").toContain("compass_update_personal_pdca");
+        const before = await pdcaAssistant.call("compass_personal_daily_summary", { date: sharedDate });
+        const changed = { phase: 3, content: "Review results and adjust tomorrow's plan" };
+        const updated = await pdcaAssistant.call("compass_update_personal_pdca", { date: sharedDate, expectedRevision: before.revision, changes: [changed] });
+        expect(updated.pdca.find((item: { phase: number }) => item.phase === 3), "Selected phase is saved").toEqual(changed);
+        await pdcaAssistant.expectRejected("compass_update_personal_pdca", { date: sharedDate, expectedRevision: before.revision, changes: [changed] }, "Compass API returned HTTP 409");
+        const persisted = await (await page.request.get("/api/v1/personal/daily-entries/" + sharedDate)).json();
+        expect(persisted.value.pdca, "Owner reads saved PDCA").toEqual(updated.pdca);
+        expect(persisted.value.weather, "Unrelated personal fields remain unchanged").toBe("晴朗");
+        const bearer = { Authorization: "Bearer " + pdcaToken, Origin: endpoint.origin };
+        expect((await request.get("/api/v1/access-tokens", { headers: bearer })).status(), "Full access cannot manage credentials").toBe(401);
+
+        await settings.setFullAssistantAccess("PDCA assistant", false);
+        expect(await pdcaAssistant.tools(), "Removing full access restores original limited scopes").not.toContain("compass_update_personal_pdca");
+        expect((await pdcaAssistant.call("compass_personal_daily_summary", { date: sharedDate })).value.pdca, "Original token remains valid and can read PDCA").toEqual(updated.pdca);
+        await settings.revokeAssistantToken("PDCA assistant");
+    } finally {
+        await pdcaAssistant.close();
+    }
+
     const multiToken = await settings.issueMultiSpaceToken("Unified scheduling assistant", [
         { space: "企業", permissions: ["正式規劃與目標", "每日核心安排、檢查點及恢復點", "安排每日 P 時間表"] },
         { space: "個人", permissions: ["正式規劃與目標"] },

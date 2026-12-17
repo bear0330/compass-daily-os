@@ -636,6 +636,14 @@ export class SettingsPage {
         return token;
     }
 
+    async setFullAssistantAccess(name: string, enabled: boolean) {
+        const card = this.page.locator(".goal-card").filter({ hasText: name });
+        const toggle = card.getByRole("checkbox", { name: "全部助理權限（含未來新增）", exact: true });
+        this.page.once("dialog", dialog => dialog.accept());
+        await toggle.setChecked(enabled);
+        await expect(toggle, "Owner updates access mode without replacing the credential").toBeChecked({ checked: enabled });
+    }
+
     async revokeAssistantToken(name: string) {
         const card = this.page.locator(".goal-card").filter({ hasText: name });
         await card.getByRole("button", { name: "撤銷", exact: true }).click();
