@@ -80,6 +80,14 @@ export class CompassTools {
             }, ({ spaceId, ...input }) => this.invoke(() => this.client.createExecution(input, spaceId)));
         }
 
+        if (this.client.canAccess("objectives/1/daily-action/2027-01-01", "PUT")) {
+            server.registerTool("compass_ensure_daily_goal_action", {
+                description: "Ensure the one direct pending action for a published goal and Taipei business date. Reuses existing direct action and preserves all recorded facts; links existing nine-grid references. Call only when the user intends to work on the goal or needs to record its actual execution. Does not complete the action or fill effort. Specify spaceId when multiple spaces are granted.",
+                inputSchema: z.object({ objectiveId: CompassTools.id, date: CompassTools.date, spaceId }),
+                annotations: { ...CompassTools.annotations, readOnlyHint: false },
+            }, ({ objectiveId, date, spaceId }) => this.invoke(() => this.client.ensureDirectAction(objectiveId, date, spaceId)));
+        }
+
         if (this.client.canAccess("execution-records/1/changes", "PUT")) {
             server.registerTool("compass_update_execution_record", {
                 description: "Update an existing editable execution record. First read compass_execution_records, pass the returned record as expected and specify only changed fields in changes (title, content, completion, effortMinutes, objectiveIds, measurements, compassItemIds). Omitted fields stay unchanged. Date and checklist type stay unchanged; check-in records are not editable here. HTTP 409 means the record changed; reread and reconsider. No deletion. Specify spaceId when multiple spaces are granted.",

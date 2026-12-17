@@ -79,8 +79,9 @@ export class Workspace extends DurableObject<Env> {
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const personalDaily = new PersonalDailyService(new PersonalDailyRepository(context.storage));
-        const focus = new FocusService(new SQLiteFocusRepository(context.storage));
-        const execution = new ExecutionService(new ExecutionRepository(context.storage), planning);
+        const executionRepository = new ExecutionRepository(context.storage);
+        const focus = new FocusService(new SQLiteFocusRepository(context.storage, executionRepository));
+        const execution = new ExecutionService(executionRepository, planning);
         const fields = new CustomFieldService(new CustomFieldRepository(context.storage));
         const timeBlocks = new TimeBlockService(new TimeBlockRepository(context.storage));
         const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks, personalDaily);
