@@ -191,6 +191,35 @@ export class DailyPage {
         await dialog.getByRole("option", { name: new RegExp(title) }).click();
         await dialog.getByRole("button", { name: "新增", exact: true }).click();
         await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
+
+        const date = await this.page.locator("#entry-date").inputValue();
+        const spaces = await (await this.page.request.get("/api/v1/spaces")).json();
+        const space = spaces.find((item: { name: string }) => item.name === "企業");
+        const root = "/api/v1/spaces/" + space.id;
+        const plan = await (await this.page.request.get(root + "/objectives")).json();
+        const goal = plan.goals.find((item: { title: string }) => item.title === title);
+        const recordsPath = root + "/execution-records?from=" + date + "&to=" + date;
+        const records = await (await this.page.request.get(recordsPath)).json();
+        const action = records.find((record: { directObjectiveId?: number }) => record.directObjectiveId === goal.id);
+        expect(action, "Selecting a formal goal creates an editable action immediately").toBeDefined();
+        expect(action.title).toBe("執行" + title);
+        expect(action.effortMinutes).toBeNull();
+        expect(action.completion).toBeNull();
+
+        const links = await (await this.page.request.get(root + "/compass-goals?date=" + date)).json();
+        const link = links.find((item: { objectiveId: number }) => item.objectiveId === goal.id);
+        const headers = { Origin: new URL(this.page.url()).origin };
+        const repeated = await this.page.request.post(root + "/compass-goals", { headers, data: { date, itemId: link.itemId, objectiveId: goal.id } });
+        expect(repeated.ok()).toBe(true);
+        const saved = await (await this.page.request.get(recordsPath)).json();
+        expect(saved.filter((record: { directObjectiveId?: number }) => record.directObjectiveId === goal.id).map((record: { id: number }) => record.id), "Retry reuses the same action").toEqual([action.id]);
+
+        const updated = await this.page.request.put(root + "/execution-records/" + action.id, { headers, data: { ...action, title: "Renamed direct action", effortMinutes: 188 } });
+        expect(updated.ok()).toBe(true);
+        await this.page.reload();
+        await new SpaceSwitcherPage(this.page).select("企業");
+        await expect(cell.locator(".compass-task-body").getByText("Renamed direct action", { exact: true })).toBeVisible();
+        await expect(cell.locator(".compass-task-body").getByText(title, { exact: true })).toBeVisible();
     }
 
     async verifySearchableExistingRecord(title: string) {
