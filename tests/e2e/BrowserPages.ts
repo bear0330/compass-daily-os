@@ -290,7 +290,14 @@ export class DailyPage {
         const latest = await (await this.page.request.get(root + "/planning-draft")).json();
         const ids = [removed.id, completed.id, active.id, checked.id];
         const publication = await this.page.request.post(root + "/planning-publications", { headers, data: { revision: latest.revision, goals: latest.goals.filter((goal: { id: number }) => !ids.includes(goal.id)), collectionFields: latest.collectionFields } });
-        expect(publication.ok()).toBe(true);
+        expect(publication.ok(), "Publishing the removal succeeds").toBe(true);
+        const published = await (await this.page.request.get(root + "/objectives")).json();
+        expect(published.goals.filter((goal: { id: number }) => ids.includes(goal.id)), "Removed goals are absent from the current formal plan").toHaveLength(0);
+        const records = await Promise.all([check.json(), child.json()]);
+        for (const record of records) {
+            const response = await this.page.request.delete(root + "/execution-records/" + record.id, { headers });
+            expect(response.ok(), "Clean up the isolated scenario's execution record").toBe(true);
+        }
         await this.page.reload();
     }
 

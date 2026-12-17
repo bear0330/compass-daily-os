@@ -250,7 +250,7 @@ export class HTTPClient {
     }
 
     readGoalChoices(spaceId: number, date: string) {
-        return this.request<{ ids: number[]; pendingRemoval: boolean }>(this.spacePath(spaceId, "goal-choices") + "?" + new URLSearchParams({ date }));
+        return this.request<{ plan: PlanningState; ids: number[]; pendingRemoval: boolean }>(this.spacePath(spaceId, "goal-choices") + "?" + new URLSearchParams({ date }));
     }
 
     readSchedule(spaceId: number, date: string) {

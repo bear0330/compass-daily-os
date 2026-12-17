@@ -26,7 +26,7 @@ export class GoalChoices {
     }
 
     private static isCompleted(goal: GoalSnapshot, records: GoalCompletionEvidence[], date: string) {
-        const latest = records.find(record => (record.dailyObjectiveId === goal.id || record.title === goal.title) &&
+        const latest = records.find(record => (record.dailyObjectiveId !== null ? record.dailyObjectiveId === goal.id : record.title === goal.title) &&
             (!goal.schedule || record.date === date));
 
         return latest?.completion === Completion.Done;

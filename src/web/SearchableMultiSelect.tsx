@@ -39,10 +39,10 @@ function SearchableControl<T extends Key, Multi extends boolean>({ label, ...pro
     </div>;
 }
 
-export function SearchableSelect<T extends Key>({ label, options, value, onChange, disabled = false, placeholder = "搜尋或選擇…" }: PickerProps<T> & {
-    value: T | undefined; onChange: (value: T | undefined) => void;
+export function SearchableSelect<T extends Key>({ label, options, selectedOptions = options, value, onChange, disabled = false, placeholder = "搜尋或選擇…" }: PickerProps<T> & {
+    value: T | undefined; onChange: (value: T | undefined) => void; selectedOptions?: Option<T>[];
 }) {
-    const selected = value === undefined ? null : PickerOptions.selected(options, [value])[0];
+    const selected = value === undefined ? null : PickerOptions.selected(selectedOptions, [value])[0];
 
     return <SearchableControl<T, false> label={label} options={options} value={selected} isDisabled={disabled} placeholder={placeholder}
         isClearable onChange={item => onChange(item?.value)}/>;

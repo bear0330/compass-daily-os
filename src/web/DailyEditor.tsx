@@ -34,6 +34,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
         const entry = executions.data.get(space.id);
         return (entry?.goals.filter(goal => entry.availableGoals.some(item => item.id === goal.id) || entry.focus?.objectiveId === goal.id) ?? []).map(goal => ({ space, goal }));
     });
+    const coreOptions = candidates.filter(({ space, goal }) => executions.data.get(space.id)?.availableGoals.some(item => item.id === goal.id));
     const active = spaces.flatMap(space => {
         const focus = executions.data.get(space.id)?.focus;
         return focus ? [{ space, focus }] : [];
@@ -133,7 +134,8 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             }
         }}>
             <fieldset disabled={coreBusy}>
-                <SearchableSelect label="正式目標" options={candidates.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + GoalOptions.label(goal) }))}
+                <SearchableSelect label="正式目標" options={coreOptions.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + GoalOptions.label(goal, executions.data.get(space.id)?.labels) }))}
+                    selectedOptions={candidates.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + GoalOptions.label(goal, executions.data.get(space.id)?.labels) }))}
                     value={coreId} onChange={setCoreId} disabled={coreBusy} placeholder="搜尋各空間目標…"/>
             {coreError && <Notice error>{coreError}</Notice>}
             <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && active.some(item => item.focus.objectiveId === coreId) ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>

@@ -85,10 +85,10 @@ export class ExecutionService {
 
     goalChoices(spaceId: number, date: string, work: WorkState[]) {
         const published = this.planning.read(spaceId, false);
-        const draft = this.planning.read(spaceId);
+        const draft = published.hasDraft ? this.planning.read(spaceId) : published;
         const evidence = this.repository.goalCompletionEvidence(spaceId, date);
 
-        return GoalChoices.select(published, draft, work, evidence, date);
+        return { plan: published, ...GoalChoices.select(published, draft, work, evidence, date) };
     }
 
     schedule(spaceId: number, date: string) {

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Completion, type ExecutionInput, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
-import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
+import type { GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Notice } from "./Fields.tsx";
 import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
 import { GoalOptions } from "./GoalOptions.ts";
 
-export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, goals, availableGoals, metrics, record, onSaved, onCancel }: {
+export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, goals, availableGoals, labels, metrics, record, onSaved, onCancel }: {
     client: HTTPClient; spaceId: number; date: string; itemId?: number; objectiveId?: number;
-    goals: GoalSnapshot[]; availableGoals: GoalSnapshot[]; metrics: Metric[]; record?: ExecutionRecord;
+    goals: GoalSnapshot[]; availableGoals: GoalSnapshot[]; labels: Label[]; metrics: Metric[]; record?: ExecutionRecord;
     onSaved: (record: ExecutionRecord) => void; onCancel: () => void;
 }) {
     const [value, setValue] = useState<ExecutionInput>(record ?? {
@@ -43,7 +43,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, go
             <option value="">未設定</option><option value={Completion.Done}>已完成</option><option value={Completion.NotDone}>未完成</option>
         </select></label>}
         <label className="field">人類實際投入（分鐘，選填）<input type="number" min={0} max={1440} step={1} value={value.effortMinutes ?? ""} onChange={event => update("effortMinutes", event.target.value === "" ? null : Number(event.target.value))}/></label>
-        <SearchableMultiSelect label="關聯目標（可多選）" options={availableGoals.map(goal => GoalOptions.option(goal))} selectedOptions={goals.map(goal => GoalOptions.option(goal))} value={value.objectiveIds} disabled={busy} onChange={ids => update("objectiveIds", ids)}/>
+        <SearchableMultiSelect label="關聯目標（可多選）" options={availableGoals.map(goal => GoalOptions.option(goal, labels))} selectedOptions={goals.map(goal => GoalOptions.option(goal, labels))} value={value.objectiveIds} disabled={busy} onChange={ids => update("objectiveIds", ids)}/>
         {metrics.length > 0 && <details><summary>量測數值（選填）</summary>{metrics.map(metric => <label className="field" key={metric.id}>{metric.name}（{metric.unit}）
             <input type="number" step="any" value={value.measurements.find(log => log.metricId === metric.id)?.value ?? ""} onChange={event => {
                 const remaining = value.measurements.filter(log => log.metricId !== metric.id);

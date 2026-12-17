@@ -31,7 +31,7 @@ export class ExecutionAPI {
         router.put(root + "/execution-records/:id", { summary: "Update execution", response: R.execution, body: executionInputSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), id.parse(context.req.param("id")))));
         router.put(root + "/execution-records/:id/changes", { summary: "Update specified execution fields with an expected snapshot", response: R.execution, body: executionUpdateSchema }, async context => context.json(service.update(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
         router.delete(root + "/execution-records/:id", { summary: "Delete execution", response: R.identifier }, context => context.json(service.deleteExecution(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")))));
-        router.get(root + "/goal-choices", { summary: "Read owner goal choices for daily work", response: z.object({ ids: z.array(id), pendingRemoval: z.boolean() }), query: APIQueries.dateInput }, context => {
+        router.get(root + "/goal-choices", { summary: "Read owner goal choices for daily work", response: z.object({ plan: R.planning, ids: z.array(id), pendingRemoval: z.boolean() }), query: APIQueries.dateInput }, context => {
             const spaceId = id.parse(context.req.param("spaceId"));
             return context.json(service.goalChoices(spaceId, date.parse(context.req.query("date")), focus.listWorkStates(spaceId)));
         });
