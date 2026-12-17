@@ -210,6 +210,8 @@ export class DailyPage {
         expect(colors[4], "The center has a distinct highlight").not.toBe(colors[1]);
         const backgrounds = await cells.evaluateAll(items => items.map(item => getComputedStyle(item).backgroundColor));
         expect(new Set(backgrounds).size, "The palette is visible in the card surfaces").toBe(4);
+
+        await this.verifyExpandedReflection();
     }
 
     async verifyExpandedReflection() {
