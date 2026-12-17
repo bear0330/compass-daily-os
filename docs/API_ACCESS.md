@@ -71,3 +71,5 @@ curl -H "Authorization: Bearer $COMPASS_API_TOKEN" \
 環境變數由外部助理的部署設定提供。API 認證失敗、權限不足、到期或撤銷回應 401。資料的產品語意及完整 API 資源見 [ARCHITECTURE.md](ARCHITECTURE.md)；介入時機及外部工具責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
 Worker 遠端 MCP 連線設定見 [MCP_INTEGRATION.md](MCP_INTEGRATION.md)。排程與介入執行器使用本文件的憑證與 API 契約。其他寫入能力另行授權及定義操作稽核。
+
+執行寫入搭配正式規劃讀取授權時，可透過 `PUT objectives/{id}/daily-action/{date}` 取得或建立指定正式目標的唯一當日待辦。其業務規則見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#4-記錄與目標的關聯)。

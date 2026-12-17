@@ -80,15 +80,20 @@ export class ExecutionRepository {
     }
 
     private attachDirectAction(spaceId: number, date: string, objectiveId: number, executionId: number, itemIds: number[]) {
-        for (const itemId of itemIds) {
+        return itemIds.map(itemId => {
             const entryId = this.ensureCompassEntry(spaceId, date, itemId);
             this.sql.exec("INSERT INTO compass_entry_objective(compass_entry_id,objective_id) VALUES (?,?) ON CONFLICT(compass_entry_id,objective_id) DO NOTHING", entryId, objectiveId);
-            this.sql.exec("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?) ON CONFLICT(compass_entry_id,execution_record_id) DO NOTHING", entryId, executionId);
-        }
+
+            return this.attachExecution(entryId, executionId);
+        });
     }
 
-    private removeDirectGoalLinks(spaceId: number, date: string, objectiveId: number) {
-        this.sql.exec("DELETE FROM compass_entry_objective WHERE objective_id=? AND compass_entry_id IN (SELECT c.id FROM compass_entry c JOIN daily_entry d ON d.id=c.daily_entry_id WHERE d.space_id=? AND d.date=?)", objectiveId, spaceId, date);
+    private attachExecution(entryId: number, executionId: number) {
+        return this.sql.exec<{ id: number }>("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?) ON CONFLICT(compass_entry_id,execution_record_id) DO UPDATE SET execution_record_id=excluded.execution_record_id RETURNING id", entryId, executionId).one().id;
+    }
+
+    private removeDirectGoalLinks(spaceId: number, date: string, objectiveId: number, retainedItems: number[] = []) {
+        this.sql.exec("DELETE FROM compass_entry_objective WHERE objective_id=? AND compass_entry_id IN (SELECT c.id FROM compass_entry c JOIN daily_entry d ON d.id=c.daily_entry_id WHERE d.space_id=? AND d.date=? AND c.compass_item_id NOT IN (SELECT value FROM json_each(?)))", objectiveId, spaceId, date, JSON.stringify(retainedItems));
     }
 
     unlinkCompassGoal(spaceId: number, id: number) {
@@ -111,12 +116,12 @@ export class ExecutionRepository {
             }
 
             if (record.directGoalId !== null) {
-                this.attachDirectAction(spaceId, record.date, record.directGoalId, executionId, [itemId]);
+                const [id] = this.attachDirectAction(spaceId, record.date, record.directGoalId, executionId, [itemId]);
+                return { id };
             }
 
             const entryId = this.ensureCompassEntry(spaceId, record.date, itemId);
-            const id = this.sql.exec<{ id: number }>("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?) ON CONFLICT(compass_entry_id,execution_record_id) DO UPDATE SET execution_record_id=excluded.execution_record_id RETURNING id", entryId, executionId).one().id;
-            return { id };
+            return { id: this.attachExecution(entryId, executionId) };
         });
     }
 
@@ -238,12 +243,12 @@ export class ExecutionRepository {
         }
         const itemIds = [...new Set(value.compassItemIds)];
         if (existing?.directGoalId != null) {
-            this.removeDirectGoalLinks(spaceId, value.date, existing.directGoalId);
+            this.removeDirectGoalLinks(spaceId, value.date, existing.directGoalId, itemIds);
             this.attachDirectAction(spaceId, value.date, existing.directGoalId, recordId, itemIds);
         } else {
             for (const itemId of itemIds) {
                 const entryId = this.ensureCompassEntry(spaceId, value.date, itemId);
-                this.sql.exec("INSERT INTO compass_execution(compass_entry_id,execution_record_id) VALUES (?,?)", entryId, recordId);
+                this.attachExecution(entryId, recordId);
             }
         }
 

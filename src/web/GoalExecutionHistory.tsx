@@ -21,7 +21,7 @@ function GoalExecutionList({ client, spaceId, goal }: { client: HTTPClient; spac
     const bounds = PlanningCalendar.goalBounds(goal) ?? [PlanningCalendar.addDays(today, -30), today];
     const [from, setFrom] = useState(bounds[0]);
     const [to, setTo] = useState(bounds[1]);
-    const [date, setDate] = useState(today);
+    const [date, setDate] = useState(today < bounds[0] ? bounds[0] : today > bounds[1] ? bounds[1] : today);
     const [plan, setPlan] = useState<PlanningState>();
     const [metrics, setMetrics] = useState<Metric[]>([]);
     const [records, setRecords] = useState<ExecutionRecord[]>([]);

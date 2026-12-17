@@ -72,7 +72,8 @@ export class AccessPolicy {
         const resource = path.slice(prefix.length);
         const writeScope = this.getWriteScope(request);
         if (writeScope !== undefined) {
-            return AccessScopeRequirements.allows(writeScope, scopes);
+            const directAction = /^objectives\/\d+\/daily-action\/\d{4}-\d{2}-\d{2}$/.test(resource);
+            return AccessScopeRequirements.allows(writeScope, scopes) && (!directAction || scopes.includes(AccessScope.Planning));
         }
 
         if (request.method !== "GET") {
