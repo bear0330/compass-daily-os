@@ -215,6 +215,7 @@ export class DailyPage {
     }
 
     async verifyExpandedReflection() {
+        const space = (await this.page.getByRole("group", { name: "管理空間", exact: true }).locator("button[aria-pressed=\"true\"]").getAttribute("title"))!;
         const field = this.page.locator(".compass-cell").first().locator("textarea");
         const id = (await field.getAttribute("id"))!;
         const label = (await this.page.locator("label[for='" + id + "']").innerText()).trim();
@@ -256,6 +257,7 @@ export class DailyPage {
         await this.page.locator("#save-daily").click();
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
         await this.page.reload();
+        await new SpaceSwitcherPage(this.page).select(space);
         await expect(this.page.locator("#" + id)).toHaveValue(text + "手機補充");
     }
 
