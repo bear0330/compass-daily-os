@@ -1,4 +1,7 @@
-import type { DailyInput } from "../shared/Contracts.ts";
+import { useState, type ReactNode } from "react";
+import type { PersonalDailyValue } from "../shared/PersonalDailyContracts.ts";
+import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
+import { DailyNoteDialog } from "./Fields.tsx";
 
 type IconOption = { value: string; icon: string };
 
@@ -18,8 +21,8 @@ const moodOptions: IconOption[] = [
     { value: "疲憊", icon: "😓" },
 ];
 
-function IconChoices({ label, value, options, onChange }: {
-    label: string; value: string; options: IconOption[]; onChange: (value: string) => void;
+function IconChoices({ label, value, options, onChange, action }: {
+    label: string; value: string; options: IconOption[]; onChange: (value: string) => void; action?: ReactNode;
 }) {
     return <div className="status-group" role="group" aria-label={label}>
         <span className="status-label">{label}</span>
@@ -31,19 +34,26 @@ function IconChoices({ label, value, options, onChange }: {
             </button>)}
         </div>
         <span className="status-value">{value || "—"}</span>
+        {action}
     </div>;
 }
 
+type StatusValue = Pick<PersonalDailyValue, "weather" | "mood" | "moodNote" | "water" | "exercise">;
+
 export function DailyStatus({ value, onChange, disabled }: {
-    value: Pick<DailyInput, "weather" | "mood" | "water" | "exercise">; onChange: (value: Pick<DailyInput, "weather" | "mood" | "water" | "exercise">) => void; disabled: boolean;
+    value: StatusValue; onChange: (value: StatusValue) => void; disabled: boolean;
 }) {
-    function update<K extends "weather" | "mood" | "water" | "exercise">(key: K, next: DailyInput[K]) {
-        onChange({ weather: value.weather, mood: value.mood, water: value.water, exercise: value.exercise, [key]: next });
+    const [editingMood, setEditingMood] = useState(false);
+
+    function update<K extends keyof StatusValue>(key: K, next: StatusValue[K]) {
+        onChange({ weather: value.weather, mood: value.mood, moodNote: value.moodNote, water: value.water, exercise: value.exercise, [key]: next });
     }
 
     return <fieldset className="daily-status" disabled={disabled} aria-label="今日狀態">
         <IconChoices label="天氣" value={value.weather} options={weatherOptions} onChange={next => update("weather", next)}/>
-        <IconChoices label="心情" value={value.mood} options={moodOptions} onChange={next => update("mood", next)}/>
+        <IconChoices label="心情" value={value.mood} options={moodOptions} onChange={next => update("mood", next)}
+            action={<ActionIconButton icon={ActionIcon.Record} label="心情筆記" className="status-note" data-filled={Boolean(value.moodNote.trim())} aria-haspopup="dialog" onClick={() => setEditingMood(true)}/>}/>
+        {editingMood && !disabled && <DailyNoteDialog id="mood-note" title="心情筆記" value={value.moodNote} onChange={note => update("moodNote", note)} onClose={() => setEditingMood(false)}/> }
         <div className="status-group" role="group" aria-label="飲水杯數">
             <span className="status-label">飲水</span>
             <button type="button" className="status-step" aria-label="減少一杯" disabled={value.water === 0} onClick={() => update("water", value.water - 1)}>−</button>

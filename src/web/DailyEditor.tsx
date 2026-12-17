@@ -1,4 +1,5 @@
 import { SearchableSelect } from "./SearchableMultiSelect.tsx";
+import { GoalOptions } from "./GoalOptions.ts";
 import type { PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
 import { TimeBlockSources } from "./TimeBlockSources.ts";
 import { ContinuationPanel } from "./ContinuationPanel.tsx";
@@ -29,7 +30,10 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
     const [compassIds, setCompassIds] = useState<Record<number, number>>({});
     const compassId = compassIds[spaceId] ?? compasses[0]?.id;
     const compass = compasses.find(item => item.id === compassId);
-    const candidates = spaces.flatMap(space => (executions.data.get(space.id)?.goals ?? []).map(goal => ({ space, goal })));
+    const candidates = spaces.flatMap(space => {
+        const entry = executions.data.get(space.id);
+        return (entry?.goals.filter(goal => entry.availableGoals.some(item => item.id === goal.id) || entry.focus?.objectiveId === goal.id) ?? []).map(goal => ({ space, goal }));
+    });
     const active = spaces.flatMap(space => {
         const focus = executions.data.get(space.id)?.focus;
         return focus ? [{ space, focus }] : [];
@@ -129,7 +133,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             }
         }}>
             <fieldset disabled={coreBusy}>
-                <SearchableSelect label="正式目標" options={candidates.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + goal.title }))}
+                <SearchableSelect label="正式目標" options={candidates.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + GoalOptions.label(goal) }))}
                     value={coreId} onChange={setCoreId} disabled={coreBusy} placeholder="搜尋各空間目標…"/>
             {coreError && <Notice error>{coreError}</Notice>}
             <div className="planning-actions"><button type="button" onClick={() => setChoosing(false)}>取消</button><button type="button" className="primary" disabled={!coreId} onClick={selectCore}>{coreId !== undefined && active.some(item => item.focus.objectiveId === coreId) ? "取消核心目標" : "設為核心目標"}</button></div></fieldset>

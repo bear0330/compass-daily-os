@@ -48,10 +48,10 @@ export function SearchableSelect<T extends Key>({ label, options, value, onChang
         isClearable onChange={item => onChange(item?.value)}/>;
 }
 
-export function SearchableMultiSelect({ label, options, value, onChange, disabled = false }: PickerProps<number> & {
-    value: number[]; onChange: (value: number[]) => void;
+export function SearchableMultiSelect({ label, options, selectedOptions = options, value, onChange, disabled = false }: PickerProps<number> & {
+    value: number[]; onChange: (value: number[]) => void; selectedOptions?: Option<number>[];
 }) {
-    const selected = PickerOptions.selected(options, value);
+    const selected = PickerOptions.selected(selectedOptions, value);
 
     return <SearchableControl<number, true> label={label} options={options} value={selected} isDisabled={disabled}
         isMulti closeMenuOnSelect={false} onChange={items => onChange(items.map(item => item.value))}/>;

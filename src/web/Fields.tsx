@@ -22,6 +22,14 @@ export function TextField({ id, label, value, onChange, rows = 3, headingAction 
     </label>;
 }
 
+export function DailyNoteDialog({ id, title, value, onChange, onClose }: Pick<TextFieldProps, "id" | "value" | "onChange"> & { title: string; onClose: () => void }) {
+    return <Modal title={title} onClose={onClose} wide initialFocusId={id}>
+        <TextField id={id} label="完整內容" value={value} onChange={onChange} rows={12}/>
+        <p className="muted">編輯內容保留在當日草稿，完成後使用「儲存今日紀錄」保存。</p>
+        <div className="planning-actions"><button type="button" className="primary" onClick={onClose}>完成編輯</button></div>
+    </Modal>;
+}
+
 export function ExpandableTextField({ id, label, value, onChange, rows = 4 }: TextFieldProps) {
     const [expanded, setExpanded] = useState(false);
     const expandedId = id + "-expanded";
@@ -30,11 +38,7 @@ export function ExpandableTextField({ id, label, value, onChange, rows = 4 }: Te
     return <>
         <TextField id={id} label={label} value={value} onChange={onChange} rows={rows}
             headingAction={<ActionIconButton icon={ActionIcon.Expand} label={"展開編輯：" + label} aria-haspopup="dialog" onClick={() => setExpanded(true)}/>}/>
-        {expanded && <Modal title={label + " · 完整編輯"} onClose={close} wide initialFocusId={expandedId}>
-            <TextField id={expandedId} label="完整內容" value={value} onChange={onChange} rows={12}/>
-            <p className="muted">編輯內容即時同步至原欄位，完成後使用「儲存今日紀錄」保存。</p>
-            <div className="planning-actions"><button type="button" className="primary" onClick={close}>完成編輯</button></div>
-        </Modal>}
+        {expanded && <DailyNoteDialog id={expandedId} title={label + " · 完整編輯"} value={value} onChange={onChange} onClose={close}/>}
     </>;
 }
 

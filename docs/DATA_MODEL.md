@@ -30,7 +30,7 @@ flowchart TD
 
 | 資料 | 唯一主要來源 |
 | --- | --- |
-| 每日共用文字及狀態 | personal_daily |
+| 每日共用文字及狀態（含心情筆記） | personal_daily |
 | 空間與九宮格筆記 | daily_entry、compass_entry |
 | 正式目標與草稿內容 | objective_state 及規劃版本 |
 | 實際執行及量測 | execution_record、metric_log |
