@@ -1,12 +1,41 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
+import { Modal } from "./Modal.tsx";
 
-export function TextField({ id, label, value, onChange, rows = 3 }: {
+type TextFieldProps = {
     id: string; label: string; value: string; onChange: (value: string) => void; rows?: number;
-}) {
+};
+
+export function TextField({ id, label, value, onChange, rows = 3, headingAction }: TextFieldProps & { headingAction?: ReactNode }) {
+    const input = <textarea id={id} rows={rows} value={value} maxLength={20000} onChange={event => onChange(event.target.value)}/>;
+
+    if (headingAction) {
+        return <div className="field">
+            <div className="field-heading"><label htmlFor={id}>{label}</label>{headingAction}</div>
+            {input}
+        </div>;
+    }
+
     return <label className="field" htmlFor={id}>
         <span>{label}</span>
-        <textarea id={id} rows={rows} value={value} maxLength={20000} onChange={event => onChange(event.target.value)} />
+        {input}
     </label>;
+}
+
+export function ExpandableTextField({ id, label, value, onChange, rows = 4 }: TextFieldProps) {
+    const [expanded, setExpanded] = useState(false);
+    const expandedId = id + "-expanded";
+    const close = () => setExpanded(false);
+
+    return <>
+        <TextField id={id} label={label} value={value} onChange={onChange} rows={rows}
+            headingAction={<ActionIconButton icon={ActionIcon.Expand} label={"展開編輯：" + label} aria-haspopup="dialog" onClick={() => setExpanded(true)}/>}/>
+        {expanded && <Modal title={label + " · 完整編輯"} onClose={close} wide initialFocusId={expandedId}>
+            <TextField id={expandedId} label="完整內容" value={value} onChange={onChange} rows={12}/>
+            <p className="muted">編輯內容即時同步至原欄位，完成後使用「儲存今日紀錄」保存。</p>
+            <div className="planning-actions"><button type="button" className="primary" onClick={close}>完成編輯</button></div>
+        </Modal>}
+    </>;
 }
 
 export function Notice({ children, error = false }: { children: ReactNode; error?: boolean }) {

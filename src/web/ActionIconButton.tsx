@@ -7,6 +7,7 @@ export enum ActionIcon {
     Previous,
     Next,
     Record,
+    Expand,
 }
 
 const paths: Record<ActionIcon, string> = {
@@ -16,6 +17,7 @@ const paths: Record<ActionIcon, string> = {
     [ActionIcon.Previous]: "m15 5-7 7 7 7",
     [ActionIcon.Next]: "m9 5 7 7-7 7",
     [ActionIcon.Record]: "M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7",
+    [ActionIcon.Expand]: "M8 3H3v5 M3 3l6 6 M16 3h5v5 M21 3l-6 6 M3 16v5h5 M3 21l6-6 M21 16v5h-5 M21 21l-6-6",
 };
 
 export function ActionIconButton({ icon, label, className, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "title" | "aria-label"> & {

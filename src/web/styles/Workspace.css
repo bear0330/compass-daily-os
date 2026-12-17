@@ -35,11 +35,11 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .compass-cell:nth-child(3n + 2) { --cell-tone: var(--tone-blue); }
 .compass-cell:nth-child(3n) { --cell-tone: var(--tone-violet); }
 .compass-cell[data-center="true"] { --cell-tone: var(--tone-amber); background: color-mix(in srgb, var(--cell-tone) 10%, var(--surface)); }
-.compass-cell[data-center="true"] .field > span { font-family: var(--display-font); font-size: 16px; }
+.compass-cell[data-center="true"] .field > span, .compass-cell[data-center="true"] .field-heading > label { font-family: var(--display-font); font-size: 16px; }
 .compass-cell .field { margin: 0; }
-.compass-cell .field > span { font-weight: 700; color: var(--cell-tone); min-height: 24px; }
+.compass-cell .field > span, .compass-cell .field-heading > label { font-weight: 700; color: var(--cell-tone); min-height: 24px; }
 .compass-cell .field + .field { margin-top: 10px; }
-.compass-cell textarea { background: var(--surface); min-height: 68px; border: 1px solid var(--line); padding: 6px 8px; border-radius: 7px; }
+.compass-cell textarea { background: var(--surface); min-height: 120px; border: 1px solid var(--line); padding: 9px 10px; border-radius: 7px; }
 .compass-cell textarea:hover { border-bottom-color: var(--line); }
 .compass-cell textarea:focus { background: var(--surface); }
 .pdca-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px; background: var(--grid-line); border: 1px solid var(--grid-line); border-radius: var(--radius); overflow: hidden; }
@@ -75,7 +75,6 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .page-heading { padding: 16px; }
     .compass-grid { gap: 7px; }
     .compass-cell { padding: 7px; }
-    .compass-cell textarea { min-height: 76px; }
     .compass-cell .field { font-size: 12px; }
     .pdca-grid { grid-template-columns: minmax(0,1fr); }
     .login { margin: 6vh 12px; padding: 24px; }

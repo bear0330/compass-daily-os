@@ -5,7 +5,7 @@ import { ContinuationPanel } from "./ContinuationPanel.tsx";
 import { DailyComparisonPanel } from "./DailyComparisonPanel.tsx";
 import { useState, type ReactNode } from "react";
 import { Phase, phaseLabels, type Compass } from "../shared/Contracts.ts";
-import { TextField, Notice } from "./Fields.tsx";
+import { ExpandableTextField, TextField, Notice } from "./Fields.tsx";
 import type { GoalSnapshot, Space } from "../shared/PlanningContracts.ts";
 import { FocusPanel } from "./FocusPanel.tsx";
 import { DailyTimePlan } from "./DailyTimePlan.tsx";
@@ -109,12 +109,12 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             </div>
             {compass && <div className="compass-grid">
                 {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
-                    <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                    <ExpandableTextField id={"reflection-" + item.id} label={item.label} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
                     <CompassExecution client={client} spaceId={spaceId} date={date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={goal => chooseCore(spaceId, goal)}/>
                 </div>)}
             </div>}
             {compass?.inactiveItems.filter(item => spaceValue.reflections.some(record => record.itemId === item.id && record.content) || data.links.some(link => link.itemId === item.id) || data.records.some(record => record.compassItemIds.includes(item.id))).map(item => <details key={item.id} className="planning-editor"><summary>其他面向 · {item.label}</summary>
-                <TextField id={"reflection-" + item.id} label={item.label} rows={2} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                <ExpandableTextField id={"reflection-" + item.id} label={item.label} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
                 <CompassExecution client={client} spaceId={spaceId} date={date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={goal => chooseCore(spaceId, goal)}/>
             </details>)}
             <details className="planning-editor">

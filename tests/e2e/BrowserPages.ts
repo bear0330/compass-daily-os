@@ -210,6 +210,55 @@ export class DailyPage {
         expect(colors[4], "The center has a distinct highlight").not.toBe(colors[1]);
         const backgrounds = await cells.evaluateAll(items => items.map(item => getComputedStyle(item).backgroundColor));
         expect(new Set(backgrounds).size, "The palette is visible in the card surfaces").toBe(4);
+
+        await this.verifyExpandedReflection();
+    }
+
+    async verifyExpandedReflection() {
+        const space = (await this.page.getByRole("group", { name: "管理空間", exact: true }).locator("button[aria-pressed=\"true\"]").getAttribute("title"))!;
+        const field = this.page.locator(".compass-cell").first().locator("textarea");
+        const id = (await field.getAttribute("id"))!;
+        const label = (await this.page.locator("label[for='" + id + "']").innerText()).trim();
+        const opener = this.page.locator(".compass-cell").first().getByRole("button", { name: "展開編輯：" + label, exact: true });
+        await field.fill("Inline reflection");
+        const before = (await field.boundingBox())!.height;
+
+        await opener.click();
+        const dialog = this.page.getByRole("dialog", { name: label + " · 完整編輯" });
+        const editor = dialog.getByRole("textbox");
+        await expect(editor).toHaveValue("Inline reflection");
+        expect(before).toBeGreaterThanOrEqual(116);
+        expect((await editor.boundingBox())!.height).toBeGreaterThan(before);
+        const text = "完整反思與語音輸入。\n" + "Long reflection with observations and next steps.\n".repeat(30);
+        await editor.fill(text);
+        await dialog.getByRole("button", { name: "完成編輯", exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+        await expect(field).toHaveValue(text);
+        expect((await field.boundingBox())!.height).toBe(before);
+
+        const viewport = this.page.viewportSize()!;
+        await this.page.setViewportSize({ width: 390, height: 844 });
+        try {
+            await opener.click();
+            await expect(editor).toHaveValue(text);
+            const bounds = (await dialog.boundingBox())!;
+            expect(bounds.x).toBeGreaterThanOrEqual(0);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+            await editor.fill(text + "手機補充");
+            await dialog.press("Escape");
+            await expect(dialog).toHaveCount(0);
+            await expect(opener).toBeFocused();
+            await expect(field).toHaveValue(text + "手機補充");
+        } finally {
+            await this.page.setViewportSize(viewport);
+        }
+
+        await this.page.locator("#save-daily").click();
+        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.page.reload();
+        await new SpaceSwitcherPage(this.page).select(space);
+        await expect(this.page.locator("#" + id)).toHaveValue(text + "手機補充");
     }
 
     async verifyCompactExecution(title: string) {

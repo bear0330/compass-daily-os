@@ -17,6 +17,9 @@ h2 { font-size: 21px; font-weight: 750; margin-bottom: 16px; }
 h3 { font-size: 16px; font-weight: 700; }
 .muted { color: var(--muted); font-size: 13px; }
 .field { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 650; min-width: 0; margin-bottom: 14px; }
+.field-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.field-heading > label { min-width: 0; overflow-wrap: anywhere; }
+.field-heading > button { flex: none; }
 .field textarea, .field input, .field select { font-weight: 400; font-size: 15px; }
 .primary { color: var(--white); background: var(--accent); border-color: var(--accent); font-weight: 700; box-shadow: 0 2px 5px color-mix(in srgb, var(--accent) 14%, transparent); }
 .primary:hover { background: var(--accent-hover); }
