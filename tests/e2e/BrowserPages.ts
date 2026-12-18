@@ -74,14 +74,20 @@ export class SpaceSwitcherPage {
 export class DailyPage {
     constructor(private readonly page: Page) {}
 
+    private async waitForDailySave() {
+        await expect(this.page.getByRole("status", { name: "正在儲存" })).toBeHidden();
+    }
+
     async verifyAutomaticReflection() {
+        await expect(this.page.getByRole("button", { name: "儲存", exact: true }), "Automatic saving needs no toolbar button").toHaveCount(0);
+        await expect(this.page.getByRole("button", { name: "儲存今日紀錄", exact: true }), "Automatic saving needs no bottom button").toHaveCount(0);
         const field = this.page.locator(".compass-cell textarea").first();
         const id = (await field.getAttribute("id"))!;
         const text = "深入記錄當日的想法與觀察。".repeat(1600);
 
         await field.fill(text);
         await expect(field, "A long reflection can be entered completely").toHaveValue(text);
-        await expect(this.page.getByText("已儲存", { exact: true }), "Daily edits save automatically").toBeVisible();
+        await this.waitForDailySave();
         await this.page.reload();
         await expect(this.page.locator("#" + id), "The complete reflection survives a reload").toHaveValue(text);
 
@@ -99,7 +105,22 @@ export class DailyPage {
         await this.page.unrouteAll();
         await this.page.reload();
         await expect(this.page.locator("#" + id), "A failed save survives reloading the same tab").toHaveValue(updated);
-        await expect(this.page.getByText("今日紀錄已儲存"), "The recovered input is saved").toBeVisible();
+        await this.waitForDailySave();
+
+        await this.page.route("**/api/v1/personal/daily-entries/*", async route => {
+            if (route.request().method() === "PUT") {
+                await route.abort();
+                return;
+            }
+
+            await route.continue();
+        });
+        await this.page.locator("#" + id).fill(updated + "重試內容");
+        await expect(this.page.getByText(/儲存未完成/)).toBeVisible();
+        await this.page.unrouteAll();
+        await this.page.getByRole("button", { name: "重新嘗試" }).click();
+        await this.waitForDailySave();
+        await expect(this.page.getByRole("button", { name: "重新嘗試" })).toHaveCount(0);
 
         let releaseSave: () => void = () => {};
         const delayedSave = new Promise<void>(resolve => { releaseSave = resolve; });
@@ -113,13 +134,14 @@ export class DailyPage {
         const requested = this.page.waitForRequest(request => request.method() === "PUT" && request.url().includes("/personal/daily-entries/"));
         await this.page.locator("#" + id).fill(updated + "第一段");
         await requested;
+        await expect(this.page.getByRole("status", { name: "正在儲存" }), "Saving shows a bottom progress indicator").toBeVisible();
         await this.page.locator("#" + id).fill(updated + "第一段與後續輸入");
         await this.page.unrouteAll({ behavior: "ignoreErrors" });
         releaseSave();
-        await expect(this.page.getByText("已儲存", { exact: true })).toBeVisible();
+        await this.waitForDailySave();
         await this.page.reload();
         await expect(this.page.locator("#" + id), "Edits made during a save remain intact").toHaveValue(updated + "第一段與後續輸入");
-        await expect(this.page.getByText("已儲存", { exact: true })).toBeVisible();
+        await this.waitForDailySave();
     }
 
     async verifyWorkdayNavigation() {
@@ -133,11 +155,11 @@ export class DailyPage {
         await date.fill("2024-02-29");
         await expect(reflection).toBeVisible();
         await reflection.fill("Review the leap day results");
-        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.waitForDailySave();
         await next.click();
         await expect(date).toHaveValue("2024-03-01");
         await reflection.fill("Historical reflection");
-        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.waitForDailySave();
         await previous.click();
         await expect(date).toHaveValue("2024-02-29");
         await expect(reflection).toHaveValue("Review the leap day results");
@@ -179,8 +201,7 @@ export class DailyPage {
     async record(journal: string, success: string) {
         await this.page.locator("#journal").fill(journal);
         await this.page.locator("#success").fill(success);
-        await this.page.locator("#save-daily").click();
-        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.waitForDailySave();
     }
 
     async verifyPersonalDaily(date: string, origin: string) {
@@ -437,8 +458,7 @@ export class DailyPage {
         await editor.getByRole("button", { name: "完成編輯", exact: true }).click();
 
         await expect(note).toBeFocused();
-        await this.page.locator("#save-daily").click();
-        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.waitForDailySave();
 
         await this.page.reload();
         await note.click();
@@ -558,8 +578,7 @@ export class DailyPage {
             await this.page.setViewportSize(viewport);
         }
 
-        await this.page.locator("#save-daily").click();
-        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+        await this.waitForDailySave();
         await this.page.reload();
         await new SpaceSwitcherPage(this.page).select(space);
         await expect(this.page.locator("#" + id)).toHaveValue(text + "手機補充");
