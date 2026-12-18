@@ -66,8 +66,9 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await daily.verifySectionOrder();
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
-    await daily.addAction("Prepare meeting notes");
-    await daily.verifyCompactExecution("Prepare meeting notes");
+    const actionNote = "Ask about the project timeline";
+    await daily.addAction("Prepare meeting notes", actionNote);
+    await daily.verifyCompactExecution("Prepare meeting notes", actionNote);
     await daily.verifySearchableExistingRecord("Prepare meeting notes");
 
     const compassSettings = new SettingsPage(page);
