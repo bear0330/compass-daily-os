@@ -116,17 +116,20 @@ export class DailyPage {
         await next.click();
         await expect(date, "Forward navigation crosses the year boundary").toHaveValue("2025-01-01");
         await expect(reflection).toHaveValue("");
+
         await reflection.fill("Backfill draft");
         this.page.once("dialog", dialog => dialog.dismiss());
         await today.click();
         await expect(date, "Cancelling return to today keeps the historical date").toHaveValue("2025-01-01");
         await expect(reflection, "Cancelling preserves the unsaved historical draft").toHaveValue("Backfill draft");
+
         await this.page.locator("#save-daily").click();
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
 
         await today.click();
         await expect(date, "Return to today opens the current workday directly").toHaveValue(originalDate);
         await expect(reflection).toBeVisible();
+
         await reflection.fill("Today draft");
         await today.click();
         await expect(reflection, "Returning to the already selected day preserves its draft").toHaveValue("Today draft");
