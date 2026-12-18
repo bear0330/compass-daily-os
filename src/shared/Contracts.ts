@@ -1,7 +1,8 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import { z } from "zod";
 
 export const dateSchema = z.iso.date();
-export const textSchema = z.string().max(20000);
+export const textSchema = z.string().max(TEXT_LIMIT);
 export const titleSchema = z.string().trim().min(1).max(100);
 
 export enum Phase {

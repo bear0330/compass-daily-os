@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "../shared/TextLimits.ts";
 import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
 import { ContinuationKind, type ActionWork, type ActionWorkUpdate, type ContinuationCandidate } from "../shared/ActionContracts.ts";
 import { WorkStatus } from "../shared/FocusContracts.ts";
@@ -329,7 +330,7 @@ export class ExecutionRepository {
                 const work = candidate.work;
                 this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", record.id,
                     work?.status === WorkStatus.Completed ? WorkStatus.Ready : work?.status ?? WorkStatus.Ready,
-                    [work?.note, candidate.previousContent].filter(Boolean).join("\n").slice(0, 20000), work?.nextAction ?? "", work?.reference ?? "", new Date().toISOString());
+                    [work?.note, candidate.previousContent].filter(Boolean).join("\n").slice(0, TEXT_LIMIT), work?.nextAction ?? "", work?.reference ?? "", new Date().toISOString());
             }
             this.sql.exec("INSERT INTO action_continuation(space_id,source_date,target_date,source_kind,source_id,execution_record_id) VALUES (?,?,?,?,?,?)", spaceId, candidate.sourceDate, date, candidate.kind, candidate.sourceId, record.id);
             return this.list(spaceId, date, date).find(item => item.id === record.id)!;

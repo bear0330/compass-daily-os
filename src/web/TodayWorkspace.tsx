@@ -38,14 +38,20 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                 <button type="button" className="primary" disabled={busy || !dirty || blocked || !ready} onClick={workday.save}>{busy ? "儲存中…" : "儲存"}</button>
             </div>
         </div>
-        {workday.message && <Notice error={workday.error}>{workday.message}</Notice>}
+        {workday.message && (workday.error || !dirty) && <Notice error={workday.error}>{workday.message}</Notice>}
+        {workday.conflict && <button type="button" onClick={() => {
+            if (window.confirm("請確認已複製需要保留的文字，再重新讀取最新紀錄。")) {
+                workday.reloadLatest();
+            }
+        }}>重新讀取最新紀錄</button>}
+        {workday.storageError && <Notice error>瀏覽器無法保留未儲存的內容，請等候儲存完成後再重新整理。</Notice>}
         {workday.loadError && <><Notice error>{workday.loadError}</Notice><button type="button" onClick={workday.reload}>重新讀取</button></>}
         {!ready && !workday.loadError && <Notice>正在讀取今日工作台…</Notice>}
         {ready && <>
-            <section aria-label="個人共用"><p className="workspace-eyebrow">個人共用</p><DailyStatus value={day.value} disabled={busy || blocked} onChange={value => workday.update({ ...day.value, ...value })}/></section>
+            <section aria-label="個人共用"><p className="workspace-eyebrow">個人共用</p><DailyStatus value={day.value} disabled={blocked} onChange={value => workday.update({ ...day.value, ...value })}/></section>
             {blocked && <PersonalDailyReview key={day.state.revision} state={day.state} value={day.value} onResolve={workday.resolve}/>}
             <div className="daily-entry">
-                <fieldset disabled={busy || blocked}>
+                <fieldset disabled={blocked}>
                     <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision}
                         value={day.value} spaceValue={current.value} compasses={compasses.get(spaceId)!} allCompasses={compasses}
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}

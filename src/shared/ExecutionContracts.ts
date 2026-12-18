@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import type { ActionWork } from "./ActionContracts.ts";
 import { z } from "zod";
 
@@ -42,7 +43,7 @@ export type Schedule = z.infer<typeof scheduleSchema>;
 export const executionInputSchema = z.object({
     date: z.iso.date(),
     title: z.string().max(120),
-    content: z.string().max(20000),
+    content: z.string().max(TEXT_LIMIT),
     completion: z.enum(Completion).nullable(),
     checklist: z.boolean().optional(),
     effortMinutes: z.number().int().min(0).max(1440).nullable().optional(),

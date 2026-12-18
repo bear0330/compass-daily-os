@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import { z } from "zod";
 import { WorkStatus } from "./FocusContracts.ts";
 import { executionInputSchema } from "./ExecutionContracts.ts";
@@ -5,9 +6,9 @@ import { executionInputSchema } from "./ExecutionContracts.ts";
 const id = z.number().int().positive();
 export const actionWorkInputSchema = z.object({
     status: z.enum(WorkStatus),
-    note: z.string().max(20000),
-    nextAction: z.string().max(20000),
-    reference: z.string().max(20000),
+    note: z.string().max(TEXT_LIMIT),
+    nextAction: z.string().max(TEXT_LIMIT),
+    reference: z.string().max(TEXT_LIMIT),
 });
 export const actionWorkSchema = actionWorkInputSchema.extend({ id, createdAt: z.iso.datetime({ offset: true }) });
 export type ActionWorkInput = z.infer<typeof actionWorkInputSchema>;

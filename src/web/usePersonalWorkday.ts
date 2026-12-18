@@ -3,7 +3,7 @@ import type { Compass } from "../shared/Contracts.ts";
 import type { Space } from "../shared/PlanningContracts.ts";
 import type { PersonalDailyField, PersonalDailyState, PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
 import { SpaceDailyFields } from "../domain/SpaceDailyFields.ts";
-import { HTTPClient } from "./HTTPClient.ts";
+import { HTTPClient, HTTPError } from "./HTTPClient.ts";
 
 type SpaceDraft = { expected: SpaceDailyValue; value: SpaceDailyValue };
 type Workday = { state: PersonalDailyState; value: PersonalDailyValue; spaces: Map<number, SpaceDraft>; resolved: boolean };
@@ -17,6 +17,8 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
     const [compassError, setCompassError] = useState("");
     const [message, setMessage] = useState("");
     const [error, setError] = useState(false);
+    const [conflict, setConflict] = useState(false);
+    const [storageError, setStorageError] = useState(false);
     const spaceIds = spaces.map(space => space.id).join(",");
 
     useEffect(() => {
@@ -30,7 +32,15 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
             return [space.id, { expected: value, value }] as const;
         }))]).then(([state, entries]) => {
             if (active) {
-                setDay({ state, value: state.value, spaces: new Map(entries), resolved: false });
+                let stored: string | null = null;
+                try {
+                    stored = sessionStorage.getItem("compass-workday-" + date);
+                } catch {
+                    setStorageError(true);
+                }
+
+                const saved = stored ? JSON.parse(stored) : undefined;
+                setDay(saved ? { ...saved, spaces: new Map(saved.spaces) } : { state, value: state.value, spaces: new Map(entries), resolved: false });
             }
         }).catch(reason => {
             console.error("Personal day load failed", reason);
@@ -63,8 +73,37 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
     const changedSpaces = day ? [...day.spaces].filter(([, draft]) => !SpaceDailyFields.equal(draft.expected, draft.value)) : [];
     const dirty = !!day && (day.resolved || JSON.stringify(day.value) !== JSON.stringify(day.state.value) || changedSpaces.length > 0);
 
+    useEffect(() => {
+        if (!day || day.state.date !== date) {
+            return;
+        }
+
+        const key = "compass-workday-" + date;
+        try {
+            if (dirty) {
+                sessionStorage.setItem(key, JSON.stringify({ ...day, spaces: [...day.spaces] }));
+            } else {
+                sessionStorage.removeItem(key);
+            }
+
+            setStorageError(false);
+        } catch {
+            setStorageError(true);
+        }
+    }, [date, day, dirty]);
+
+    useEffect(() => {
+        if (!dirty || busy || error || !day || day.state.date !== date || (day.state.conflictFields.length > 0 && !day.resolved)) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => void save(), 800);
+        return () => window.clearTimeout(timer);
+    }, [date, day, dirty, busy, error]);
+
     function update(value: PersonalDailyValue) {
         setDay(previous => previous && { ...previous, value });
+        setError(false);
         setMessage("");
     }
 
@@ -80,6 +119,7 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
 
             return { ...previous, spaces: drafts };
         });
+        setError(false);
         setMessage("");
     }
 
@@ -106,17 +146,32 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
                 expectedRevision: day.state.revision, value: day.value, resolveMigration: day.resolved,
                 spaces: changedSpaces.map(([spaceId, draft]) => ({ spaceId, ...draft })),
             });
-            setDay({ state, value: state.value, resolved: false, spaces: new Map([...day.spaces].map(([id, draft]) => [id, { expected: draft.value, value: draft.value }])) });
+            setDay(previous => previous && previous.state.date === date ? {
+                state, value: previous.value, resolved: false,
+                spaces: new Map([...previous.spaces].map(([id, draft]) => [id, { expected: day.spaces.get(id)?.value ?? draft.expected, value: draft.value }])),
+            } : previous);
             setError(false);
+            setConflict(false);
             setMessage("今日紀錄已儲存");
         } catch (reason) {
             console.error("Personal day save failed", reason);
             setError(true);
-            setMessage("儲存未完成。輸入仍保留，請確認是否有其他視窗修改後重試。");
+            const conflicting = reason instanceof HTTPError && reason.status === 409;
+            setConflict(conflicting);
+            setMessage(conflicting
+                ? "資料已在其他地方更新。輸入仍保留，請先複製內容，再重新確認最新紀錄。"
+                : "儲存未完成。輸入仍保留，請檢查網路連線後重試。");
         } finally {
             setBusy(false);
         }
     }
 
-    return { day, compasses, dirty, busy, loadError: loadError || compassError, message, error, update, updateSpace, resolve, save, reload: () => setReload(value => value + 1) };
+    function reloadLatest() {
+        sessionStorage.removeItem("compass-workday-" + date);
+        setError(false);
+        setConflict(false);
+        setReload(value => value + 1);
+    }
+
+    return { day, compasses, dirty, busy, loadError: loadError || compassError, message, error, conflict, storageError, update, updateSpace, resolve, save, reloadLatest, reload: () => setReload(value => value + 1) };
 }
