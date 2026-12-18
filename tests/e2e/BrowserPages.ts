@@ -363,6 +363,7 @@ export class DailyPage {
         const dialog = this.page.getByRole("dialog");
         await dialog.getByPlaceholder("例如：看一下黃金走勢").fill(title);
         await expect(dialog.getByText(/儲存後直接在九宮格打勾/), "The action form contains only current input guidance").toHaveCount(0);
+
         const field = dialog.getByLabel("備註（選填）", { exact: true });
         await field.fill(note);
         expect((await field.boundingBox())!.height, "The action note has a compact initial height").toBeLessThan(90);
@@ -549,6 +550,7 @@ export class DailyPage {
         const records = await (await this.page.request.get(path)).json();
         const action = records.find((item: { title: string }) => item.title === title);
         expect(action.content, "Quick editing persists the shared record content").toBe(updatedNote);
+
         const stale = await this.page.request.put(root + "/" + action.id + "/work-state", { headers: { Origin: new URL(this.page.url()).origin }, data: {
             status: WorkStatus.Completed, note: "", nextAction: "", reference: "", contentChange: { expected: initialNote, value: "Stale note" },
         } });

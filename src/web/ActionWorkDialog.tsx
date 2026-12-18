@@ -14,6 +14,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
         status: record?.completion === Completion.Done ? WorkStatus.Completed : record?.work?.status ?? WorkStatus.Ready,
         note: record?.work?.note ?? "", nextAction: record?.work?.nextAction ?? "", reference: record?.work?.reference ?? "",
     });
+
     const originalContent = record?.content ?? "";
     const [content, setContent] = useState(originalContent);
     const [priorPoint, setPriorPoint] = useState<ResumePoint>();
@@ -53,8 +54,10 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
                 compassItemIds: itemId === undefined ? [] : [itemId], measurements: [],
             })).id;
             setRecordId(id);
+
             const contentChange = content === originalContent ? undefined : { expected: originalContent, value: content };
             await client.saveActionWork(spaceId, id, { ...value, contentChange });
+
             onSaved();
             onClose();
         } catch (reason) {

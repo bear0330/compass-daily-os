@@ -11,6 +11,7 @@ export const actionWorkInputSchema = z.object({
 });
 export const actionWorkSchema = actionWorkInputSchema.extend({ id, createdAt: z.iso.datetime({ offset: true }) });
 export type ActionWorkInput = z.infer<typeof actionWorkInputSchema>;
+
 export const actionWorkUpdateSchema = actionWorkInputSchema.extend({
     contentChange: z.object({ expected: executionInputSchema.shape.content, value: executionInputSchema.shape.content }).optional(),
 });
