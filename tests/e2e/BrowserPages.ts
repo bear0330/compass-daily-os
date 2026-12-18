@@ -74,10 +74,12 @@ export class SpaceSwitcherPage {
 export class DailyPage {
     constructor(private readonly page: Page) {}
 
-    async verifyPreviousWorkday() {
+    async verifyWorkdayNavigation() {
         const date = this.page.locator("#entry-date");
         const originalDate = await date.inputValue();
         const previous = this.page.getByRole("button", { name: "前一天", exact: true });
+        const next = this.page.getByRole("button", { name: "後一天", exact: true });
+        const today = this.page.getByRole("button", { name: "回到今日", exact: true });
         const reflection = this.page.locator("#pdca-3");
         const note = "Review the leap day results";
 
@@ -100,14 +102,36 @@ export class DailyPage {
         await expect(date).toHaveValue("2024-02-29");
         await expect(reflection, "Previous day's saved PDCA is displayed").toHaveValue(note);
 
+        await expect(next, "The daily date selector offers forward navigation").toBeVisible();
+        await next.click();
+        await expect(date, "Forward navigation crosses the leap-day boundary").toHaveValue("2024-03-01");
+        await expect(reflection, "Discarded notes are not persisted").toHaveValue("");
+
         await date.fill("2025-01-01");
         await expect(reflection).toHaveValue("");
         await previous.click();
         await expect(date).toHaveValue("2024-12-31");
         await expect(reflection).toHaveValue("");
 
-        await date.fill(originalDate);
+        await next.click();
+        await expect(date, "Forward navigation crosses the year boundary").toHaveValue("2025-01-01");
+        await expect(reflection).toHaveValue("");
+        await reflection.fill("Backfill draft");
+        this.page.once("dialog", dialog => dialog.dismiss());
+        await today.click();
+        await expect(date, "Cancelling return to today keeps the historical date").toHaveValue("2025-01-01");
+        await expect(reflection, "Cancelling preserves the unsaved historical draft").toHaveValue("Backfill draft");
+        await this.page.locator("#save-daily").click();
+        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+
+        await today.click();
+        await expect(date, "Return to today opens the current workday directly").toHaveValue(originalDate);
         await expect(reflection).toBeVisible();
+        await reflection.fill("Today draft");
+        await today.click();
+        await expect(reflection, "Returning to the already selected day preserves its draft").toHaveValue("Today draft");
+        await expect(this.page.getByRole("button", { name: "儲存", exact: true }), "The current-day draft remains dirty").toBeEnabled();
+        await reflection.fill("");
     }
 
     async record(journal: string, success: string) {
