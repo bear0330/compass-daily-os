@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import { z } from "zod";
 import type { Achievement, ExecutionRecord } from "./ExecutionContracts.ts";
 import type { GoalSnapshot } from "./PlanningContracts.ts";
@@ -21,8 +22,8 @@ export const reviewPeriodLabels = {
 export const reviewInputSchema = z.object({
     period: z.enum(ReviewPeriod),
     date: z.iso.date(),
-    reflection: z.string().max(20000),
-    improvement: z.string().max(20000),
+    reflection: z.string().max(TEXT_LIMIT),
+    improvement: z.string().max(TEXT_LIMIT),
 });
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 export type ReviewNote = { id: number; period: ReviewPeriod; from: string; to: string; reflection: string; improvement: string; updatedAt: string };

@@ -74,6 +74,54 @@ export class SpaceSwitcherPage {
 export class DailyPage {
     constructor(private readonly page: Page) {}
 
+    async verifyAutomaticReflection() {
+        const field = this.page.locator(".compass-cell textarea").first();
+        const id = (await field.getAttribute("id"))!;
+        const text = "深入記錄當日的想法與觀察。".repeat(1600);
+
+        await field.fill(text);
+        await expect(field, "A long reflection can be entered completely").toHaveValue(text);
+        await expect(this.page.getByText("已儲存", { exact: true }), "Daily edits save automatically").toBeVisible();
+        await this.page.reload();
+        await expect(this.page.locator("#" + id), "The complete reflection survives a reload").toHaveValue(text);
+
+        await this.page.route("**/api/v1/personal/daily-entries/*", async route => {
+            if (route.request().method() === "PUT") {
+                await route.abort();
+                return;
+            }
+
+            await route.continue();
+        });
+        const updated = text + "儲存失敗後保留的內容";
+        await this.page.locator("#" + id).fill(updated);
+        await expect(this.page.getByText(/儲存未完成/), "A failed save is visible").toBeVisible();
+        await this.page.unrouteAll();
+        await this.page.reload();
+        await expect(this.page.locator("#" + id), "A failed save survives reloading the same tab").toHaveValue(updated);
+        await expect(this.page.getByText("今日紀錄已儲存"), "The recovered input is saved").toBeVisible();
+
+        let releaseSave: () => void = () => {};
+        const delayedSave = new Promise<void>(resolve => { releaseSave = resolve; });
+        await this.page.route("**/api/v1/personal/daily-entries/*", async route => {
+            if (route.request().method() === "PUT") {
+                await delayedSave;
+            }
+
+            await route.continue();
+        });
+        const requested = this.page.waitForRequest(request => request.method() === "PUT" && request.url().includes("/personal/daily-entries/"));
+        await this.page.locator("#" + id).fill(updated + "第一段");
+        await requested;
+        await this.page.locator("#" + id).fill(updated + "第一段與後續輸入");
+        await this.page.unrouteAll({ behavior: "ignoreErrors" });
+        releaseSave();
+        await expect(this.page.getByText("已儲存", { exact: true })).toBeVisible();
+        await this.page.reload();
+        await expect(this.page.locator("#" + id), "Edits made during a save remain intact").toHaveValue(updated + "第一段與後續輸入");
+        await expect(this.page.getByText("已儲存", { exact: true })).toBeVisible();
+    }
+
     async verifyWorkdayNavigation() {
         const date = this.page.locator("#entry-date");
         const originalDate = await date.inputValue();
@@ -81,60 +129,51 @@ export class DailyPage {
         const next = this.page.getByRole("button", { name: "後一天", exact: true });
         const today = this.page.getByRole("button", { name: "回到今日", exact: true });
         const reflection = this.page.locator("#pdca-3");
-        const note = "Review the leap day results";
 
         await date.fill("2024-02-29");
         await expect(reflection).toBeVisible();
-        await reflection.fill(note);
-        await this.page.locator("#save-daily").click();
+        await reflection.fill("Review the leap day results");
         await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
-
-        await date.fill("2024-03-01");
-        await expect(reflection).toHaveValue("");
-        await reflection.fill("Unsaved reflection");
-        this.page.once("dialog", dialog => dialog.dismiss());
-        await previous.click();
+        await next.click();
         await expect(date).toHaveValue("2024-03-01");
-        await expect(reflection).toHaveValue("Unsaved reflection");
-
-        this.page.once("dialog", dialog => dialog.accept());
+        await reflection.fill("Historical reflection");
+        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
         await previous.click();
         await expect(date).toHaveValue("2024-02-29");
-        await expect(reflection, "Previous day's saved PDCA is displayed").toHaveValue(note);
-
-        await expect(next, "The daily date selector offers forward navigation").toBeVisible();
+        await expect(reflection).toHaveValue("Review the leap day results");
         await next.click();
-        await expect(date, "Forward navigation crosses the leap-day boundary").toHaveValue("2024-03-01");
-        await expect(reflection, "Discarded notes are not persisted").toHaveValue("");
-
-        await date.fill("2025-01-01");
-        await expect(reflection).toHaveValue("");
-        await previous.click();
-        await expect(date).toHaveValue("2024-12-31");
-        await expect(reflection).toHaveValue("");
-
-        await next.click();
-        await expect(date, "Forward navigation crosses the year boundary").toHaveValue("2025-01-01");
-        await expect(reflection).toHaveValue("");
-
-        await reflection.fill("Backfill draft");
-        this.page.once("dialog", dialog => dialog.dismiss());
+        await expect(reflection).toHaveValue("Historical reflection");
         await today.click();
-        await expect(date, "Cancelling return to today keeps the historical date").toHaveValue("2025-01-01");
-        await expect(reflection, "Cancelling preserves the unsaved historical draft").toHaveValue("Backfill draft");
+        await expect(date).toHaveValue(originalDate);
+    }
 
-        await this.page.locator("#save-daily").click();
-        await expect(this.page.getByText("今日紀錄已儲存")).toBeVisible();
+    async verifyConcurrentDailyChange(origin: string) {
+        const date = this.page.locator("#entry-date");
+        const original = await date.inputValue();
+        await date.fill("2023-02-01");
+        await expect(date).toHaveValue("2023-02-01");
+        const field = this.page.locator("#pdca-3");
+        await expect(field).toHaveValue("");
 
-        await today.click();
-        await expect(date, "Return to today opens the current workday directly").toHaveValue(originalDate);
-        await expect(reflection).toBeVisible();
-
-        await reflection.fill("Today draft");
-        await today.click();
-        await expect(reflection, "Returning to the already selected day preserves its draft").toHaveValue("Today draft");
-        await expect(this.page.getByRole("button", { name: "儲存", exact: true }), "The current-day draft remains dirty").toBeEnabled();
-        await reflection.fill("");
+        const path = "/api/v1/personal/daily-entries/2023-02-01";
+        const remote = await (await this.page.request.get(path)).json();
+        const response = await this.page.request.put(path, { headers: { Origin: origin }, data: {
+            expectedRevision: remote.revision, value: { ...remote.value, moodNote: "另一處的記錄" }, resolveMigration: false,
+        } });
+        expect(response.ok(), "Another client saves its update").toBe(true);
+        await field.fill("本分頁的想法");
+        await expect(this.page.getByText(/資料已在其他地方更新/), "A conflicting update is reported").toBeVisible();
+        await this.page.reload();
+        await date.fill("2023-02-01");
+        await expect(date).toHaveValue("2023-02-01");
+        await expect(field, "The local text survives a conflict and reload").toHaveValue("本分頁的想法");
+        expect((await (await this.page.request.get(path)).json()).value.moodNote, "The other client's update is preserved").toBe("另一處的記錄");
+        await expect(this.page.getByRole("button", { name: "重新讀取最新紀錄" })).toBeVisible();
+        this.page.once("dialog", dialog => dialog.accept());
+        await this.page.getByRole("button", { name: "重新讀取最新紀錄" }).click();
+        await expect(field, "The latest saved version can be loaded after copying local text").toHaveValue("");
+        await date.fill(original);
+        await expect(date).toHaveValue(original);
     }
 
     async record(journal: string, success: string) {

@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import { z } from "zod";
 
 export enum FieldType {
@@ -37,7 +38,7 @@ export const fieldSchema = z.object({
 });
 export const fieldSetInputSchema = z.object({ name: title, description: z.string().max(2000) });
 export const fieldSetSchema = z.object({ ...fieldSetInputSchema.shape, id, fields: z.array(fieldSchema).max(100) });
-export const fieldValueSchema = z.union([z.string().max(20000), z.number(), z.boolean(), z.null()]);
+export const fieldValueSchema = z.union([z.string().max(TEXT_LIMIT), z.number(), z.boolean(), z.null()]);
 export const assignmentSchema = z.object({
     definition: fieldSetSchema,
     values: z.array(z.object({ fieldId: id, value: fieldValueSchema })).max(100),

@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import type { Checkpoint } from "./FocusContracts.ts";
 import { z } from "zod";
 import { scheduleSchema, targetSchema } from "./ExecutionContracts.ts";
@@ -36,7 +37,7 @@ export enum DeadlineKind { Adjustable = 1, Fixed = 2 }
 export const goalSchema = z.object({
     id: idSchema,
     title: nameSchema,
-    description: z.string().max(20000),
+    description: z.string().max(TEXT_LIMIT),
     dimensionId: idSchema.nullable(),
     parentId: idSchema.nullable(),
     scale: z.enum(Scale),
@@ -103,13 +104,13 @@ export type PlanningState = {
 
 export const focusSchema = z.object({
     objectiveId: idSchema,
-    outcome: z.string().trim().min(1).max(20000),
-    minimumOutcome: z.string().max(20000).optional(),
+    outcome: z.string().trim().min(1).max(TEXT_LIMIT),
+    minimumOutcome: z.string().max(TEXT_LIMIT).optional(),
     workEstimateMinutes: z.number().int().min(0).max(1000000).nullable().optional(),
     budgetMinutes: z.number().int().min(0).max(1440).nullable(),
     checkpointAt: z.iso.datetime({ offset: true }).nullable(),
-    nextAction: z.string().max(20000),
-    reason: z.string().max(20000),
+    nextAction: z.string().max(TEXT_LIMIT),
+    reason: z.string().max(TEXT_LIMIT),
 });
 export type FocusInput = z.infer<typeof focusSchema>;
 export type Focus = FocusInput & { id: number; date: string; createdAt: string };
@@ -129,9 +130,9 @@ export const forecastLabels = {
 };
 export const checkInSchema = z.object({
     focusId: idSchema,
-    outcome: z.string().trim().min(1).max(20000),
-    blocker: z.string().max(20000),
-    nextAction: z.string().max(20000),
+    outcome: z.string().trim().min(1).max(TEXT_LIMIT),
+    blocker: z.string().max(TEXT_LIMIT),
+    nextAction: z.string().max(TEXT_LIMIT),
     forecast: z.enum(Forecast),
     effortMinutes: z.number().int().min(0).max(1440).nullable(),
     checkpointAt: z.iso.datetime({ offset: true }).nullable(),

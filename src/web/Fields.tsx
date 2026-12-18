@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "../shared/TextLimits.ts";
 import { useId, useState, type ReactNode } from "react";
 import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { Modal } from "./Modal.tsx";
@@ -7,7 +8,7 @@ type TextFieldProps = {
 };
 
 export function TextField({ id, label, value, onChange, rows = 3, headingAction, compact = false }: TextFieldProps & { headingAction?: ReactNode; compact?: boolean }) {
-    const input = <textarea id={id} className={compact ? "compact-textarea" : undefined} rows={rows} value={value} maxLength={20000} onChange={event => onChange(event.target.value)}/>;
+    const input = <textarea id={id} className={compact ? "compact-textarea" : undefined} rows={rows} value={value} maxLength={TEXT_LIMIT} onChange={event => onChange(event.target.value)}/>;
 
     if (headingAction) {
         return <div className="field">
@@ -31,7 +32,7 @@ export function ExecutionNoteField({ value, onChange, label = "備註（選填�
 export function DailyNoteDialog({ id, title, value, onChange, onClose }: Pick<TextFieldProps, "id" | "value" | "onChange"> & { title: string; onClose: () => void }) {
     return <Modal title={title} onClose={onClose} wide initialFocusId={id}>
         <TextField id={id} label="完整內容" value={value} onChange={onChange} rows={12}/>
-        <p className="muted">編輯內容保留在當日草稿，完成後使用「儲存今日紀錄」保存。</p>
+        <p className="muted">編輯內容會自動儲存。</p>
         <div className="planning-actions"><button type="button" className="primary" onClick={onClose}>完成編輯</button></div>
     </Modal>;
 }

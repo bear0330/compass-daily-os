@@ -1,12 +1,13 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import { z } from "zod";
 
 export const resumeInputSchema = z.object({
     objectiveId: z.number().int().positive(),
-    content: z.string().trim().min(1).max(20000),
-    blocker: z.string().max(20000),
-    nextAction: z.string().trim().min(1).max(20000),
-    reference: z.string().max(20000),
-    reason: z.string().max(20000),
+    content: z.string().trim().min(1).max(TEXT_LIMIT),
+    blocker: z.string().max(TEXT_LIMIT),
+    nextAction: z.string().trim().min(1).max(TEXT_LIMIT),
+    reference: z.string().max(TEXT_LIMIT),
+    reason: z.string().max(TEXT_LIMIT),
     resumeAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export type ResumeInput = z.infer<typeof resumeInputSchema>;
@@ -61,7 +62,7 @@ export const workStatusLabels = {
 
 export const workStateInputSchema = z.object({
     status: z.enum(WorkStatus),
-    note: z.string().max(20000),
+    note: z.string().max(TEXT_LIMIT),
 });
 export const workStateSchema = workStateInputSchema.extend({ id: z.number().int().positive(), objectiveId: z.number().int().positive(), createdAt: z.iso.datetime({ offset: true }) });
 export type WorkStateInput = z.infer<typeof workStateInputSchema>;

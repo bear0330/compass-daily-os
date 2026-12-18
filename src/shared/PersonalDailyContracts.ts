@@ -1,7 +1,8 @@
+import { TEXT_LIMIT } from "./TextLimits.ts";
 import { z } from "zod";
 import { dailySchema } from "./Contracts.ts";
 
-export const personalDailyValueSchema = z.object(dailySchema.shape).omit({ reflections: true, points: true }).extend({ moodNote: z.string().max(20000).default("") }).superRefine((value, context) => {
+export const personalDailyValueSchema = z.object(dailySchema.shape).omit({ reflections: true, points: true }).extend({ moodNote: z.string().max(TEXT_LIMIT).default("") }).superRefine((value, context) => {
     if (new Set(value.pdca.map(item => item.phase)).size !== 4) {
         context.addIssue({ code: "custom", message: "Each PDCA phase is required" });
     }
