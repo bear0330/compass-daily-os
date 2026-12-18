@@ -364,7 +364,7 @@ export class DailyPage {
         await dialog.getByPlaceholder("例如：看一下黃金走勢").fill(title);
         await expect(dialog.getByText(/儲存後直接在九宮格打勾/), "The action form contains only current input guidance").toHaveCount(0);
 
-        const field = dialog.getByLabel("備註（選填）", { exact: true });
+        const field = dialog.getByRole("textbox", { name: "備註（選填）", exact: true });
         await field.fill(note);
         expect((await field.boundingBox())!.height, "The action note has a compact initial height").toBeLessThan(90);
         await dialog.getByRole("button", { name: "新增", exact: true }).click();
@@ -535,7 +535,7 @@ export class DailyPage {
         const editAction = task.getByRole("button", { name: "編輯 " + title, exact: true });
         await editAction.click();
         const quickEditor = this.page.getByRole("dialog");
-        const field = quickEditor.getByLabel("備註（選填）", { exact: true });
+        const field = quickEditor.getByRole("textbox", { name: "備註（選填）", exact: true });
         await expect(field, "Notes entered when creating an action are available in its quick editor").toHaveValue(initialNote);
         const updatedNote = initialNote + "\nFollow up with the client";
         await field.fill(updatedNote);
