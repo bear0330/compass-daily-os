@@ -91,7 +91,6 @@ export function ReviewPanel({ client, spaceId, initialDate, onDirtyChange }: { c
             <p>{summary.from} 至 {summary.to}</p>
             <div className="focus-stats"><div>有記錄的日期<strong>{summary.recordedDays}</strong></div><div>完成事件 / 全部事件<strong>{summary.completedEvents} / {summary.recordedEvents}</strong></div><div>已記錄投入<strong>{summary.effortMinutes === null ? "未記錄" : summary.effortMinutes + " 分鐘"}</strong></div></div>
             <h3>目標與達成情況</h3>
-            <p className="muted">依目前正式規劃，顯示各達成條件原本的評估週期。</p>
             {summary.goals.map(({ goal, achievements, spaceName }) => <details className="goal-card" key={goal.id}><summary>{spaceName && spaceName + " · "}{goal.title}</summary>{achievements.length ? achievements.map((item, index) => <p key={index}>{item.from} 至 {item.to}：{item.actual ?? "—"} / {item.target.threshold} {item.unit} · {labels[item.status]}</p>) : <p className="muted">自由回顧或無適用評估期間</p>}</details>)}
             <details className="planning-editor"><summary>實際執行記錄（{summary.records.length}）</summary>{summary.records.map(record => <p key={record.id}>{record.date} · {record.spaceName && record.spaceName + " · "}{record.title} {record.content}</p>)}</details>
             <TextField id="review-reflection" label="回顧" value={reflection} onChange={value => { setReflection(value); setDirty(true); }}/>

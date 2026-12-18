@@ -20,7 +20,7 @@ class DailyExecutionReader {
         const plan = choices.plan;
         const available = new Set(choices.ids);
 
-        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), pendingRemoval: choices.pendingRemoval, dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
+        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
     }
 }
 
@@ -198,7 +198,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
         })}
         <button type="button" className="compass-add" onClick={() => setAdding(true)}>＋ 新增目標／行動</button>
         {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} itemId={itemId} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}
-        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} itemDimensionId={itemDimensionId} goals={data.availableGoals} pendingRemoval={data.pendingRemoval} dimensions={data.dimensions} labels={data.labels} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
+        {adding && <CompassActionDialog client={client} spaceId={spaceId} date={date} itemId={itemId} itemLabel={itemLabel} itemDimensionId={itemDimensionId} goals={data.availableGoals} dimensions={data.dimensions} labels={data.labels} links={links} records={data.records} onSaved={data.refresh} onClose={() => setAdding(false)}/>}
         {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} itemId={itemId} objectiveId={editing.objectiveId} goals={data.goals} availableGoals={data.availableGoals} labels={data.labels} metrics={data.metrics} record={editing.record} onSaved={() => { setEditing(undefined); data.refresh(); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {error && <Notice error>{error}</Notice>}
     </div>;

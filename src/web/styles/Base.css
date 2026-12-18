@@ -9,6 +9,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 input, select, textarea { width: 100%; background: var(--surface); border: 1px solid var(--line); padding: 9px 11px; border-radius: 7px; }
 textarea { resize: vertical; min-height: 94px; }
+textarea.compact-textarea { min-height: 0; }
 input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--accent); }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 h1, h2, h3, p { margin: 0; }

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { WorkStatus, workStatusLabels, type ResumePoint, type WorkState } from "../shared/FocusContracts.ts";
 import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.ts";
 import type { ActionWorkInput } from "../shared/ActionContracts.ts";
-import { HTTPClient } from "./HTTPClient.ts";
-import { Notice, TextField } from "./Fields.tsx";
+import { HTTPClient, HTTPError } from "./HTTPClient.ts";
+import { ExecutionNoteField, Notice, TextField } from "./Fields.tsx";
 import { Modal } from "./Modal.tsx";
 
 export function ActionWorkDialog({ client, spaceId, date, title, record, objectiveId, itemId, onSaved, onClose, onDetails }: {
@@ -14,6 +14,9 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
         status: record?.completion === Completion.Done ? WorkStatus.Completed : record?.work?.status ?? WorkStatus.Ready,
         note: record?.work?.note ?? "", nextAction: record?.work?.nextAction ?? "", reference: record?.work?.reference ?? "",
     });
+
+    const originalContent = record?.content ?? "";
+    const [content, setContent] = useState(originalContent);
     const [priorPoint, setPriorPoint] = useState<ResumePoint>();
     const [priorState, setPriorState] = useState<WorkState>();
     const [recordId, setRecordId] = useState(record?.id);
@@ -51,12 +54,15 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
                 compassItemIds: itemId === undefined ? [] : [itemId], measurements: [],
             })).id;
             setRecordId(id);
-            await client.saveActionWork(spaceId, id, value);
+
+            const contentChange = content === originalContent ? undefined : { expected: originalContent, value: content };
+            await client.saveActionWork(spaceId, id, { ...value, contentChange });
+
             onSaved();
             onClose();
         } catch (reason) {
             console.error("Action state save failed", reason);
-            setError("工作狀態未儲存，請重試。");
+            setError(reason instanceof HTTPError && reason.status === 409 ? "備註已有更新，請先保留輸入並重新整理。" : "行動未儲存，請重試。");
         } finally {
             setBusy(false);
         }
@@ -65,15 +71,20 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
     return <Modal title={title || "工作狀態"} onClose={() => { if (!busy) { onClose(); } }}>
         <fieldset disabled={busy}>
             {(priorPoint || priorState) && <details className="planning-editor"><summary>此目標的既有工作背景</summary>{priorState && <p>{workStatusLabels[priorState.status]} · {priorState.note}</p>}{priorPoint && <><p>{priorPoint.content}</p><p>下一步：{priorPoint.nextAction}</p>{priorPoint.reference && <p>{priorPoint.reference}</p>}</>}<button type="button" onClick={usePrior}>帶入工作背景</button></details>}
+            <ExecutionNoteField value={content} onChange={setContent}/>
             <label className="field">工作狀態<select value={value.status} onChange={event => setValue(previous => ({ ...previous, status: Number(event.target.value) as WorkStatus }))}>
                 {Object.entries(workStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>
-            <TextField id="action-work-note" label="目前做到哪裡／等待什麼（選填）" rows={2} value={value.note} onChange={note => setValue(previous => ({ ...previous, note }))}/>
-            <TextField id="action-work-next" label="下次第一個動作（選填）" rows={2} value={value.nextAction} onChange={nextAction => setValue(previous => ({ ...previous, nextAction }))}/>
-            <TextField id="action-work-reference" label="背景參照或連結（選填）" rows={2} value={value.reference} onChange={reference => setValue(previous => ({ ...previous, reference }))}/>
+            <TextField id="action-work-note" label="目前做到哪裡／等待什麼（選填）" rows={2} compact value={value.note} onChange={note => setValue(previous => ({ ...previous, note }))}/>
+            <TextField id="action-work-next" label="下次第一個動作（選填）" rows={2} compact value={value.nextAction} onChange={nextAction => setValue(previous => ({ ...previous, nextAction }))}/>
+            <TextField id="action-work-reference" label="背景參照或連結（選填）" rows={2} compact value={value.reference} onChange={reference => setValue(previous => ({ ...previous, reference }))}/>
             {error && <Notice error>{error}</Notice>}
             <div className="planning-actions">
-                <button type="button" className="plain" onClick={onDetails}>執行結果與數值 ↗</button>
+                <button type="button" className="plain" onClick={() => {
+                    if (content === originalContent || window.confirm("備註尚未儲存，確定切換？")) {
+                        onDetails();
+                    }
+                }}>執行結果與數值 ↗</button>
                 <button type="button" onClick={onClose}>取消</button>
                 <button type="button" className="primary" onClick={save}>{busy ? "儲存中…" : "儲存"}</button>
             </div>

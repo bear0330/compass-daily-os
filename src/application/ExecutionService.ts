@@ -1,4 +1,4 @@
-import { actionWorkInputSchema, continuationInputSchema } from "../shared/ActionContracts.ts";
+import { actionWorkUpdateSchema, continuationInputSchema } from "../shared/ActionContracts.ts";
 import { z } from "zod";
 import { executionInputSchema, executionUpdateSchema, metricInputSchema, compassGoalInputSchema, compassExecutionSchema, type Metric, type Target } from "../shared/ExecutionContracts.ts";
 import { AchievementEvaluator } from "../domain/AchievementEvaluator.ts";
@@ -63,7 +63,7 @@ export class ExecutionService {
     }
 
     actionWork(spaceId: number, id: number, input: unknown) {
-        return this.repository.saveActionWork(spaceId, id, actionWorkInputSchema.parse(input));
+        return this.repository.saveActionWork(spaceId, id, actionWorkUpdateSchema.parse(input));
     }
 
     continuations(spaceId: number, date: string, sourceDate: string) {

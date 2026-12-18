@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Completion, type ExecutionInput, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
-import { Notice } from "./Fields.tsx";
+import { ExecutionNoteField, Notice } from "./Fields.tsx";
 import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
 import { GoalOptions } from "./GoalOptions.ts";
 
@@ -38,7 +38,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
 
     return <fieldset disabled={busy} className="execution-editor">
         <label className="field">行動名稱<input value={value.title} onChange={event => update("title", event.target.value)}/></label>
-        <label className="field">執行結果／備註<textarea value={value.content} rows={2} onChange={event => update("content", event.target.value)}/></label>
+        <ExecutionNoteField label="執行結果／備註" value={value.content} onChange={content => update("content", content)}/>
         {value.checklist ? <label className="check-field"><input type="checkbox" checked={value.completion === Completion.Done} onChange={event => update("completion", event.target.checked ? Completion.Done : null)}/>已完成</label> : <label className="field">完成狀態<select value={value.completion ?? ""} onChange={event => update("completion", event.target.value ? Number(event.target.value) as Completion : null)}>
             <option value="">未設定</option><option value={Completion.Done}>已完成</option><option value={Completion.NotDone}>未完成</option>
         </select></label>}

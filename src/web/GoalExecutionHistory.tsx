@@ -64,7 +64,6 @@ function GoalExecutionList({ client, spaceId, goal }: { client: HTTPClient; spac
     const validRange = Boolean(from && to && from <= to);
 
     return <div className="planning-editor">
-        <p className="muted">執行事件獨立儲存，正式目標的規劃版本保持不變。</p>
         <div className="planning-form-grid">
             <label className="field">記錄起日<input type="date" value={from} onChange={event => setFrom(event.target.value)}/></label>
             <label className="field">記錄迄日<input type="date" value={to} onChange={event => setTo(event.target.value)}/></label>

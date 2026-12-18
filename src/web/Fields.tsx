@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { Modal } from "./Modal.tsx";
 
@@ -6,8 +6,8 @@ type TextFieldProps = {
     id: string; label: string; value: string; onChange: (value: string) => void; rows?: number;
 };
 
-export function TextField({ id, label, value, onChange, rows = 3, headingAction }: TextFieldProps & { headingAction?: ReactNode }) {
-    const input = <textarea id={id} rows={rows} value={value} maxLength={20000} onChange={event => onChange(event.target.value)}/>;
+export function TextField({ id, label, value, onChange, rows = 3, headingAction, compact = false }: TextFieldProps & { headingAction?: ReactNode; compact?: boolean }) {
+    const input = <textarea id={id} className={compact ? "compact-textarea" : undefined} rows={rows} value={value} maxLength={20000} onChange={event => onChange(event.target.value)}/>;
 
     if (headingAction) {
         return <div className="field">
@@ -20,6 +20,12 @@ export function TextField({ id, label, value, onChange, rows = 3, headingAction 
         <span>{label}</span>
         {input}
     </label>;
+}
+
+export function ExecutionNoteField({ value, onChange, label = "備註（選填）" }: Pick<TextFieldProps, "value" | "onChange"> & { label?: string }) {
+    const id = useId();
+
+    return <TextField id={id} label={label} value={value} onChange={onChange} rows={2} compact/>;
 }
 
 export function DailyNoteDialog({ id, title, value, onChange, onClose }: Pick<TextFieldProps, "id" | "value" | "onChange"> & { title: string; onClose: () => void }) {

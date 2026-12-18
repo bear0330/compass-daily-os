@@ -1,5 +1,5 @@
 import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
-import { ContinuationKind, type ActionWork, type ActionWorkInput, type ContinuationCandidate } from "../shared/ActionContracts.ts";
+import { ContinuationKind, type ActionWork, type ActionWorkUpdate, type ContinuationCandidate } from "../shared/ActionContracts.ts";
 import { WorkStatus } from "../shared/FocusContracts.ts";
 import { Completion, executionInputSchema, type ExecutionUpdate, type Metric, type ExecutionInput, type ExecutionRecord, type CompassGoal, type Target } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot } from "../shared/PlanningContracts.ts";
@@ -263,16 +263,19 @@ export class ExecutionRepository {
         return this.sql.exec<ActionWork>("SELECT id,status,note,next_action AS nextAction,reference,created_at AS createdAt FROM execution_work_state WHERE execution_record_id=? ORDER BY id DESC LIMIT 1", id).toArray()[0] ?? null;
     }
 
-    saveActionWork(spaceId: number, id: number, input: ActionWorkInput) {
+    saveActionWork(spaceId: number, id: number, input: ActionWorkUpdate) {
         return this.storage.transactionSync(() => {
-            const record = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=? AND checklist=1", id, spaceId).toArray()[0];
+            const record = this.sql.exec<{ date: string; content: string }>("SELECT business_date AS date,content FROM execution_record WHERE id=? AND space_id=? AND checklist=1", id, spaceId).toArray()[0];
             if (!record) {
                 throw new RangeError("Checklist action not found");
+            }
+            if (input.contentChange && input.contentChange.expected !== record.content) {
+                throw new ExecutionConflict();
             }
 
             const now = new Date().toISOString();
             this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, input.status, input.note, input.nextAction, input.reference, now);
-            this.sql.exec("UPDATE execution_record SET completion=?,updated_at=? WHERE id=?", input.status === WorkStatus.Completed ? Completion.Done : null, now, id);
+            this.sql.exec("UPDATE execution_record SET completion=?,content=?,updated_at=? WHERE id=?", input.status === WorkStatus.Completed ? Completion.Done : null, input.contentChange?.value ?? record.content, now, id);
             return this.list(spaceId, record.date, record.date).find(item => item.id === id)!;
         });
     }

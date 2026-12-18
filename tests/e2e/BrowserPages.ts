@@ -358,10 +358,16 @@ export class DailyPage {
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
-    async addAction(title: string) {
+    async addAction(title: string, note: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
-        await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
-        await this.page.getByRole("button", { name: "新增", exact: true }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByPlaceholder("例如：看一下黃金走勢").fill(title);
+        await expect(dialog.getByText(/儲存後直接在九宮格打勾/), "The action form contains only current input guidance").toHaveCount(0);
+
+        const field = dialog.getByRole("textbox", { name: "備註（選填）", exact: true });
+        await field.fill(note);
+        expect((await field.boundingBox())!.height, "The action note has a compact initial height").toBeLessThan(90);
+        await dialog.getByRole("button", { name: "新增", exact: true }).click();
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
     }
 
@@ -451,6 +457,7 @@ export class DailyPage {
         const search = picker.getByRole("combobox", { name: "選擇目標", exact: true });
         await search.fill("Picker");
         await expect(picker.getByRole("option", { name: /Picker removed objective|Picker completed objective|Picker checked objective/ }), "Removed and completed goals are absent from new choices").toHaveCount(0);
+        await expect(picker.getByText(/草稿中移除的目標已從新增選單隱藏/), "The picker omits internal draft publication explanations").toHaveCount(0);
         await expect(picker.getByRole("option", { name: /Picker active objective.*Picker regression label/ }), "A goal with a completed child action remains available and shows its label").toBeVisible();
         await search.fill("Picker regression label");
 
@@ -519,15 +526,42 @@ export class DailyPage {
         await expect(this.page.locator("#" + id)).toHaveValue(text + "手機補充");
     }
 
-    async verifyCompactExecution(title: string) {
+    async verifyCompactExecution(title: string, initialNote: string) {
         const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
         const cell = this.page.locator(".compass-cell").filter({ has: task });
         const note = "Detailed execution notes with multiple observations. ".repeat(28).trim();
         const before = (await cell.boundingBox())!.height;
 
-        await task.getByRole("button", { name: "編輯 " + title, exact: true }).click();
-        await this.page.getByRole("button", { name: "執行結果與數值 ↗" }).click();
+        const editAction = task.getByRole("button", { name: "編輯 " + title, exact: true });
+        await editAction.click();
+        const quickEditor = this.page.getByRole("dialog");
+        const field = quickEditor.getByRole("textbox", { name: "備註（選填）", exact: true });
+        await expect(field, "Notes entered when creating an action are available in its quick editor").toHaveValue(initialNote);
+        const updatedNote = initialNote + "\nFollow up with the client";
+        await field.fill(updatedNote);
+        await quickEditor.getByRole("button", { name: "儲存", exact: true }).click();
+        await expect(quickEditor).toHaveCount(0);
+
+        const date = await this.page.locator("#entry-date").inputValue();
+        const spaces = await (await this.page.request.get("/api/v1/spaces")).json();
+        const space = spaces.find((item: { name: string }) => item.name === "企業");
+        const root = "/api/v1/spaces/" + space.id + "/execution-records";
+        const path = root + "?from=" + date + "&to=" + date;
+        const records = await (await this.page.request.get(path)).json();
+        const action = records.find((item: { title: string }) => item.title === title);
+        expect(action.content, "Quick editing persists the shared record content").toBe(updatedNote);
+
+        const stale = await this.page.request.put(root + "/" + action.id + "/work-state", { headers: { Origin: new URL(this.page.url()).origin }, data: {
+            status: WorkStatus.Completed, note: "", nextAction: "", reference: "", contentChange: { expected: initialNote, value: "Stale note" },
+        } });
+        expect(stale.status(), "A stale note edit is rejected before changing work status").toBe(409);
+        const persisted = (await (await this.page.request.get(path)).json()).find((item: { id: number }) => item.id === action.id);
+        expect(persisted, "Failed updates preserve both the note and completion").toEqual(action);
+
+        await editAction.click();
+        await quickEditor.getByRole("button", { name: "執行結果與數值 ↗" }).click();
         const editor = this.page.getByRole("dialog");
+        await expect(editor.getByLabel("執行結果／備註"), "The detailed editor uses the same note").toHaveValue(updatedNote);
         await editor.getByLabel("執行結果／備註").fill(note);
         await editor.getByRole("button", { name: "儲存執行記錄" }).click();
         await expect(editor).toHaveCount(0);
