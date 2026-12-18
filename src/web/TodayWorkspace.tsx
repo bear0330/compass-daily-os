@@ -35,10 +35,10 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                     <ActionIconButton icon={ActionIcon.Next} label="後一天" disabled={busy} onClick={() => onChangeDate(PlanningCalendar.addDays(date, 1))}/>
                 </div>
                 <button type="button" disabled={busy} onClick={() => onChangeDate(LocalClock.today())}>回到今日</button>
-                <button type="button" className="primary" disabled={busy || !dirty || blocked || !ready} onClick={workday.save}>{busy ? "儲存中…" : "儲存"}</button>
             </div>
         </div>
-        {workday.message && (workday.error || !dirty) && <Notice error={workday.error}>{workday.message}</Notice>}
+        {workday.message && workday.error && <Notice error>{workday.message}</Notice>}
+        {workday.error && !workday.conflict && <button type="button" disabled={busy} onClick={workday.save}>重新嘗試</button>}
         {workday.conflict && <button type="button" onClick={() => {
             if (window.confirm("請確認已複製需要保留的文字，再重新讀取最新紀錄。")) {
                 workday.reloadLatest();
@@ -57,10 +57,8 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
                         onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>
                 </fieldset>
-                <div className="savebar"><span className="muted">{blocked ? "請先確認每日紀錄" : dirty ? "有未儲存的變更" : day.state.revision ? "已儲存" : "尚未建立今日紀錄"}</span>
-                    <button className="primary" id="save-daily" type="button" onClick={workday.save} disabled={busy || blocked}>{busy ? "儲存中…" : "儲存今日紀錄"}</button>
-                </div>
             </div>
         </>}
+        {(busy || (dirty && !workday.error && !blocked)) && <div className="daily-saving" role="status" aria-label="正在儲存"><span className="daily-saving-spinner" aria-hidden="true"/>正在儲存…</div>}
     </>;
 }
