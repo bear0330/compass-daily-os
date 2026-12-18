@@ -9,6 +9,7 @@ import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
 import { PersonalDailyReview } from "./PersonalDailyReview.tsx";
 import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
+import { LocalClock } from "./LocalClock.ts";
 
 export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
     client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number;
@@ -28,8 +29,12 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
         <div className="page-heading">
             <div><p className="workspace-eyebrow">個人管理</p><h1>今日工作台</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
             <div className="day-actions">
-                <ActionIconButton icon={ActionIcon.Previous} label="前一天" className="previous-workday" disabled={busy} onClick={() => onChangeDate(PlanningCalendar.addDays(date, -1))}/>
-                <label className="field date-field">日期<input id="entry-date" type="date" value={date} disabled={busy} onChange={event => onChangeDate(event.target.value)}/></label>
+                <div className="workday-navigation" role="group" aria-label="日期切換">
+                    <ActionIconButton icon={ActionIcon.Previous} label="前一天" disabled={busy} onClick={() => onChangeDate(PlanningCalendar.addDays(date, -1))}/>
+                    <label className="field date-field">日期<input id="entry-date" type="date" value={date} disabled={busy} onChange={event => onChangeDate(event.target.value)}/></label>
+                    <ActionIconButton icon={ActionIcon.Next} label="後一天" disabled={busy} onClick={() => onChangeDate(PlanningCalendar.addDays(date, 1))}/>
+                </div>
+                <button type="button" disabled={busy} onClick={() => onChangeDate(LocalClock.today())}>回到今日</button>
                 <button type="button" className="primary" disabled={busy || !dirty || blocked || !ready} onClick={workday.save}>{busy ? "儲存中…" : "儲存"}</button>
             </div>
         </div>
