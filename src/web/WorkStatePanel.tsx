@@ -57,7 +57,6 @@ export function WorkStatePanel({ client, spaceId, goals }: { client: HTTPClient;
 
     return <section className="planning-editor">
         <h3>平行工作狀態</h3>
-        <p className="muted">此處保存實際工作狀態，今日核心目標與正式規劃維持獨立。</p>
         {states.filter(state => state.status !== WorkStatus.Completed).map(state => <article className="goal-card" key={state.id}>
             <strong>{goals.find(goal => goal.id === state.objectiveId)?.title ?? "目標 #" + state.objectiveId}</strong>
             <p>{workStatusLabels[state.status]} · {LocalClock.display(state.createdAt)}</p>

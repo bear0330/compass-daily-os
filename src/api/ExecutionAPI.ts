@@ -1,4 +1,4 @@
-import { actionWorkInputSchema, continuationCandidateSchema, continuationInputSchema } from "../shared/ActionContracts.ts";
+import { actionWorkUpdateSchema, continuationCandidateSchema, continuationInputSchema } from "../shared/ActionContracts.ts";
 import { APIQueries } from "./APIQueries.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
@@ -22,7 +22,7 @@ export class ExecutionAPI {
         router.delete(root + "/compass-executions/:itemId/:executionId", { summary: "Unlink execution", response: R.compassExecution }, context => context.json(service.unlinkCompassExecution(id.parse(context.req.param("spaceId")), id.parse(context.req.param("itemId")), id.parse(context.req.param("executionId")))));
         router.get(root + "/action-continuations", { summary: "List unfinished actions from an earlier day", response: z.array(continuationCandidateSchema), query: z.object({ date, source_date: date }) }, context => context.json(service.continuations(id.parse(context.req.param("spaceId")), date.parse(context.req.query("date")), date.parse(context.req.query("source_date")))));
         router.post(root + "/action-continuations", { summary: "Continue selected unfinished actions", response: z.array(R.execution), body: continuationInputSchema, status: 201 }, async context => context.json(service.continueActions(id.parse(context.req.param("spaceId")), await context.req.json()), 201));
-        router.put(root + "/execution-records/:id/work-state", { summary: "Update checklist work status and recovery context", response: R.execution, body: actionWorkInputSchema }, async context => context.json(service.actionWork(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
+        router.put(root + "/execution-records/:id/work-state", { summary: "Update checklist work status, recovery context and optional execution content", response: R.execution, body: actionWorkUpdateSchema }, async context => context.json(service.actionWork(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json())));
         router.put(root + "/objectives/:id/daily-action/:date", { summary: "Ensure one pending direct action for a published goal and date", response: R.execution }, context => context.json(service.ensureDirectAction(id.parse(context.req.param("spaceId")), date.parse(context.req.param("date")), id.parse(context.req.param("id")))));
         router.get(root + "/execution-records", { summary: "List execution records (inclusive dates)", response: z.array(R.execution), query: APIQueries.executions }, context => {
             const query = APIQueries.executions.parse(context.req.query());

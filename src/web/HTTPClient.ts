@@ -1,6 +1,6 @@
 import type { PersonalDailyState, PersonalDailyUpdate } from "../shared/PersonalDailyContracts.ts";
 import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
-import type { ActionWorkInput, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
+import type { ActionWorkUpdate, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
@@ -229,7 +229,7 @@ export class HTTPClient {
         return this.request<ExecutionRecord[]>(this.spacePath(spaceId, "action-continuations"), "POST", input);
     }
 
-    saveActionWork(spaceId: number, id: number, input: ActionWorkInput) {
+    saveActionWork(spaceId: number, id: number, input: ActionWorkUpdate) {
         return this.request<ExecutionRecord>(this.spacePath(spaceId, "execution-records/" + id + "/work-state"), "PUT", input);
     }
 

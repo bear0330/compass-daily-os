@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { WorkStatus } from "./FocusContracts.ts";
+import { executionInputSchema } from "./ExecutionContracts.ts";
 
 const id = z.number().int().positive();
 export const actionWorkInputSchema = z.object({
@@ -10,6 +11,10 @@ export const actionWorkInputSchema = z.object({
 });
 export const actionWorkSchema = actionWorkInputSchema.extend({ id, createdAt: z.iso.datetime({ offset: true }) });
 export type ActionWorkInput = z.infer<typeof actionWorkInputSchema>;
+export const actionWorkUpdateSchema = actionWorkInputSchema.extend({
+    contentChange: z.object({ expected: executionInputSchema.shape.content, value: executionInputSchema.shape.content }).optional(),
+});
+export type ActionWorkUpdate = z.infer<typeof actionWorkUpdateSchema>;
 export type ActionWork = z.infer<typeof actionWorkSchema>;
 
 export enum ContinuationKind {
