@@ -10,15 +10,12 @@ import { ReviewPanel } from "./ReviewPanel.tsx";
 import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
 import { TodayWorkspace } from "./TodayWorkspace.tsx";
 import { Modal } from "./Modal.tsx";
+import { LocalClock } from "./LocalClock.ts";
 
 enum Page { Today = 1, Settings = 2, History = 3, Planning = 5, Review = 6 }
 
 const pageLabels = { [Page.Today]: "今日", [Page.Planning]: "目標規劃", [Page.History]: "歷史紀錄", [Page.Review]: "週期回顧", [Page.Settings]: "設定" };
 const primaryPages = [Page.Today, Page.Planning, Page.Review, Page.History];
-
-function today() {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-}
 
 function SpaceSettingsDialog({ client, spaces, space, onRenamed, onClose }: {
     client: HTTPClient; spaces: Space[]; space: Space; onRenamed: (space: Space) => void; onClose: () => void;
@@ -54,7 +51,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     const [spaces, setSpaces] = useState<Space[]>([]);
     const [selections, setSelections] = useState<Partial<Record<Page, number>>>({});
     const [page, setPage] = useState(Page.Today);
-    const [date, setDate] = useState(today);
+    const [date, setDate] = useState(() => LocalClock.today());
     const [history, setHistory] = useState<{ date: string }[]>([]);
     const [dirty, setDirty] = useState(false);
     const [planningDirty, setPlanningDirty] = useState(false);
@@ -143,7 +140,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
     }
 
     function changeDate(next: string) {
-        if (busy || !next || !canLeave()) {
+        if (busy || !next || (page === Page.Today && next === date) || !canLeave()) {
             return;
         }
 
