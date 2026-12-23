@@ -15,6 +15,7 @@ export type ActionWorkInput = z.infer<typeof actionWorkInputSchema>;
 
 export const actionWorkUpdateSchema = actionWorkInputSchema.extend({
     contentChange: z.object({ expected: executionInputSchema.shape.content, value: executionInputSchema.shape.content }).optional(),
+    labelIds: executionInputSchema.shape.labelIds,
 });
 export type ActionWorkUpdate = z.infer<typeof actionWorkUpdateSchema>;
 export type ActionWork = z.infer<typeof actionWorkSchema>;
@@ -35,6 +36,7 @@ export const continuationCandidateSchema = continuationChoiceSchema.extend({
     sourceDate: z.iso.date(),
     itemIds: z.array(id),
     objectiveIds: z.array(id),
+    labelIds: z.array(id),
     work: actionWorkSchema.nullable(),
     previousContent: z.string(),
 });

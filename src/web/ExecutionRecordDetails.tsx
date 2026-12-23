@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Completion, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
 import { workStatusLabels } from "../shared/FocusContracts.ts";
+import type { Label } from "../shared/PlanningContracts.ts";
+import { LabelBadges } from "./LabelBadges.tsx";
 import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { Modal } from "./Modal.tsx";
 
-export function ExecutionRecordDetails({ record, title, metrics }: { record?: ExecutionRecord; title: string; metrics: Metric[] }) {
+export function ExecutionRecordDetails({ record, title, metrics, labels }: { record?: ExecutionRecord; title: string; metrics: Metric[]; labels: Label[] }) {
     const [open, setOpen] = useState(false);
 
     if (!record) {
@@ -16,6 +18,7 @@ export function ExecutionRecordDetails({ record, title, metrics }: { record?: Ex
 
     return <>
         <div className="record-indicators">
+            <LabelBadges labels={labels} value={record.labelIds}/>
             {status && <span className="record-status" data-completed={record.completion === Completion.Done}>{status}</span>}
             {record.continuedFrom && <span className="record-status">延續</span>}
             {hasDetails && <ActionIconButton icon={ActionIcon.Record} label={"查看執行記錄：" + title} className="record-detail-trigger" onClick={() => setOpen(true)}/>}

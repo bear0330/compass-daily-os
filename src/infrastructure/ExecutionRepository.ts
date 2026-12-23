@@ -153,7 +153,7 @@ export class ExecutionRepository {
                 this.removeDirectGoalLinks(spaceId, record.date, record.directGoalId);
             }
 
-            for (const table of ["execution_objective", "metric_log", "compass_execution"]) {
+            for (const table of ["execution_objective", "execution_label", "metric_log", "compass_execution"]) {
                 this.sql.exec("DELETE FROM " + table + " WHERE execution_record_id=?", id);
             }
             this.sql.exec("DELETE FROM execution_record WHERE id=?", id);
@@ -161,15 +161,16 @@ export class ExecutionRepository {
         });
     }
 
-    private hydrate(row: Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds" | "isCheckIn" | "checklist"> & { isCheckIn: number; checklist: number }): ExecutionRecord {
+    private hydrate(row: Omit<ExecutionRecord, "objectiveIds" | "labelIds" | "measurements" | "compassItemIds" | "isCheckIn" | "checklist"> & { isCheckIn: number; checklist: number }): ExecutionRecord {
         const objectiveIds = this.sql.exec<{ id: number }>("SELECT objective_id AS id FROM execution_objective WHERE execution_record_id=? ORDER BY id", row.id).toArray().map(item => item.id);
+        const labelIds = this.sql.exec<{ id: number }>("SELECT label_id AS id FROM execution_label WHERE execution_record_id=? ORDER BY id", row.id).toArray().map(item => item.id);
         const measurements = this.sql.exec<{ metricId: number; value: number }>("SELECT metric_id AS metricId,value FROM metric_log WHERE execution_record_id=? ORDER BY id", row.id).toArray();
         const compassItemIds = this.sql.exec<{ id: number }>("SELECT c.compass_item_id AS id FROM compass_execution x JOIN compass_entry c ON c.id=x.compass_entry_id WHERE x.execution_record_id=? ORDER BY x.id", row.id).toArray().map(item => item.id);
-        return { ...row, isCheckIn: Boolean(row.isCheckIn), checklist: Boolean(row.checklist), objectiveIds, measurements, compassItemIds, work: this.actionWork(row.id), continuedFrom: this.sql.exec<{ date: string }>("SELECT source_date AS date FROM action_continuation WHERE execution_record_id=? ORDER BY id DESC LIMIT 1", row.id).toArray()[0]?.date ?? null };
+        return { ...row, isCheckIn: Boolean(row.isCheckIn), checklist: Boolean(row.checklist), objectiveIds, labelIds, measurements, compassItemIds, work: this.actionWork(row.id), continuedFrom: this.sql.exec<{ date: string }>("SELECT source_date AS date FROM action_continuation WHERE execution_record_id=? ORDER BY id DESC LIMIT 1", row.id).toArray()[0]?.date ?? null };
     }
 
     list(spaceId: number, from: string, to: string, objectiveId?: number) {
-        const rows = this.sql.exec<Omit<ExecutionRecord, "objectiveIds" | "measurements" | "compassItemIds" | "isCheckIn" | "checklist"> & { isCheckIn: number; checklist: number }>(
+        const rows = this.sql.exec<Omit<ExecutionRecord, "objectiveIds" | "labelIds" | "measurements" | "compassItemIds" | "isCheckIn" | "checklist"> & { isCheckIn: number; checklist: number }>(
             "SELECT e.id,e.business_date AS date,e.title,e.content,e.completion,e.checklist,e.daily_objective_id AS dailyObjectiveId,e.direct_objective_id AS directObjectiveId,e.created_at AS createdAt,e.human_effort_minutes AS effortMinutes,EXISTS(SELECT 1 FROM check_in c WHERE c.execution_record_id=e.id) AS isCheckIn FROM execution_record e WHERE e.space_id=? AND e.business_date BETWEEN ? AND ? AND (? IS NULL OR EXISTS(SELECT 1 FROM execution_objective x WHERE x.execution_record_id=e.id AND x.objective_id=?)) ORDER BY e.business_date,e.id", spaceId, from, to, objectiveId ?? null, objectiveId ?? null).toArray();
         return rows.map(row => this.hydrate(row));
     }
@@ -199,6 +200,18 @@ export class ExecutionRepository {
 
             return this.saveRecord(spaceId, executionInputSchema.parse({ ...current, ...input.changes }), id);
         });
+    }
+
+    private replaceLabels(spaceId: number, id: number, labelIds: number[]) {
+        const available = new Set(this.sql.exec<{ id: number }>("SELECT id FROM label WHERE space_id=?", spaceId).toArray().map(label => label.id));
+        if (labelIds.some(labelId => !available.has(labelId))) {
+            throw new RangeError("Label not found in space");
+        }
+
+        this.sql.exec("DELETE FROM execution_label WHERE execution_record_id=?", id);
+        for (const labelId of new Set(labelIds)) {
+            this.sql.exec("INSERT INTO execution_label(execution_record_id,label_id) VALUES (?,?)", id, labelId);
+        }
     }
 
     private saveRecord(spaceId: number, value: ExecutionInput, id?: number) {
@@ -243,6 +256,11 @@ export class ExecutionRepository {
         for (const objectiveId of objectiveIds) {
             this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?)", recordId, objectiveId);
         }
+
+        if (value.labelIds !== undefined) {
+            this.replaceLabels(spaceId, recordId, value.labelIds);
+        }
+
         for (const log of value.measurements) {
             this.sql.exec("INSERT INTO metric_log(execution_record_id,metric_id,value) VALUES (?,?,?)", recordId, log.metricId, log.value);
         }
@@ -277,6 +295,11 @@ export class ExecutionRepository {
             const now = new Date().toISOString();
             this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, input.status, input.note, input.nextAction, input.reference, now);
             this.sql.exec("UPDATE execution_record SET completion=?,content=?,updated_at=? WHERE id=?", input.status === WorkStatus.Completed ? Completion.Done : null, input.contentChange?.value ?? record.content, now, id);
+
+            if (input.labelIds !== undefined) {
+                this.replaceLabels(spaceId, id, input.labelIds);
+            }
+
             return this.list(spaceId, record.date, record.date).find(item => item.id === id)!;
         });
     }
@@ -287,7 +310,7 @@ export class ExecutionRepository {
         const imported = this.sql.exec<{ kind: number; id: number }>("SELECT source_kind AS kind,source_id AS id FROM action_continuation WHERE space_id=? AND source_date=? AND target_date<=?", spaceId, sourceDate, date).toArray();
         const candidates: ContinuationCandidate[] = records.filter(record => record.checklist && record.completion !== Completion.Done).map(record => ({
             kind: ContinuationKind.Action, sourceId: record.id, title: record.title || "今日行動", sourceDate, itemIds: record.compassItemIds,
-            objectiveIds: record.objectiveIds, work: record.work ?? null, previousContent: record.content,
+            objectiveIds: record.objectiveIds, labelIds: record.labelIds, work: record.work ?? null, previousContent: record.content,
         }));
 
         for (const goal of goals) {
@@ -296,7 +319,7 @@ export class ExecutionRepository {
                 continue;
             }
             candidates.push({ kind: ContinuationKind.Goal, sourceId: goal.id, title: goal.title, sourceDate,
-                itemIds: links.filter(link => link.objectiveId === goal.id).map(link => link.itemId), objectiveIds: [goal.id], work: null, previousContent: "" });
+                itemIds: links.filter(link => link.objectiveId === goal.id).map(link => link.itemId), objectiveIds: [goal.id], labelIds: [], work: null, previousContent: "" });
         }
 
         return candidates.filter(candidate => !imported.some(item => item.kind === candidate.kind && item.id === candidate.sourceId));
@@ -316,7 +339,7 @@ export class ExecutionRepository {
             const directGoalId = source?.directObjectiveId ?? (candidate.kind === ContinuationKind.Goal ? candidate.sourceId : null);
             const direct = directGoalId == null ? undefined : DirectGoalAction.find(this.list(spaceId, date, date, directGoalId), directGoalId);
             const record = direct ?? this.saveRecord(spaceId, { date, title: candidate.kind === ContinuationKind.Goal ? ("執行" + candidate.title).slice(0, 120) : candidate.title, content: "", checklist: true, completion: null, effortMinutes: null,
-                objectiveIds: candidate.objectiveIds, measurements: [], compassItemIds: candidate.itemIds });
+                objectiveIds: candidate.objectiveIds, labelIds: candidate.labelIds, measurements: [], compassItemIds: candidate.itemIds });
             if (directGoalId != null) {
                 if (!direct) {
                     this.sql.exec("UPDATE execution_record SET direct_objective_id=? WHERE id=?", directGoalId, record.id);

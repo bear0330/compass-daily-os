@@ -4,11 +4,13 @@ import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.t
 import type { ActionWorkInput } from "../shared/ActionContracts.ts";
 import { HTTPClient, HTTPError } from "./HTTPClient.ts";
 import { ExecutionNoteField, Notice, TextField } from "./Fields.tsx";
+import type { Label } from "../shared/PlanningContracts.ts";
+import { LabelPicker } from "./LabelPicker.tsx";
 import { Modal } from "./Modal.tsx";
 
-export function ActionWorkDialog({ client, spaceId, date, title, record, objectiveId, itemId, onSaved, onClose, onDetails }: {
+export function ActionWorkDialog({ client, spaceId, date, title, record, objectiveId, itemId, labels, onSaved, onClose, onDetails }: {
     client: HTTPClient; spaceId: number; date: string; title: string; record?: ExecutionRecord;
-    objectiveId?: number; itemId?: number; onSaved: () => void; onClose: () => void; onDetails: () => void;
+    objectiveId?: number; itemId?: number; labels: Label[]; onSaved: () => void; onClose: () => void; onDetails: () => void;
 }) {
     const [value, setValue] = useState<ActionWorkInput>({
         status: record?.completion === Completion.Done ? WorkStatus.Completed : record?.work?.status ?? WorkStatus.Ready,
@@ -17,6 +19,11 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
 
     const originalContent = record?.content ?? "";
     const [content, setContent] = useState(originalContent);
+
+    const originalLabelIds = record?.labelIds ?? [];
+    const [labelIds, setLabelIds] = useState(originalLabelIds);
+    const unsaved = content !== originalContent || labelIds.length !== originalLabelIds.length || labelIds.some(id => !originalLabelIds.includes(id));
+
     const [priorPoint, setPriorPoint] = useState<ResumePoint>();
     const [priorState, setPriorState] = useState<WorkState>();
     const [recordId, setRecordId] = useState(record?.id);
@@ -56,7 +63,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
             setRecordId(id);
 
             const contentChange = content === originalContent ? undefined : { expected: originalContent, value: content };
-            await client.saveActionWork(spaceId, id, { ...value, contentChange });
+            await client.saveActionWork(spaceId, id, { ...value, contentChange, labelIds });
 
             onSaved();
             onClose();
@@ -72,6 +79,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
         <fieldset disabled={busy}>
             {(priorPoint || priorState) && <details className="planning-editor"><summary>此目標的既有工作背景</summary>{priorState && <p>{workStatusLabels[priorState.status]} · {priorState.note}</p>}{priorPoint && <><p>{priorPoint.content}</p><p>下一步：{priorPoint.nextAction}</p>{priorPoint.reference && <p>{priorPoint.reference}</p>}</>}<button type="button" onClick={usePrior}>帶入工作背景</button></details>}
             <ExecutionNoteField value={content} onChange={setContent}/>
+            <LabelPicker labels={labels} value={labelIds} onChange={setLabelIds}/>
             <label className="field">工作狀態<select value={value.status} onChange={event => setValue(previous => ({ ...previous, status: Number(event.target.value) as WorkStatus }))}>
                 {Object.entries(workStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>
@@ -81,7 +89,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
             {error && <Notice error>{error}</Notice>}
             <div className="planning-actions">
                 <button type="button" className="plain" onClick={() => {
-                    if (content === originalContent || window.confirm("備註尚未儲存，確定切換？")) {
+                    if (!unsaved || window.confirm("備註或標籤尚未儲存，確定切換？")) {
                         onDetails();
                     }
                 }}>執行結果與數值 ↗</button>

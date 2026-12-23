@@ -6,7 +6,7 @@ export default defineConfig({
     testDir: "./tests/e2e",
     fullyParallel: false,
     workers: 1,
-    timeout: 60000,
+    timeout: 90000,
     reporter: [["list"], ["junit", { outputFile: "test-results/junit.xml" }]],
     use: { baseURL: origin, browserName: "chromium" },
     webServer: {

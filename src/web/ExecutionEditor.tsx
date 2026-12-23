@@ -4,6 +4,7 @@ import type { GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { ExecutionNoteField, Notice } from "./Fields.tsx";
 import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
+import { LabelPicker } from "./LabelPicker.tsx";
 import { GoalOptions } from "./GoalOptions.ts";
 
 export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, requiredObjectiveId, goals, availableGoals, labels, metrics, record, onSaved, onCancel }: {
@@ -44,6 +45,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
         </select></label>}
         <label className="field">人類實際投入（分鐘，選填）<input type="number" min={0} max={1440} step={1} value={value.effortMinutes ?? ""} onChange={event => update("effortMinutes", event.target.value === "" ? null : Number(event.target.value))}/></label>
         <SearchableMultiSelect label="關聯目標（可多選）" options={availableGoals.map(goal => GoalOptions.option(goal, labels))} selectedOptions={goals.map(goal => GoalOptions.option(goal, labels))} value={value.objectiveIds} disabled={busy} onChange={ids => update("objectiveIds", requiredObjectiveId === undefined ? ids : [...new Set([requiredObjectiveId, ...ids])])}/>
+        <LabelPicker labels={labels} value={value.labelIds ?? []} disabled={busy} onChange={ids => update("labelIds", ids)}/>
         {metrics.length > 0 && <details><summary>量測數值（選填）</summary>{metrics.map(metric => <label className="field" key={metric.id}>{metric.name}（{metric.unit}）
             <input type="number" step="any" value={value.measurements.find(log => log.metricId === metric.id)?.value ?? ""} onChange={event => {
                 const remaining = value.measurements.filter(log => log.metricId !== metric.id);

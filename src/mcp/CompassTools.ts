@@ -75,7 +75,7 @@ export class CompassTools {
 
         if (this.client.canAccess("execution-records", "POST")) {
             server.registerTool("compass_create_execution_record", {
-                description: "Record an actual execution event or explicitly requested checklist action in an authorized space. Use Taipei business date, title, content, completion (1 not done, 2 done, null unknown), objectiveIds, measurements, compassItemIds, optional checklist and actual human effortMinutes. Use empty arrays when not linked. Do not invent completion or effort; check existing records before creating to avoid duplicates. Specify spaceId when multiple spaces are granted.",
+                description: "Record an actual execution event or explicitly requested checklist action in an authorized space. Use Taipei business date, title, content, completion (1 not done, 2 done, null unknown), objectiveIds, measurements, compassItemIds, optional labelIds (space label IDs from compass_objectives), optional checklist and actual human effortMinutes. Use empty arrays when not linked. Do not invent completion or effort; check existing records before creating to avoid duplicates. Specify spaceId when multiple spaces are granted.",
                 inputSchema: executionInputSchema.safeExtend({ spaceId }),
                 annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
             }, ({ spaceId, ...input }) => this.invoke(() => this.client.createExecution(input, spaceId)));
@@ -91,7 +91,7 @@ export class CompassTools {
 
         if (this.client.canAccess("execution-records/1/changes", "PUT")) {
             server.registerTool("compass_update_execution_record", {
-                description: "Update an existing editable execution record. First read compass_execution_records, pass the returned record as expected and specify only changed fields in changes (title, content, completion, effortMinutes, objectiveIds, measurements, compassItemIds). Omitted fields stay unchanged. Date and checklist type stay unchanged; check-in records are not editable here. HTTP 409 means the record changed; reread and reconsider. No deletion. Specify spaceId when multiple spaces are granted.",
+                description: "Update an existing editable execution record. First read compass_execution_records, pass the returned record as expected and specify only changed fields in changes (title, content, completion, effortMinutes, objectiveIds, labelIds, measurements, compassItemIds). Omitted fields stay unchanged. Date and checklist type stay unchanged; check-in records are not editable here. HTTP 409 means the record changed; reread and reconsider. No deletion. Specify spaceId when multiple spaces are granted.",
                 inputSchema: executionUpdateSchema.extend({ executionId: CompassTools.id, spaceId }),
                 annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
             }, ({ executionId, spaceId, ...input }) => this.invoke(() => this.client.updateExecution(executionId, input, spaceId)));
@@ -116,7 +116,7 @@ export class CompassTools {
         }
 
         server.registerTool("compass_create_label", {
-            description: "Create a goal label in an authorized space. Read compass_objectives first and reuse an existing label that already has the same meaning; an archived label is not reusable. Supply a name and a #RRGGBB color; omit position to place the label last. Returns the new label ID, which compass_update_objective accepts in labelIds. Does not attach the label to any goal and cannot rename or archive labels. Specify spaceId when multiple spaces are granted.",
+            description: "Create a label for goals and actions in an authorized space. Read compass_objectives first and reuse an existing label that already has the same meaning; an archived label is not reusable. Supply a name and a #RRGGBB color; omit position to place the label last. Returns the new label ID, which compass_update_objective and the execution record tools accept in labelIds. Does not attach the label to any goal or action and cannot rename or archive labels. Specify spaceId when multiple spaces are granted.",
             inputSchema: labelInputSchema.extend({ spaceId: CompassTools.id.optional() }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
         }, ({ spaceId, ...input }) => this.invoke(() => this.client.createLabel(input, spaceId)));
