@@ -19,7 +19,7 @@ flowchart TD
 
 先讀 [PRODUCT.md](PRODUCT.md)，了解產品目的、個人與空間的關係及日常使用。再讀 [ARCHITECTURE.md](ARCHITECTURE.md)，掌握 Web、HTTP API（網頁與程式共用的操作介面）、MCP（AI 助理呼叫工具的標準協定）與資料庫的責任；[DATA_MODEL.md](DATA_MODEL.md) 說明資料實體、關聯與一致性。
 
-想了解系統接下來的發展方向與理由，閱讀 [ROADMAP.md](ROADMAP.md)。
+想了解系統接下來的發展方向、現況缺口與執行計畫，閱讀 [ROADMAP.md](ROADMAP.md)。
 
 接手開發時依需求閱讀下表責任文件，再遵循 [DEVELOPMENT.md](DEVELOPMENT.md) 及 [DEPLOYMENT.md](DEPLOYMENT.md)。每項規格由責任文件唯一維護，精確技術契約由對應程式產生或定義。
 
@@ -42,7 +42,7 @@ flowchart TD
 | [MCP_INTEGRATION.md](MCP_INTEGRATION.md) | MCP 連線、工具使用情境及寫入操作契約 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 原始工程規範、標準開發測試流程、文件寫作 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 本地環境、私人部署、回復關卡及可觀測性 |
-| [ROADMAP.md](ROADMAP.md) | 尚待完成的發展階段、設計理由與目標成果 |
+| [ROADMAP.md](ROADMAP.md) | 發展目標與理由、現況缺口、優先順序與執行檢查表 |
 | [PERSON_CENTERED_WORKSPACE.md](PERSON_CENTERED_WORKSPACE.md) | 跨空間整合的使用情境驗收與測試入口 |
 
 外部桌面介入服務的產品與技術契約由 [Desktop Intervention](https://github.com/bear0330/desktop-intervention) 自行維護，整合責任見介入策略文件。
