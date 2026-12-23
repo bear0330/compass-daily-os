@@ -7,6 +7,7 @@ import { metricInputSchema, executionInputSchema, targetSchema, AchievementStatu
 import { checkpointSchema, resumeInputSchema, workStateSchema } from "../shared/FocusContracts.ts";
 import { accessGrantsSchema } from "../shared/AccessContracts.ts";
 import { assignmentsSchema, fieldSetSchema } from "../shared/CustomFieldContracts.ts";
+import { horizonSchema } from "../shared/HorizonContracts.ts";
 import { reviewInputSchema } from "../shared/ReviewContracts.ts";
 
 export class APIResponses {
@@ -21,6 +22,7 @@ export class APIResponses {
     static readonly version = z.object({ id: this.id, setKey: z.string(), version: this.id, createdAt: this.timestamp });
     static readonly versionSnapshot = z.object({ version: this.version, goals: z.array(this.goal), customFields: assignmentsSchema.optional() });
     static readonly planning = z.object({ ...draftSchema.shape, goals: z.array(this.goal), hasDraft: z.boolean(), versions: z.array(this.version), dimensions: z.array(this.dimension), labels: z.array(this.label) });
+    static readonly horizon = horizonSchema.nullable();
     static readonly compass = compassResponseSchema;
     static readonly daily = z.object({ ...dailySchema.shape, id: this.id.nullable(), date: this.date });
     static readonly dailyIndex = z.object({ id: this.id, date: this.date });
@@ -46,7 +48,7 @@ export class APIResponses {
     static readonly spaceExport = z.object({
         formatVersion: z.number().int(), exportedAt: this.timestamp, space: this.space, from: this.date, to: this.date,
         compasses: z.array(this.compass), spaceFields: assignmentsSchema, fieldSets: z.array(fieldSetSchema),
-        plan: this.planning, draft: this.planning, versions: z.array(this.versionSnapshot), metrics: z.array(this.metric),
+        plan: this.planning, draft: this.planning, horizon: this.horizon, versions: z.array(this.versionSnapshot), metrics: z.array(this.metric),
         dailyEntries: z.array(this.daily), compassGoals: z.array(this.compassGoal), records: z.array(this.execution),
         timeBlocks: z.array(timeBlockSchema), checkpoints: z.array(this.checkpoint), dailyFocus: z.array(this.focusState.extend({ date: this.date })),
         resumePoints: z.array(this.resumePoint), workStates: z.array(workStateSchema), reviews: z.array(this.reviewNote),

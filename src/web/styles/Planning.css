@@ -2,8 +2,17 @@
 .planning-toolbar { justify-content: space-between; margin-bottom: 18px; }
 .planning-toolbar select { width: auto; }
 .planning-board { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 20px 14px; padding-bottom: 12px; align-items: stretch; }
-.planning-board[data-scale="1"], .planning-board[data-scale="2"] { grid-template-columns: minmax(0,1fr); }
+.planning-board[data-scale="1"], .planning-board[data-scale="2"], .planning-board[data-scale="8"] { grid-template-columns: minmax(0,1fr); }
 .planning-board[data-scale="4"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.planning-board[data-scale="7"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.horizon-panel { margin-bottom: 20px; }
+.horizon-vision { white-space: pre-wrap; overflow-wrap: anywhere; }
+.horizon-overview { margin-top: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.horizon-overview table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.horizon-overview :is(th,td) { min-width: 116px; padding: 9px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.horizon-overview tr > :first-child { position: sticky; left: 0; background: var(--surface); }
+.horizon-overview tr > :last-child { background: color-mix(in srgb, var(--star) 8%, var(--surface)); }
+.horizon-goal { display: block; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 5px 8px; text-align: left; font-size: 13px; overflow-wrap: anywhere; }
 .planning-board[data-scale="5"], .planning-board[data-scale="6"] { grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); }
 .planning-column { min-width: 0; min-height: 155px; padding: 13px; background: color-mix(in srgb, var(--tone-blue) 4%, var(--surface)); border: 1px solid var(--line); border-top: 3px solid var(--tone-blue); border-radius: var(--radius); }
 .planning-column h3 { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); font-family: var(--display-font); font-size: 19px; }
@@ -22,7 +31,7 @@
 .focus-summary { font-family: var(--display-font); font-size: 23px; font-weight: 700; margin-bottom: 10px; }
 @media (max-width: 720px) {
     .planning-form-grid { grid-template-columns: 1fr; }
-    .planning-board[data-scale="4"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .planning-board[data-scale="4"], .planning-board[data-scale="7"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
 .goal-label { display: inline-block; border: 1px solid; border-left-width: 4px; padding: 2px 7px; border-radius: 5px; font-size: 12px; }
@@ -61,7 +70,7 @@
 .focus-tools { padding-top: 0; border-top: 0; }
 .focus-panel { box-shadow: var(--shadow); }
 @media (max-width: 420px) {
-    .planning-board[data-scale="4"] { grid-template-columns: minmax(0,1fr); }
+    .planning-board[data-scale="4"], .planning-board[data-scale="7"] { grid-template-columns: minmax(0,1fr); }
 }
 
 .action-icon-button, .goal-actions .action-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 36px; min-height: 36px; padding: 6px; color: var(--muted); background: transparent; }

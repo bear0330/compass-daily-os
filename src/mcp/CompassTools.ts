@@ -26,6 +26,7 @@ export class CompassTools {
         this.register(server, "compass_objectives", "Read current published goals, labels, dates, parent links and version IDs.", empty, "objectives");
         this.registerGoalUpdater(server);
         this.registerLabelCreator(server);
+        this.register(server, "compass_horizon", "Read a space's fixed seven-year end date and the owner's vision of a year and a week at that point; null when the owner has not set one. Goals at this horizon have scale 8 in compass_objectives.", empty, "horizon");
         this.register(server, "compass_plan_version", "Read an immutable published planning collection version.", z.object({ versionId: id }), "plan-versions/:versionId");
 
         this.register(server, "compass_daily_focus", "Read a date's core goal, time budget, check-ins and next check time.", dateInput, "daily-focus/:date");

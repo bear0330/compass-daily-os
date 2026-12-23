@@ -121,7 +121,7 @@ export class ReviewService {
             compasses: this.workspace.listCompasses(spaceId),
             spaceFields: this.customFields.readSpace(spaceId),
             fieldSets: this.customFields.list(),
-            plan, draft: this.planning.read(spaceId),
+            plan, draft: this.planning.read(spaceId), horizon: this.planning.readHorizon(spaceId),
             versions: plan.versions.map(version => this.planning.readVersion(spaceId, version.id)),
             metrics: this.execution.metrics(spaceId),
             dailyEntries: dates.map(item => this.workspace.readDaily(spaceId, item.date)),

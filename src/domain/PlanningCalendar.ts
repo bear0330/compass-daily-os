@@ -1,6 +1,19 @@
 import { Scale, type Goal } from "../shared/PlanningContracts.ts";
 
 export class PlanningCalendar {
+    /** Collections of goals placed by horizon instead of by a calendar period. */
+    private static readonly undatedSets: Partial<Record<Scale, string>> = {
+        [Scale.Timeless]: "open",
+        [Scale.Unscheduled]: "open",
+        [Scale.SevenYears]: "horizon",
+    };
+
+    private static readonly undatedTitles: Partial<Record<Scale, string>> = {
+        [Scale.Timeless]: "長期方向",
+        [Scale.Unscheduled]: "尚未配置",
+        [Scale.SevenYears]: "終點時要達成的目標",
+    };
+
     static date(year: number, month = 1, day = 1) {
         return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
     }
@@ -16,26 +29,51 @@ export class PlanningCalendar {
         return this.addDays(date, -((day + 6) % 7));
     }
 
-    static goalBounds(goal: Pick<Goal, "scale" | "period">): [string, string] | null {
-        const { scale, period } = goal;
-        if (period === null) {
-            return null;
-        }
+    static yearBounds(date: string): [string, string] {
+        const year = Number(date.slice(0, 4));
+        return [this.date(year), this.date(year, 12, 31)];
+    }
 
-        const year = Number(period.slice(0, 4));
-        const month = Number(period.slice(5, 7));
+    static quarterBounds(date: string): [string, string] {
+        const year = Number(date.slice(0, 4));
+        const firstMonth = Math.floor((Number(date.slice(5, 7)) - 1) / 3) * 3 + 1;
+        return [this.date(year, firstMonth), this.addDays(this.date(year, firstMonth + 3), -1)];
+    }
+
+    static monthBounds(date: string): [string, string] {
+        const year = Number(date.slice(0, 4));
+        const month = Number(date.slice(5, 7));
+        return [this.date(year, month), this.addDays(this.date(year, month + 1), -1)];
+    }
+
+    static weekBounds(date: string): [string, string] {
+        const start = this.weekStart(date);
+        return [start, this.addDays(start, 6)];
+    }
+
+    static isDated(scale: Scale) {
+        return this.undatedSets[scale] === undefined;
+    }
+
+    static scaleBounds(scale: Scale, date: string): [string, string] | null {
         switch (scale) {
             case Scale.Year:
-                return [period, this.date(year, 12, 31)];
+                return this.yearBounds(date);
+            case Scale.Quarter:
+                return this.quarterBounds(date);
             case Scale.Month:
-                return [period, this.addDays(this.date(year, month + 1), -1)];
+                return this.monthBounds(date);
             case Scale.Week:
-                return [period, this.addDays(period, 6)];
+                return this.weekBounds(date);
             case Scale.Day:
-                return [period, period];
+                return [date, date];
             default:
                 return null;
         }
+    }
+
+    static goalBounds(goal: Pick<Goal, "scale" | "period">) {
+        return goal.period === null ? null : this.scaleBounds(goal.scale, goal.period);
     }
 
     static weekYear(date: string) {
@@ -50,47 +88,52 @@ export class PlanningCalendar {
 
     static setKey(goal: Pick<Goal, "scale" | "period">) {
         const { scale, period } = goal;
-        if (scale === Scale.Timeless || scale === Scale.Unscheduled) {
+        const undatedSet = this.undatedSets[scale];
+        if (undatedSet !== undefined) {
             if (period !== null) {
-                throw new RangeError("Unscheduled goals require an empty period");
+                throw new RangeError("Undated goals require an empty period");
             }
-            return "open";
+            return undatedSet;
         }
+
         if (!period) {
-            throw new RangeError("A scheduled goal requires a date");
+            throw new RangeError("A dated goal requires a period");
+        }
+        if (this.scaleBounds(scale, period)![0] !== period) {
+            throw new RangeError("A period begins on its first day");
         }
 
         const year = period.slice(0, 4);
-        const month = period.slice(0, 7);
         switch (scale) {
-            case Scale.Year:
-                if (!period.endsWith("-01-01")) {
-                    throw new RangeError("Invalid year period");
-                }
-                return "year";
+            case Scale.Quarter:
+                return "quarter:" + year;
             case Scale.Month:
-                if (!period.endsWith("-01")) {
-                    throw new RangeError("Invalid month period");
-                }
                 return "month:" + year;
             case Scale.Week:
-                if (new Date(period + "T00:00:00Z").getUTCDay() !== 1) {
-                    throw new RangeError("Weeks begin on Monday");
-                }
                 return "week:" + this.weekYear(period);
             case Scale.Day:
-                return "day:" + month;
+                return "day:" + period.slice(0, 7);
+            default:
+                return "year";
         }
     }
 
     static periods(scale: Scale, year: number, month: number) {
-        if (scale === Scale.Timeless || scale === Scale.Unscheduled) {
-            return [{ period: null, title: scale === Scale.Timeless ? "長期方向" : "尚未配置" }];
+        const undatedTitle = this.undatedTitles[scale];
+        if (undatedTitle !== undefined) {
+            return [{ period: null, title: undatedTitle }];
         }
+
         if (scale === Scale.Year) {
             return Array.from({ length: 5 }, (_unused, index) => ({
                 period: this.date(year + index),
                 title: (year + index) + " 年",
+            }));
+        }
+        if (scale === Scale.Quarter) {
+            return Array.from({ length: 4 }, (_unused, index) => ({
+                period: this.date(year, index * 3 + 1),
+                title: "第 " + (index + 1) + " 季 · " + (index * 3 + 1) + "–" + (index * 3 + 3) + " 月",
             }));
         }
         if (scale === Scale.Month) {

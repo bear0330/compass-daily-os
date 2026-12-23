@@ -11,16 +11,21 @@ export enum Scale {
     Month = 4,
     Week = 5,
     Day = 6,
+    Quarter = 7,
+    SevenYears = 8,
 }
 
-export const scaleLabels = {
-    [Scale.Timeless]: "無時程",
-    [Scale.Unscheduled]: "待配置",
-    [Scale.Year]: "年",
-    [Scale.Month]: "月",
-    [Scale.Week]: "週",
-    [Scale.Day]: "日",
-};
+/** Listed from the farthest time horizon to the nearest; the stored numbers carry no order. */
+export const scaleLabels = new Map([
+    [Scale.Timeless, "無時程"],
+    [Scale.Unscheduled, "待配置"],
+    [Scale.SevenYears, "七年"],
+    [Scale.Year, "年"],
+    [Scale.Quarter, "季"],
+    [Scale.Month, "月"],
+    [Scale.Week, "週"],
+    [Scale.Day, "日"],
+]);
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().trim().min(1).max(120);
@@ -41,8 +46,8 @@ export const goalSchema = z.object({
     description: z.string().max(TEXT_LIMIT),
     dimensionId: idSchema.nullable(),
     parentId: idSchema.nullable(),
-    scale: z.enum(Scale),
-    period: z.iso.date().nullable(),
+    scale: z.enum(Scale).describe("1 timeless, 2 unscheduled, 8 seven-year horizon, 3 year, 7 quarter, 4 month, 5 week, 6 day"),
+    period: z.iso.date().nullable().describe("First day of the period; null for timeless, unscheduled and seven-year goals"),
     deadline: z.iso.date().nullable(),
     deadlineAt: z.iso.datetime({ offset: true }).nullable().optional(),
     deadlineKind: z.enum(DeadlineKind).optional(),
@@ -75,7 +80,7 @@ export type GoalSnapshot = Goal & {
 export const draftSchema = z.object({
     revision: z.number().int().nonnegative(),
     goals: z.array(goalSchema).max(10000),
-    collectionFields: z.record(z.string().regex(/^(open|year|month:\d{4}|week:\d{4}|day:\d{4}-\d{2})$/), assignmentsSchema).optional(),
+    collectionFields: z.record(z.string().regex(/^(open|horizon|year|quarter:\d{4}|month:\d{4}|week:\d{4}|day:\d{4}-\d{2})$/), assignmentsSchema).optional(),
 });
 
 export type DraftInput = z.infer<typeof draftSchema>;
