@@ -17,7 +17,7 @@ class BrowserTestRunner {
         writeFileSync(path, testVariables.join("\n") + "\n", { flag: "wx", mode: 0o600 });
         try {
             const command = process.platform === "win32" ? "npx.cmd" : "npx";
-            const result = spawnSync(command, ["playwright", "test"], { stdio: "inherit" });
+            const result = spawnSync(command, ["playwright", "test", ...process.argv.slice(2)], { stdio: "inherit" });
             if (result.error) {
                 throw result.error;
             }
