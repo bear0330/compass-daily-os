@@ -5,7 +5,7 @@ const origin = "http://localhost:8788";
 
 export default defineConfig({
     testDir: "./tests/e2e",
-    fullyParallel: false,
+    fullyParallel: true,
     workers: 1,
     timeout: 60000,
     reporter: [["list"], ["junit", { outputFile: "test-results/junit.xml" }]],

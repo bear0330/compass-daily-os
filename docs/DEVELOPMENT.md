@@ -66,7 +66,7 @@ flowchart LR
 
 [RunBrowserTests.mjs](../tests/RunBrowserTests.mjs) 建立短期 .dev.vars.test 並於結束清理；[playwright.config.ts](../playwright.config.ts) 在 localhost:8788 啟動獨立 test mode Worker；[vite.config.ts](../vite.config.ts) 設定 persistState: false，讓該次執行使用隔離、可在測試期間保存資料的 SQLite Durable Object，執行間不沿用既有本地或正式資料。
 
-所有情境共用同一個伺服器與資料庫，並各自使用不同的工作日，因此每日資料互不影響。新增情境時由 WorkspaceScenario 準備資料，為目標及行動使用該情境專屬的名稱，並以查找特定資料的方式驗證結果；需要目前或未來日期時設定 Workday 選項。
+所有情境共用同一個伺服器與資料庫，並各自使用不同的工作日，因此每日資料互不影響。新增情境時由 WorkspaceScenario 準備資料，為目標及行動使用該情境專屬的名稱，並以查找特定資料的方式驗證結果；需要目前或未來日期時設定 Workday 選項。CI 將情境平均分到兩台機器，各自使用獨立的伺服器與資料庫；同一台機器內依序執行。
 
 JUnit XML（測試結果報告）由 Playwright 產生於 test-results/junit.xml。
 
