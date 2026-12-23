@@ -66,6 +66,12 @@ test("Owner labels an action, records its details and continues it on the next d
     expect(continued, "An unfinished action keeps its label on the next day").toMatchObject({ date, title, labelIds: [strategy.id] });
 });
 
+test("Owner reopens an action right after saving and sees the saved note", async ({ page }) => {
+    const daily = new DailyPage(page);
+    await daily.addAction("Call the supplier", "Ask about delivery", "Operational");
+    await daily.verifyImmediateReopen("Call the supplier", "Delivery confirmed for Friday");
+});
+
 test("Owner switches the core to a labeled daily goal, clears it and reviews the week", async ({ page, scenario }) => {
     const daily = new DailyPage(page);
     const title = "Review tomorrow's priorities";

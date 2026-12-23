@@ -10,7 +10,7 @@ import { Modal } from "./Modal.tsx";
 
 export function ActionWorkDialog({ client, spaceId, date, title, record, objectiveId, itemId, labels, onSaved, onClose, onDetails }: {
     client: HTTPClient; spaceId: number; date: string; title: string; record?: ExecutionRecord;
-    objectiveId?: number; itemId?: number; labels: Label[]; onSaved: () => void; onClose: () => void; onDetails: () => void;
+    objectiveId?: number; itemId?: number; labels: Label[]; onSaved: (record: ExecutionRecord) => void; onClose: () => void; onDetails: () => void;
 }) {
     const [value, setValue] = useState<ActionWorkInput>({
         status: record?.completion === Completion.Done ? WorkStatus.Completed : record?.work?.status ?? WorkStatus.Ready,
@@ -63,9 +63,9 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
             setRecordId(id);
 
             const contentChange = content === originalContent ? undefined : { expected: originalContent, value: content };
-            await client.saveActionWork(spaceId, id, { ...value, contentChange, labelIds });
+            const saved = await client.saveActionWork(spaceId, id, { ...value, contentChange, labelIds });
 
-            onSaved();
+            onSaved(saved);
             onClose();
         } catch (reason) {
             console.error("Action state save failed", reason);

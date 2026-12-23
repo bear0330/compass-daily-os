@@ -458,6 +458,29 @@ export class DailyPage {
         await expect(task.getByText(previous, { exact: true }), "The replaced label is gone").toHaveCount(0);
     }
 
+    async verifyImmediateReopen(title: string, note: string) {
+        const edit = this.compassTask(title).getByRole("button", { name: "編輯 " + title, exact: true });
+        const dialog = this.page.getByRole("dialog");
+        const field = dialog.getByRole("textbox", { name: "備註（選填）", exact: true });
+        await edit.click();
+        await field.fill(note);
+
+        let releaseRefresh: () => void = () => {};
+        const delayedRefresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
+        await this.page.route("**/execution-records?*", async route => {
+            await delayedRefresh;
+            await route.continue();
+        });
+        await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+
+        await edit.click();
+        await expect(field, "Reopening before the refresh finishes shows the saved note").toHaveValue(note);
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+        await this.page.unrouteAll({ behavior: "ignoreErrors" });
+        releaseRefresh();
+    }
+
     async addAction(title: string, note: string, label: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
         const dialog = this.page.getByRole("dialog");
