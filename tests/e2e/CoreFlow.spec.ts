@@ -1,3 +1,5 @@
+import { PlanningCalendar } from "../../src/domain/PlanningCalendar.ts";
+import { ContinuationKind } from "../../src/shared/ActionContracts.ts";
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
 import { test, expect } from "@playwright/test";
 import { DailyPage, LoginPage, PlanningPage, FocusPage, SettingsPage, TimePlanPage, SpaceSwitcherPage, ReviewPage } from "./BrowserPages.ts";
@@ -69,8 +71,10 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     await focus.recordProgress("Outline completed");
     await daily.record("Business reflection", "Draft started");
     const actionNote = "Ask about the project timeline";
-    await daily.addAction("Prepare meeting notes", actionNote);
+    await daily.addAction("Prepare meeting notes", actionNote, "Operational");
+    await daily.verifyActionLabel("Prepare meeting notes", "Operational");
     await daily.verifyCompactExecution("Prepare meeting notes", actionNote);
+    await daily.relabelAction("Prepare meeting notes", "Operational", "Strategy");
     await daily.verifySearchableExistingRecord("Prepare meeting notes");
 
     const compassSettings = new SettingsPage(page);
@@ -87,6 +91,15 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     const coreRecords = await (await page.request.get("/api/v1/spaces/" + businessId + "/execution-records?from=" + date + "&to=" + date)).json();
     expect(coreRecords.filter((record: { directObjectiveId?: number }) => record.directObjectiveId === data.focus.objectiveId), "Core selection also creates exactly one direct action").toHaveLength(1);
     expect(data.checkIns[0].outcome, "Check-in outcome persists").toBe("Outline completed");
+
+    const labels: { id: number; name: string }[] = (await (await page.request.get("/api/v1/spaces/" + businessId + "/objectives")).json()).labels;
+    const strategy = labels.find(label => label.name === "Strategy")!;
+    const action = coreRecords.find((record: { title: string }) => record.title === "Prepare meeting notes");
+    expect(action, "Note edits, completion and relabeling keep one action with its latest label").toMatchObject({ labelIds: [strategy.id] });
+
+    const nextDate = PlanningCalendar.addDays(date, 1);
+    const continued = await page.request.post("/api/v1/spaces/" + businessId + "/action-continuations", { headers: { Origin: baseURL! }, data: { date: nextDate, sourceDate: date, choices: [{ kind: ContinuationKind.Action, sourceId: action.id }] } });
+    expect((await continued.json())[0], "An unfinished action keeps its label on the next day").toMatchObject({ date: nextDate, title: "Prepare meeting notes", labelIds: [strategy.id] });
 
     const events = await page.request.get("/api/v1/spaces/" + businessId + "/execution-records?from=" + date + "&to=" + date);
     expect(events.ok(), "Shared execution API is readable after check-in").toBe(true);
@@ -423,12 +436,14 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect(ensured.id).toBe(coreRecords.find((record: { directObjectiveId?: number }) => record.directObjectiveId === data.focus.objectiveId).id);
         await writer.expectRejected("compass_ensure_daily_goal_action", { spaceId: personalId, objectiveId: data.focus.objectiveId, date }, "Compass API returned HTTP 401");
 
-        const input = { date, title: "Assistant meeting summary", content: "Draft notes", completion: null, effortMinutes: 20, objectiveIds: [quickGoal.id], measurements: [], compassItemIds: [] };
+        const input = { date, title: "Assistant meeting summary", content: "Draft notes", completion: null, effortMinutes: 20, objectiveIds: [quickGoal.id], measurements: [], compassItemIds: [], labelIds: [operational.id] };
         const record = await writer.call("compass_create_execution_record", { ...input, spaceId: businessId });
+        expect(record.labelIds, "Assistant labels the work it records").toEqual([operational.id]);
         const changes = { content: "Confirmed meeting notes", completion: 2, effortMinutes: 25 };
         const updated = await writer.call("compass_update_execution_record", { spaceId: businessId, executionId: record.id, expected: record, changes });
         expect(updated).toEqual({ ...record, ...changes });
         await writer.expectRejected("compass_update_execution_record", { spaceId: businessId, executionId: record.id, expected: record, changes: { content: "Stale notes" } }, "Compass API returned HTTP 409");
+        await writer.expectRejected("compass_create_execution_record", { ...input, labelIds: [99999999], spaceId: businessId }, "Compass API returned HTTP 404");
         await writer.expectRejected("compass_create_execution_record", { ...input, spaceId: personalId }, "Compass API returned HTTP 401");
         await writer.expectRejected("compass_update_execution_record", { spaceId: businessId, executionId: data.checkIns[0].executionId, expected: record, changes }, "Compass API returned HTTP 404");
         const headers = { Authorization: "Bearer " + writerToken };

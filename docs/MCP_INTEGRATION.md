@@ -115,10 +115,10 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 
 ## 新增目標標籤
 
-標籤（Label）是目標的多選分類，定義見 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。需另選「新增目標標籤」與「正式規劃與目標」。
+標籤（Label）是目標與執行任務共用的多選分類，定義見 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。需另選「新增目標標籤」與「正式規劃與目標」。
 
-助理先以 `compass_objectives` 讀取空間現有的 labels，優先沿用意義相同且未封存的標籤；需要新分類時呼叫 `compass_create_label`，傳入 name、color（#RRGGBB）及選填的 position，省略 position 時排在最後。回傳的標籤 ID 可放入 `compass_update_objective` 的 labelIds，套用到目標。標籤的重新命名、改色與封存由擁有者在空間設定管理。
+助理先以 `compass_objectives` 讀取空間現有的 labels，優先沿用意義相同且未封存的標籤；需要新分類時呼叫 `compass_create_label`，傳入 name、color（#RRGGBB）及選填的 position，省略 position 時排在最後。回傳的標籤 ID 可放入 `compass_update_objective` 或執行紀錄工具的 labelIds，套用到目標或任務。標籤的重新命名、改色與封存由擁有者在空間設定管理。
 
 ## 執行紀錄寫入
 
-另勾選「新增及修改執行記錄」及「執行記錄、指標及達成情況」。新建工具接受日期、標題、內容、完成狀態（1 未完成、2 完成、null 未設定）、實際投入分鐘、目標 ID、量測及九宮格 ID；只記錄已知事實。修改工具接受 executionId、expected（由 compass_execution_records 取得的完整原紀錄）、changes（僅欲變更欄位）。可更新標題、內容、完成狀態、工時與關聯；日期、行動類型不變，檢查點回報及刪除不在此授權範圍。過期快照回傳 409；跨空間 ID 或引用會被拒絕。多空間憑證需指定 spaceId。授權模式見 [API_ACCESS.md](API_ACCESS.md#建立及管理)。
+另勾選「新增及修改執行記錄」及「執行記錄、指標及達成情況」。新建工具接受日期、標題、內容、完成狀態（1 未完成、2 完成、null 未設定）、實際投入分鐘、目標 ID、標籤 ID（labelIds）、量測及九宮格 ID；只記錄已知事實。修改工具接受 executionId、expected（由 compass_execution_records 取得的完整原紀錄）、changes（僅欲變更欄位）。可更新標題、內容、完成狀態、工時與關聯；日期、行動類型不變，檢查點回報及刪除不在此授權範圍。過期快照回傳 409；跨空間 ID 或引用會被拒絕。多空間憑證需指定 spaceId。授權模式見 [API_ACCESS.md](API_ACCESS.md#建立及管理)。

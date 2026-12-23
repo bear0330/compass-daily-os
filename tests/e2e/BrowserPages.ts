@@ -418,7 +418,27 @@ export class DailyPage {
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
-    async addAction(title: string, note: string) {
+    private compassTask(title: string) {
+        return this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
+    }
+
+    async verifyActionLabel(title: string, label: string) {
+        await expect(this.compassTask(title).getByText(label, { exact: true }), "The action shows its label in the compass").toBeVisible();
+    }
+
+    async relabelAction(title: string, previous: string, next: string) {
+        const task = this.compassTask(title);
+        await task.getByRole("button", { name: "編輯 " + title, exact: true }).click();
+        const dialog = this.page.getByRole("dialog");
+        await dialog.getByRole("checkbox", { name: previous, exact: true }).uncheck();
+        await dialog.getByRole("checkbox", { name: next, exact: true }).check();
+        await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+
+        await this.verifyActionLabel(title, next);
+        await expect(task.getByText(previous, { exact: true }), "The replaced label is gone").toHaveCount(0);
+    }
+
+    async addAction(title: string, note: string, label: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
         const dialog = this.page.getByRole("dialog");
         await dialog.getByPlaceholder("例如：看一下黃金走勢").fill(title);
@@ -427,6 +447,7 @@ export class DailyPage {
         const field = dialog.getByRole("textbox", { name: "備註（選填）", exact: true });
         await field.fill(note);
         expect((await field.boundingBox())!.height, "The action note has a compact initial height").toBeLessThan(90);
+        await dialog.getByRole("checkbox", { name: label, exact: true }).check();
         await dialog.getByRole("button", { name: "新增", exact: true }).click();
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
     }
@@ -585,7 +606,7 @@ export class DailyPage {
     }
 
     async verifyCompactExecution(title: string, initialNote: string) {
-        const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
+        const task = this.compassTask(title);
         const cell = this.page.locator(".compass-cell").filter({ has: task });
         const note = "Detailed execution notes with multiple observations. ".repeat(28).trim();
         const before = (await cell.boundingBox())!.height;
@@ -675,7 +696,7 @@ export class DailyPage {
     }
 
     async selectAndClearCore(title: string) {
-        const task = this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
+        const task = this.compassTask(title);
         const star = task.locator(".task-star");
 
         await star.click();

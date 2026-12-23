@@ -1,5 +1,5 @@
 import { SearchableSelect } from "./SearchableMultiSelect.tsx";
-import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
+import { LabelPicker } from "./LabelPicker.tsx";
 import { useState } from "react";
 import type { Dimension, GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import type { CompassGoal, ExecutionRecord } from "../shared/ExecutionContracts.ts";
@@ -34,7 +34,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             if (mode === Mode.Action) {
                 await client.saveExecution(spaceId, {
                     date, title: title.trim(), content, checklist: true, completion: null,
-                    objectiveIds: goalId === undefined ? [] : [goalId], measurements: [], compassItemIds: [itemId],
+                    objectiveIds: goalId === undefined ? [] : [goalId], labelIds, measurements: [], compassItemIds: [itemId],
                 });
             } else if (mode === Mode.Goal) {
                 const id = createdGoalId ?? (await client.createDailyGoal(spaceId, {
@@ -82,9 +82,10 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
             {mode !== Mode.Record && <SearchableSelect label={mode === Mode.Reference ? "選擇目標" : mode === Mode.Goal ? "上層目標（選填）" : "關聯目標（選填）"}
                 options={choices.map(goal => GoalOptions.option(goal, labels, true))}
                 value={goalId} onChange={setGoalId} disabled={busy || createdGoalId !== undefined} placeholder="搜尋正式目標…"/>}
-            {mode === Mode.Goal && <><label className="field">面向（選填）<select value={dimensionId ?? ""} disabled={createdGoalId !== undefined} onChange={event => setDimensionId(event.target.value ? Number(event.target.value) : undefined)}>
+            {mode === Mode.Goal && <label className="field">面向（選填）<select value={dimensionId ?? ""} disabled={createdGoalId !== undefined} onChange={event => setDimensionId(event.target.value ? Number(event.target.value) : undefined)}>
                 <option value="">未分類</option>{dimensions.filter(item => !item.archived).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label><GoalLabelPicker labels={labels} value={labelIds} onChange={setLabelIds} disabled={createdGoalId !== undefined}/></>}
+            </select></label>}
+            {(mode === Mode.Action || mode === Mode.Goal) && <LabelPicker labels={labels} value={labelIds} onChange={setLabelIds} disabled={createdGoalId !== undefined}/>}
             {mode === Mode.Record && <SearchableSelect label="選擇今日記錄"
                 options={records.filter(record => !record.compassItemIds.includes(itemId)).map(record => ({ value: record.id, label: record.title || record.content.slice(0, 60) || "記錄 #" + record.id }))}
                 value={recordId} onChange={setRecordId} disabled={busy} placeholder="搜尋今日記錄…"/>}

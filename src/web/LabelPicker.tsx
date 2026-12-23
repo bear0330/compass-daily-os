@@ -1,6 +1,6 @@
 import type { Label } from "../shared/PlanningContracts.ts";
 
-export function GoalLabelPicker({ labels, value, onChange, disabled }: {
+export function LabelPicker({ labels, value, onChange, disabled }: {
     labels: Label[]; value: number[]; onChange: (value: number[]) => void; disabled?: boolean;
 }) {
     const choices = labels.filter(label => !label.archived || value.includes(label.id)).sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id);

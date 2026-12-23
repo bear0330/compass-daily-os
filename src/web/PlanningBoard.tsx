@@ -5,6 +5,7 @@ import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot,
 import { HTTPClient } from "./HTTPClient.ts";
 import { LocalClock } from "./LocalClock.ts";
 import { Notice } from "./Fields.tsx";
+import { LabelBadges } from "./LabelBadges.tsx";
 import { GoalEditor } from "./GoalEditor.tsx";
 import { AssignmentEditor } from "./CustomFieldEditor.tsx";
 import type { FieldSet, FieldAssignment } from "../shared/CustomFieldContracts.ts";
@@ -214,7 +215,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                         <p className="muted">{history ? (goal as GoalSnapshot).dimensionName : state.dimensions.find(item => item.id === goal.dimensionId)?.name}</p>
                         {goal.parentId !== null && <p className="muted">上層：{history ? (goal as GoalSnapshot).parentTitle : parentTitles.get(goal.parentId)}</p>}
                         {goal.deadline && <p className="muted">期限：{goal.deadline}{goal.deadlineAt ? " " + LocalClock.display(goal.deadlineAt).slice(11) : ""}</p>}
-                        <div className="goal-actions">{(history ? (goal as GoalSnapshot).labels ?? [] : state.labels.filter(item => goal.labelIds.includes(item.id))).map(label => <span key={label.id} className="goal-label" style={{ borderColor: label.color }}>{label.name}</span>)}</div>
+                        <div className="goal-actions"><LabelBadges labels={history ? (goal as GoalSnapshot).labels ?? [] : state.labels} value={goal.labelIds}/></div>
                         {history && (goal.customFields ?? []).map(assignment => <details key={assignment.definition.id}><summary>{assignment.definition.name}</summary>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</details>)}
                         {!history && <div className="goal-actions">
                             <ActionIconButton icon={ActionIcon.Edit} label="編輯" onClick={() => setEditor(goal)}/>

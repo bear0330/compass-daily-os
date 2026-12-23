@@ -101,7 +101,7 @@ flowchart TD
 
 期限表達希望或必須交付的最晚日期，可附具體時刻。固定期限通常來自外部承諾，調整須處理其限制；可調整期限則在交付風險出現時重新決策。調整正式期限沿用本文件的升版機制。工作跨越多天時保持同一目標，依日期配置及期限呈現；實際每日投入預算由 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 定義。
 
-Label（標籤）是與面向及父子關係獨立的多選分類。各空間擁有自己的可編輯標籤清單，使用者可新增、重新命名、改色、排序及移除。初始企業空間提供 Strategy（戰略）、Tactics（戰術）、Operational（營運）三個通用標籤；其他空間可自行增加。標籤存於資料庫，有穩定 ID；每個目標可選擇零個或多個同空間標籤。移除標籤時從現行選項封存，歷史快照保留原名稱與顏色。標籤沒有固定業務邏輯，助理可透過使用者設定的標籤 ID 了解關注範圍。Strategy／Tactics／Operational 如何搭配父子目標與每日核心目標的使用範例，見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 的「使用範例：Strategy／Tactics／Operational」小節。
+Label（標籤）是與面向及父子關係獨立的多選分類。各空間擁有自己的可編輯標籤清單，使用者可新增、重新命名、改色、排序及移除。初始企業空間提供 Strategy（戰略）、Tactics（戰術）、Operational（營運）三個通用標籤；其他空間可自行增加。標籤存於資料庫，有穩定 ID；每個目標可選擇零個或多個同空間標籤，執行任務共用同一份清單，套用方式見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#任務標籤)。移除標籤時從現行選項封存，歷史快照保留原名稱與顏色。標籤沒有固定業務邏輯，助理可透過使用者設定的標籤 ID 了解關注範圍。Strategy／Tactics／Operational 如何搭配父子目標與每日核心目標的使用範例，見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) 的「使用範例：Strategy／Tactics／Operational」小節。
 
 ## 4. 時間規劃
 

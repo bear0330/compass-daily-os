@@ -1,7 +1,7 @@
 import { SearchableSelect } from "./SearchableMultiSelect.tsx";
 import { GoalOptions } from "./GoalOptions.ts";
 import { Modal } from "./Modal.tsx";
-import { GoalLabelPicker } from "./GoalLabelPicker.tsx";
+import { LabelPicker } from "./LabelPicker.tsx";
 import { useState } from "react";
 import { DeadlineKind, Scale, scaleLabels, type Dimension, type Goal, type Label } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
@@ -111,7 +111,7 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
                 <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => setValue(previous => ({ ...previous, deadline: event.target.value || null, deadlineAt: null }))}/></label>
                 {value.deadline && <><label className="field">期限時刻（選填）<input type="time" value={LocalClock.display(value.deadlineAt ?? null).slice(11)} onChange={event => update("deadlineAt", LocalClock.instant(event.target.value ? value.deadline + "T" + event.target.value : ""))}/></label><label className="field">期限類型<select value={value.deadlineKind ?? DeadlineKind.Adjustable} onChange={event => update("deadlineKind", Number(event.target.value) as DeadlineKind)}><option value={DeadlineKind.Adjustable}>可調整</option><option value={DeadlineKind.Fixed}>固定承諾</option></select></label></>}
             </div>
-            <GoalLabelPicker labels={labels} value={value.labelIds} onChange={ids => update("labelIds", ids)}/>
+            <LabelPicker labels={labels} value={value.labelIds} onChange={ids => update("labelIds", ids)}/>
             <GoalTrackingEditor client={client} spaceId={spaceId} goalId={value.id} goals={goals} labels={labels} targets={value.targets ?? []} schedule={value.schedule ?? null} onTargets={targets => update("targets", targets)} onSchedule={schedule => update("schedule", schedule)}/>
             {!isNew && <GoalExecutionHistory client={client} spaceId={spaceId} goal={goal}/>}
             <details><summary>自訂欄位集合</summary><AssignmentEditor definitions={definitions} value={value.customFields ?? []} onChange={fields => update("customFields", fields)}/></details>

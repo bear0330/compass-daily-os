@@ -76,7 +76,7 @@ function GoalExecutionList({ client, spaceId, goal }: { client: HTTPClient; spac
             {records.map(record => <article className="goal-card" key={record.id}>
                 <strong>{record.title || "執行記錄"}</strong>
                 <p className="muted">{record.date} · {record.effortMinutes === null ? "時間待補充" : record.effortMinutes + " 分鐘"}</p>
-                <ExecutionRecordDetails record={record} title={record.title || "執行記錄"} metrics={metrics}/>
+                <ExecutionRecordDetails record={record} title={record.title || "執行記錄"} metrics={metrics} labels={plan?.labels ?? []}/>
             </article>)}
             {published && !adding && <button type="button" onClick={() => setAdding(true)}>＋ 新增目標執行記錄</button>}
             {!published && <p className="muted">正式儲存目標後即可新增執行記錄。</p>}

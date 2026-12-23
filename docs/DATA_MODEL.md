@@ -141,6 +141,8 @@ erDiagram
     space ||--o{ metric : owns
     execution_record ||--o{ execution_objective : links
     objective ||--o{ execution_objective : links
+    execution_record ||--o{ execution_label : classifies
+    label ||--o{ execution_label : classifies
     execution_record ||--o{ metric_log : measures
     metric ||--o{ metric_log : defines
     compass_entry ||--o{ compass_execution : references
@@ -151,6 +153,7 @@ erDiagram
 | --- | --- |
 | execution_record | space_id、business_date、title、content、completion、checklist、選填 daily_objective_id（由行動升成的正式日目標）、direct_objective_id（當日預設行動的正式目標）、human_effort_minutes、created_at、updated_at |
 | execution_objective | execution_record_id、objective_id；組合唯一 |
+| execution_label | execution_record_id、label_id；組合唯一，標籤與記錄屬於同一空間 |
 | metric | space_id、name、unit |
 | metric_log | execution_record_id、metric_id、value；日期沿用執行記錄 |
 | compass_execution | compass_entry_id、execution_record_id；組合唯一 |
@@ -159,7 +162,7 @@ erDiagram
 
 實際事件可有多個目標關聯與量測，並可在九宮格引用同一事件。保存及修改使用交易；解除關聯與刪除實際事件各有獨立語意。日期、完成、量測、頻率、統計期間及去重規則見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md)。規劃版本保存達成條件，實際事件修正後由共用評估服務重新計算。
 
-實體來源：[ExecutionMigration.ts](../src/infrastructure/ExecutionMigration.ts)、[ChecklistMigration.ts](../src/infrastructure/ChecklistMigration.ts)、[ExecutionRepository.ts](../src/infrastructure/ExecutionRepository.ts)。評估語意由 [AchievementEvaluator.ts](../src/domain/AchievementEvaluator.ts) 及共享契約維護。
+實體來源：[ExecutionMigration.ts](../src/infrastructure/ExecutionMigration.ts)、[ChecklistMigration.ts](../src/infrastructure/ChecklistMigration.ts)、[ExecutionLabelMigration.ts](../src/infrastructure/ExecutionLabelMigration.ts)、[ExecutionRepository.ts](../src/infrastructure/ExecutionRepository.ts)。評估語意由 [AchievementEvaluator.ts](../src/domain/AchievementEvaluator.ts) 及共享契約維護。
 
 預設行動的 `direct_objective_id` 以 space_id、business_date、direct_objective_id 唯一索引維持每目標每日一筆，並保存 execution_objective 關聯。原 daily_objective_id 獨立保存行動升成的正式日目標。新增欄位與索引保留既有 ID 及內容；操作語意見 [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md#4-記錄與目標的關聯)。
 
