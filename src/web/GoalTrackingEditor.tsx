@@ -46,7 +46,7 @@ export function GoalTrackingEditor({ client, spaceId, goalId, goals, labels, tar
         <summary>執行頻率與達成條件（選填）</summary>
         <label className="check-field"><input type="checkbox" checked={schedule !== null} onChange={event => onSchedule(event.target.checked ? { weekdays: [], dates: [], from: null, to: null } : null)}/>設定預定執行日期</label>
         {schedule && <>
-            <div className="goal-actions">{["一", "二", "三", "四", "五", "六", "日"].map((day, index) => <label key={day} className="check-field"><input type="checkbox" checked={schedule.weekdays.includes(index + 1)} onChange={event => onSchedule({ ...schedule, weekdays: event.target.checked ? [...schedule.weekdays, index + 1] : schedule.weekdays.filter(value => value !== index + 1) })}/>週{day}</label>)}</div>
+            <div className="check-options">{["一", "二", "三", "四", "五", "六", "日"].map((day, index) => <label key={day} className="check-field"><input type="checkbox" checked={schedule.weekdays.includes(index + 1)} onChange={event => onSchedule({ ...schedule, weekdays: event.target.checked ? [...schedule.weekdays, index + 1] : schedule.weekdays.filter(value => value !== index + 1) })}/>週{day}</label>)}</div>
             <div className="planning-form-grid">
                 <label className="field">開始日期<input type="date" value={schedule.from ?? ""} onChange={event => onSchedule({ ...schedule, from: event.target.value || null })}/></label>
                 <label className="field">結束日期<input type="date" value={schedule.to ?? ""} onChange={event => onSchedule({ ...schedule, to: event.target.value || null })}/></label>
