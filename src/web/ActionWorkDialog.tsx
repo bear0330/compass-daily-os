@@ -19,9 +19,11 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
 
     const originalContent = record?.content ?? "";
     const [content, setContent] = useState(originalContent);
+
     const originalLabelIds = record?.labelIds ?? [];
     const [labelIds, setLabelIds] = useState(originalLabelIds);
     const unsaved = content !== originalContent || labelIds.length !== originalLabelIds.length || labelIds.some(id => !originalLabelIds.includes(id));
+
     const [priorPoint, setPriorPoint] = useState<ResumePoint>();
     const [priorState, setPriorState] = useState<WorkState>();
     const [recordId, setRecordId] = useState(record?.id);

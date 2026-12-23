@@ -256,9 +256,11 @@ export class ExecutionRepository {
         for (const objectiveId of objectiveIds) {
             this.sql.exec("INSERT INTO execution_objective(execution_record_id,objective_id) VALUES (?,?)", recordId, objectiveId);
         }
+
         if (value.labelIds !== undefined) {
             this.replaceLabels(spaceId, recordId, value.labelIds);
         }
+
         for (const log of value.measurements) {
             this.sql.exec("INSERT INTO metric_log(execution_record_id,metric_id,value) VALUES (?,?,?)", recordId, log.metricId, log.value);
         }
@@ -293,6 +295,7 @@ export class ExecutionRepository {
             const now = new Date().toISOString();
             this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, input.status, input.note, input.nextAction, input.reference, now);
             this.sql.exec("UPDATE execution_record SET completion=?,content=?,updated_at=? WHERE id=?", input.status === WorkStatus.Completed ? Completion.Done : null, input.contentChange?.value ?? record.content, now, id);
+
             if (input.labelIds !== undefined) {
                 this.replaceLabels(spaceId, id, input.labelIds);
             }
