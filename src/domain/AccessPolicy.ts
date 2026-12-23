@@ -12,6 +12,7 @@ export class AccessPolicy {
         [AccessScope.PlanTime]: [],
         [AccessScope.UpdateGoal]: [],
         [AccessScope.WriteExecution]: [],
+        [AccessScope.CreateLabel]: [],
     };
 
     static authorize(request: Request, token: AccessTokenInfo): AuthorizedAccess | null {
@@ -105,6 +106,10 @@ export class AccessPolicy {
         if (request.method === "POST" && /^\/api\/v1\/spaces\/\d+\/execution-records$/.test(path)) {
             return AccessScope.WriteExecution;
         }
+        if (request.method === "POST" && /^\/api\/v1\/spaces\/\d+\/labels$/.test(path)) {
+            return AccessScope.CreateLabel;
+        }
+
         if (request.method !== "PUT") {
             return undefined;
         }

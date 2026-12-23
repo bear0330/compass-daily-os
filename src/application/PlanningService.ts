@@ -1,7 +1,7 @@
 import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { goalUpdateSchema, quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
-import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label } from "../shared/PlanningContracts.ts";
+import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label, type LabelInput } from "../shared/PlanningContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
 export interface PlanningRepository {
@@ -11,8 +11,8 @@ export interface PlanningRepository {
     createDimension(spaceId: number, name: string): Dimension;
     updateDimension(spaceId: number, id: number, name: string, position?: number): Dimension;
     archiveDimension(spaceId: number, id: number): void;
-    createLabel(spaceId: number, value: { name: string; color: string; position?: number }): Label;
-    updateLabel(spaceId: number, id: number, value: { name: string; color: string; position?: number }): Label;
+    createLabel(spaceId: number, value: LabelInput): Label;
+    updateLabel(spaceId: number, id: number, value: LabelInput): Label;
     archiveLabel(spaceId: number, id: number): void;
     allocateGoal(spaceId: number): number;
     createDailyGoal(spaceId: number, input: QuickGoalInput): GoalSnapshot;
