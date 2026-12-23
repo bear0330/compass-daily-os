@@ -1,3 +1,5 @@
+import { HorizonMigration } from "./infrastructure/HorizonMigration.ts";
+import { SQLiteHorizonRepository } from "./infrastructure/HorizonRepository.ts";
 import { ExecutionLabelMigration } from "./infrastructure/ExecutionLabelMigration.ts";
 import { DirectGoalActionMigration } from "./infrastructure/DirectGoalActionMigration.ts";
 import { PersonalReviewMigration } from "./infrastructure/PersonalReviewMigration.ts";
@@ -77,8 +79,9 @@ export class Workspace extends DurableObject<Env> {
         PersonalReviewMigration.run(context.storage);
         DirectGoalActionMigration.run(context.storage);
         ExecutionLabelMigration.run(context.storage);
+        HorizonMigration.run(context.storage);
 
-        const planning = new PlanningService(new SQLitePlanningRepository(context.storage));
+        const planning = new PlanningService(new SQLitePlanningRepository(context.storage), new SQLiteHorizonRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const personalDaily = new PersonalDailyService(new PersonalDailyRepository(context.storage));
         const executionRepository = new ExecutionRepository(context.storage);

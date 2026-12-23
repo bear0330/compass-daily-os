@@ -3,6 +3,7 @@ import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBl
 import type { ActionWorkUpdate, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
+import type { Horizon, HorizonInput } from "../shared/HorizonContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
 import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
@@ -116,6 +117,14 @@ export class HTTPClient {
 
     savePlanning(spaceId: number, value: DraftInput, publish: boolean) {
         return this.request<PlanningState>(this.spacePath(spaceId, publish ? "planning-publications" : "planning-draft"), publish ? "POST" : "PUT", value);
+    }
+
+    readHorizon(spaceId: number) {
+        return this.request<Horizon | null>(this.spacePath(spaceId, "horizon"));
+    }
+
+    saveHorizon(spaceId: number, value: HorizonInput) {
+        return this.request<Horizon>(this.spacePath(spaceId, "horizon"), "PUT", value);
     }
 
     createDailyGoal(spaceId: number, value: QuickGoalInput) {

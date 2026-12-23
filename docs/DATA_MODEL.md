@@ -90,6 +90,7 @@ erDiagram
     space ||--o{ objective : owns
     space ||--o{ planning_set : owns
     space ||--o| planning_draft : edits
+    space ||--o| planning_horizon : aims
     space ||--o{ dimension : categorizes
     space ||--o{ label : defines
     planning_set ||--o{ plan_version : publishes
@@ -105,6 +106,7 @@ erDiagram
 | plan_version | planning_set_id、version、created_at；集合內版本號唯一 |
 | planning_draft | space_id（唯一）、revision、active：空間完整工作稿 |
 | objective_state | objective_id、plan_version_id 或 planning_draft_id（二者擇一）、payload（目標內容 JSON） |
+| planning_horizon | space_id（唯一）、end_date、year_vision、week_vision、updated_at：固定的七年終點；終點目標的期間為空，只由此表保存終點日 |
 | dimension、label | 空間的分類定義；label 額外保存 color |
 
 objective_state.payload 保存目標標題、說明、父目標 ID、面向 ID、日期尺度、期間、期限、標籤 ID、順序、執行頻率、達成條件，以及快照顯示值（面向名稱、父目標標題、標籤名稱及顏色等）。這些 JSON 鍵的精確結構由 [PlanningContracts.ts](../src/shared/PlanningContracts.ts) 與 [ExecutionContracts.ts](../src/shared/ExecutionContracts.ts) 定義。自訂欄位套用及答案由下方自訂欄位資料模型保存。

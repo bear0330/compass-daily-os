@@ -3,19 +3,17 @@ import { Aggregate, AchievementStatus, Comparison, EvaluationPeriod, type Achiev
 
 export class AchievementEvaluator {
     static bounds(target: Target, date: string): [string, string] {
-        const year = Number(date.slice(0, 4));
-        const month = Number(date.slice(5, 7));
         switch (target.period) {
             case EvaluationPeriod.Day:
                 return [date, date];
-            case EvaluationPeriod.Week: {
-                const start = PlanningCalendar.weekStart(date);
-                return [start, PlanningCalendar.addDays(start, 6)];
-            }
+            case EvaluationPeriod.Week:
+                return PlanningCalendar.weekBounds(date);
             case EvaluationPeriod.Month:
-                return [PlanningCalendar.date(year, month), PlanningCalendar.addDays(PlanningCalendar.date(year, month + 1), -1)];
+                return PlanningCalendar.monthBounds(date);
+            case EvaluationPeriod.Quarter:
+                return PlanningCalendar.quarterBounds(date);
             case EvaluationPeriod.Year:
-                return [PlanningCalendar.date(year), PlanningCalendar.date(year, 12, 31)];
+                return PlanningCalendar.yearBounds(date);
             case EvaluationPeriod.Custom:
                 return [target.from!, target.to!];
         }

@@ -34,6 +34,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | 情境 | 工具 |
 | --- | --- |
 | 理解規劃與父子關係 | compass_objectives、compass_plan_version |
+| 了解七年終點與長期願景 | compass_horizon |
 | 修改既有正式目標（明確寫入授權） | compass_update_objective |
 | 新增目標標籤（明確寫入授權） | compass_create_label |
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |

@@ -2,6 +2,7 @@ import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { goalUpdateSchema, quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
 import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label, type LabelInput } from "../shared/PlanningContracts.ts";
+import { horizonInputSchema, type Horizon, type HorizonInput } from "../shared/HorizonContracts.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
 export interface PlanningRepository {
@@ -21,8 +22,13 @@ export interface PlanningRepository {
     readVersion(spaceId: number, versionId: number): VersionSnapshot;
 }
 
+export interface HorizonRepository {
+    read(spaceId: number): Horizon | null;
+    save(spaceId: number, input: HorizonInput): Horizon;
+}
+
 export class PlanningService {
-    constructor(private readonly repository: PlanningRepository) {}
+    constructor(private readonly repository: PlanningRepository, private readonly horizons: HorizonRepository) {}
 
     listSpaces() {
         return this.repository.listSpaces();
@@ -89,6 +95,14 @@ export class PlanningService {
             goals: state.goals.map(goal => goal.id === objectiveId ? updated : goal),
             collectionFields: state.collectionFields,
         }, true);
+    }
+
+    readHorizon(spaceId: number) {
+        return this.horizons.read(spaceId);
+    }
+
+    saveHorizon(spaceId: number, input: unknown) {
+        return this.horizons.save(spaceId, horizonInputSchema.parse(input));
     }
 
     allocateGoal(spaceId: number) {

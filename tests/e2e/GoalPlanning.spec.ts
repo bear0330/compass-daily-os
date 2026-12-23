@@ -1,6 +1,8 @@
 import { PlanningCalendar } from "../../src/domain/PlanningCalendar.ts";
 import { ContinuationKind } from "../../src/shared/ActionContracts.ts";
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
+import { Completion } from "../../src/shared/ExecutionContracts.ts";
+import { Scale } from "../../src/shared/PlanningContracts.ts";
 import { test, expect } from "./WorkspaceScenario.ts";
 import { DailyPage, PlanningPage, ReviewPage, SettingsPage, SpaceSwitcherPage } from "./BrowserPages.ts";
 
@@ -106,4 +108,58 @@ test("Owner switches the core to a labeled daily goal, clears it and reviews the
 
 test("Owner's weekly habit counts each exercise once", async ({ page, scenario }) => {
     await new DailyPage(page).verifyWeeklyDirectActions(scenario.personalId);
+});
+
+test("Owner commits to a quarter goal and sees the quarter's result", async ({ page, scenario }) => {
+    const planning = new PlanningPage(page);
+    const title = "Hand over customer support";
+
+    await planning.open();
+    await planning.planQuarterGoal(title, scenario.date);
+    await planning.publish();
+
+    await page.reload();
+    await new SpaceSwitcherPage(page).select("企業");
+    await planning.open();
+    await planning.verifyQuarter(title, scenario.date);
+
+    const { goals } = await scenario.read(scenario.businessPath("objectives"));
+    const goal = goals.find((item: { title: string }) => item.title === title);
+    expect(goal.scale, "The published goal belongs to the quarter level").toBe(Scale.Quarter);
+
+    await scenario.write("POST", scenario.businessPath("execution-records"), {
+        date: goal.period, title: "Support team took over", content: "", completion: Completion.Done, objectiveIds: [goal.id], measurements: [], compassItemIds: [],
+    });
+    await new ReviewPage(page).verifyQuarterAchievement(new SpaceSwitcherPage(page), title);
+});
+
+test("Owner fixes a seven-year horizon and finds dimensions without a destination", async ({ page, scenario }) => {
+    const planning = new PlanningPage(page);
+    const endDate = Number(scenario.date.slice(0, 4)) + 7 + "-12-31";
+    const visions = ["The company runs without me", "Three strategy days, two family days"];
+    for (const name of ["Company independence", "Team culture"]) {
+        await scenario.write("POST", scenario.businessPath("dimensions"), { name });
+    }
+
+    await planning.open();
+    await planning.setHorizon(endDate, visions[0], visions[1]);
+    await planning.addHorizonGoal("Managers lead every department", "Company independence");
+    await planning.publish();
+
+    await page.reload();
+    await new SpaceSwitcherPage(page).select("企業");
+    await planning.open();
+    await planning.verifyHorizon(endDate, visions);
+
+    await expect(planning.horizonRow("Company independence").getByRole("button", { name: "Managers lead every department", exact: true })).toBeVisible();
+    await expect(planning.horizonRow("Team culture").getByText("尚無目標", { exact: true }), "A dimension without a destination stands out").toBeVisible();
+
+    const horizon = { endDate, yearVision: visions[0], weekVision: visions[1] };
+    const backup = await scenario.read(scenario.businessPath("exports?period=5&date=" + scenario.date));
+    expect(backup.horizon, "The private export contains the horizon").toMatchObject(horizon);
+
+    const token = await new SettingsPage(page).issueMultiSpaceToken("Horizon assistant", [{ space: "企業", permissions: ["正式規劃與目標"] }], [], true);
+    const assistant = await scenario.connectAssistant(token);
+    expect(await assistant.call("compass_horizon"), "The assistant plans toward the same end date").toMatchObject(horizon);
+    expect(await scenario.requestAsAssistant(token, "PUT", scenario.businessPath("horizon"), horizon), "Only the owner moves the horizon").toBe(401);
 });

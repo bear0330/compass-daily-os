@@ -5,6 +5,7 @@ import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot,
 import { HTTPClient } from "./HTTPClient.ts";
 import { LocalClock } from "./LocalClock.ts";
 import { Notice } from "./Fields.tsx";
+import { HorizonPanel } from "./HorizonPanel.tsx";
 import { LabelBadges } from "./LabelBadges.tsx";
 import { GoalEditor } from "./GoalEditor.tsx";
 import { AssignmentEditor } from "./CustomFieldEditor.tsx";
@@ -19,6 +20,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const [year, setYear] = useState(Number(date.slice(0, 4)));
     const [month, setMonth] = useState(Number(date.slice(5, 7)));
     const [editor, setEditor] = useState<Goal>();
+    const [horizonEditing, setHorizonEditing] = useState(false);
     const [history, setHistory] = useState<VersionSnapshot>();
     const [historyId, setHistoryId] = useState<number>();
     const [dirty, setDirty] = useState(false);
@@ -26,6 +28,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const [publishing, setPublishing] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState(false);
+    const unsaved = dirty || Boolean(editor) || horizonEditing;
 
     useEffect(() => {
         let active = true;
@@ -47,20 +50,20 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     }, [client, space.id]);
 
     useEffect(() => {
-        onDirtyChange(dirty || Boolean(editor));
+        onDirtyChange(unsaved);
         return () => { onDirtyChange(false); };
-    }, [dirty, editor, onDirtyChange]);
+    }, [unsaved, onDirtyChange]);
 
     useEffect(() => {
         const guard = (event: BeforeUnloadEvent) => {
-            if (dirty || editor) {
+            if (unsaved) {
                 event.preventDefault();
                 event.returnValue = "";
             }
         };
         window.addEventListener("beforeunload", guard);
         return () => window.removeEventListener("beforeunload", guard);
-    }, [dirty, editor]);
+    }, [unsaved]);
 
     useEffect(() => {
         if (!state || !dirty || busy || editor || history || error) {
@@ -177,17 +180,17 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         </div>
         <fieldset disabled={busy} aria-busy={busy}>
             <div className="tabs" aria-label="規劃尺度">
-                {Object.entries(scaleLabels).map(([id, label]) => <button key={id} aria-pressed={scale === Number(id)} onClick={() => { setScale(Number(id) as Scale); setHistory(undefined); setHistoryId(undefined); }}>{label}</button>)}
+                {[...scaleLabels].map(([id, label]) => <button key={id} aria-pressed={scale === id} onClick={() => { setScale(id); setHistory(undefined); setHistoryId(undefined); }}>{label}</button>)}
             </div>
             <div className="planning-toolbar">
-                <div className="goal-actions">
+                <div className="goal-actions">{PlanningCalendar.isDated(scale) && <>
                     <ActionIconButton icon={ActionIcon.Previous} label="上一年" onClick={() => setYear(value => Math.max(1901, value - 1))}/>
                     <label>年份 <input aria-label="年份" type="number" min={1901} max={9990} value={year} onChange={event => { const value = Number(event.target.value); if (value >= 1901 && value <= 9990) { setYear(value); } }}/></label>
                     <ActionIconButton icon={ActionIcon.Next} label="下一年" onClick={() => setYear(value => Math.min(9990, value + 1))}/>
                     {scale === Scale.Day && <select aria-label="月份" value={month} onChange={event => setMonth(Number(event.target.value))}>
                         {Array.from({ length: 12 }, (_unused, index) => <option key={index} value={index + 1}>{index + 1} 月</option>)}
                     </select>}
-                </div>
+                </>}</div>
                 <select aria-label="版本歷史" value={historyId ?? ""} onChange={event => {
                     if (!event.target.value) {
                         setHistory(undefined);
@@ -202,6 +205,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             </div>
             {history && <><Notice>正在檢視不可變的正式版本。</Notice><button disabled={dirty || !!editor} onClick={restoreHistory}>還原為草稿</button>{history.customFields.map(assignment => <div key={assignment.definition.id}><h3>{assignment.definition.name}</h3>{assignment.definition.fields.map(field => <p key={field.id}>{field.title}：{String(assignment.values.find(answer => answer.fieldId === field.id)?.value ?? "未填寫")}</p>)}</div>)}</>}
             {!history && <details className="planning-editor"><summary>此規劃集合的自訂欄位</summary><AssignmentEditor definitions={definitions} value={collectionFields[key] ?? []} onChange={value => { setCollectionFields(previous => ({ ...previous, [key]: value })); setError(false); setDirty(true); }}/></details>}
+            {!history && scale === Scale.SevenYears && <HorizonPanel client={client} spaceId={space.id} date={date} goals={goals} dimensions={state.dimensions} onEditingChange={setHorizonEditing} onOpenGoal={setEditor}/>}
             <div className="planning-board" data-scale={scale}>
                 {periods.map(({ period, title }) => <div className="planning-column" key={period ?? title} onDragOver={event => { if (!history) { event.preventDefault(); } }} onDrop={event => {
                     event.preventDefault();

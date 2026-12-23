@@ -49,27 +49,18 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
     }
 
     function changeScale(scale: Scale) {
-        const date = value.period ?? new Date().toISOString().slice(0, 10);
-        const period = scale === Scale.Timeless || scale === Scale.Unscheduled ? null : date;
+        const period = PlanningCalendar.isDated(scale) ? value.period ?? LocalClock.today() : null;
         setValue(previous => ({ ...previous, scale, period }));
     }
 
     function save() {
-        let period = value.period;
-        if (period && value.scale === Scale.Year) {
-            period = period.slice(0, 4) + "-01-01";
-        } else if (period && value.scale === Scale.Month) {
-            period = period.slice(0, 7) + "-01";
-        } else if (period && value.scale === Scale.Week) {
-            const day = new Date(period + "T00:00:00Z").getUTCDay();
-            period = PlanningCalendar.addDays(period, -((day + 6) % 7));
-        }
-
-        if (!value.title.trim() || (value.scale >= Scale.Year && !period)) {
+        const dated = PlanningCalendar.isDated(value.scale);
+        if (!value.title.trim() || (dated && !value.period)) {
             setError("請輸入目標名稱及有效日期");
             return;
         }
 
+        const period = PlanningCalendar.goalBounds(value)?.[0] ?? null;
         const result = goalSchema.safeParse({ ...value, title: value.title.trim(), period });
         if (!result.success) {
             setError("請確認執行頻率及達成條件設定");
@@ -105,9 +96,9 @@ export function GoalEditor({ client, spaceId, goal, isNew, definitions, goals, d
                 <SearchableSelect label="上層目標" options={goals.filter(item => item.id !== goal.id).map(item => GoalOptions.option(item, labels, true))}
                     value={value.parentId ?? undefined} onChange={id => update("parentId", id ?? null)} placeholder="搜尋上層目標…"/>
                 <label className="field">規劃尺度<select value={value.scale} onChange={event => changeScale(Number(event.target.value) as Scale)}>
-                    {Object.entries(scaleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                    {[...scaleLabels].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select></label>
-                {value.scale >= Scale.Year && <label className="field">配置日期<input type="date" value={value.period ?? ""} onChange={event => update("period", event.target.value || null)}/></label>}
+                {PlanningCalendar.isDated(value.scale) && <label className="field">配置日期<input type="date" value={value.period ?? ""} onChange={event => update("period", event.target.value || null)}/></label>}
                 <label className="field">期限（選填）<input type="date" value={value.deadline ?? ""} onChange={event => setValue(previous => ({ ...previous, deadline: event.target.value || null, deadlineAt: null }))}/></label>
                 {value.deadline && <><label className="field">期限時刻（選填）<input type="time" value={LocalClock.display(value.deadlineAt ?? null).slice(11)} onChange={event => update("deadlineAt", LocalClock.instant(event.target.value ? value.deadline + "T" + event.target.value : ""))}/></label><label className="field">期限類型<select value={value.deadlineKind ?? DeadlineKind.Adjustable} onChange={event => update("deadlineKind", Number(event.target.value) as DeadlineKind)}><option value={DeadlineKind.Adjustable}>可調整</option><option value={DeadlineKind.Fixed}>固定承諾</option></select></label></>}
             </div>

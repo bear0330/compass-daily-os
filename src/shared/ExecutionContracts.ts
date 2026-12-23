@@ -5,7 +5,7 @@ import { z } from "zod";
 const id = z.number().int().positive();
 export enum Completion { NotDone = 1, Done = 2 }
 export enum Aggregate { Count = 1, Sum = 2, Average = 3, Latest = 4, Completion = 5 }
-export enum EvaluationPeriod { Day = 1, Week = 2, Month = 3, Year = 4, Custom = 5 }
+export enum EvaluationPeriod { Day = 1, Week = 2, Month = 3, Year = 4, Custom = 5, Quarter = 6 }
 export enum Comparison { AtLeast = 1, AtMost = 2, Range = 3 }
 export enum AchievementStatus { Missing = 1, Pending = 2, Achieved = 3, NotAchieved = 4 }
 export const metricInputSchema = z.object({ name: z.string().trim().min(1).max(120), unit: z.string().trim().min(1).max(40) });

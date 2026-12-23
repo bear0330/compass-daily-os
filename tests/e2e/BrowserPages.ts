@@ -859,6 +859,76 @@ export class PlanningPage {
         await expect(this.page.getByText("草稿已儲存", { exact: true }), "Owner's edit is automatically saved").toBeVisible();
     }
 
+    private async showScale(name: string) {
+        await this.page.getByLabel("規劃尺度", { exact: true }).getByRole("button", { name, exact: true }).click();
+    }
+
+    private column(title: string | RegExp) {
+        return this.page.locator(".planning-column").filter({ has: this.page.getByRole("heading", { name: title }) });
+    }
+
+    /** Creates a yearly goal, then narrows it to the quarter containing the date with a quarterly target. */
+    async planQuarterGoal(title: string, date: string) {
+        await this.showScale("年");
+        await this.column(date.slice(0, 4) + " 年").getByRole("button", { name: "＋ 新增目標" }).click();
+
+        const dialog = this.page.getByRole("dialog", { name: "新增目標", exact: true });
+        await dialog.locator("#goal-title").fill(title);
+        await dialog.getByLabel("規劃尺度").selectOption({ label: "季" });
+        await dialog.getByLabel("配置日期").fill(date);
+
+        await dialog.getByText("執行頻率與達成條件（選填）", { exact: true }).click();
+        await dialog.getByRole("button", { name: "＋ 新增達成條件" }).click();
+        await dialog.getByLabel("評估週期").selectOption({ label: "季" });
+        await dialog.getByRole("button", { name: "確認修改" }).click();
+
+        await this.showScale("季");
+        await expect(this.page.locator(".planning-column"), "A year shows its four quarters").toHaveCount(4);
+        await this.verifyQuarter(title, date);
+    }
+
+    async verifyQuarter(title: string, date: string) {
+        await this.showScale("季");
+        const quarter = Math.ceil(Number(date.slice(5, 7)) / 3);
+
+        await expect(this.column(new RegExp("^第 " + quarter + " 季")).getByRole("heading", { name: title, exact: true }), "The goal sits in the quarter containing its date").toBeVisible();
+    }
+
+    async setHorizon(endDate: string, yearVision: string, weekVision: string) {
+        await this.showScale("七年");
+        await this.page.getByRole("button", { name: "設定七年終點", exact: true }).click();
+
+        const dialog = this.page.getByRole("dialog", { name: "七年終點", exact: true });
+        await dialog.getByLabel("終點日", { exact: true }).fill(endDate);
+        await dialog.locator("#horizon-year").fill(yearVision);
+        await dialog.locator("#horizon-week").fill(weekVision);
+
+        await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+    }
+
+    async addHorizonGoal(title: string, dimension: string) {
+        await this.column("終點時要達成的目標").getByRole("button", { name: "＋ 新增目標" }).click();
+        const dialog = this.page.getByRole("dialog", { name: "新增目標", exact: true });
+        await dialog.locator("#goal-title").fill(title);
+        await dialog.locator("#goal-dimension").selectOption({ label: dimension });
+        await dialog.getByRole("button", { name: "確認修改" }).click();
+    }
+
+    async verifyHorizon(endDate: string, visions: string[]) {
+        await this.showScale("七年");
+        const panel = this.page.getByRole("region", { name: "七年終點", exact: true });
+
+        await expect(panel.getByRole("heading", { name: "終點日 " + endDate, exact: true })).toBeVisible();
+        for (const vision of visions) {
+            await expect(panel.getByText(vision, { exact: true })).toBeVisible();
+        }
+    }
+
+    horizonRow(dimension: string) {
+        return this.page.getByRole("region", { name: "通往終點的總覽", exact: true }).getByRole("row").filter({ has: this.page.getByRole("rowheader", { name: dimension, exact: true }) });
+    }
+
     async publish() {
         await this.page.getByRole("button", { name: "正式儲存", exact: true }).click();
         await expect(this.page.getByText("正式版本已儲存", { exact: true })).toBeVisible();
@@ -1111,6 +1181,17 @@ export class TimePlanPage {
 
 export class ReviewPage {
     constructor(private readonly page: Page) {}
+
+    async verifyQuarterAchievement(switcher: SpaceSwitcherPage, goalTitle: string) {
+        await this.page.getByRole("button", { name: "週期回顧", exact: true }).click();
+        await this.page.getByRole("button", { name: "個別空間", exact: true }).click();
+        await switcher.select("企業");
+        await this.page.getByLabel("週期").selectOption({ label: "季" });
+
+        const goal = this.page.locator("details.goal-card").filter({ hasText: goalTitle });
+        await goal.locator("summary").click();
+        await expect(goal.getByText(/已達成/), "The quarter review evaluates the whole quarter").toBeVisible();
+    }
 
     async verifySharedAndSpaceReviews(switcher: SpaceSwitcherPage, goalTitle: string) {
         await this.page.getByRole("button", { name: "週期回顧", exact: true }).click();
