@@ -26,6 +26,7 @@ export function HorizonPanel({ client, spaceId, date, goals, dimensions, onEditi
                 setError(true);
             }
         });
+
         return () => { active = false; };
     }, [client, spaceId]);
 
@@ -92,6 +93,7 @@ function HorizonEditor({ client, spaceId, date, horizon, onSaved, onClose }: {
     const [endDate, setEndDate] = useState(horizon?.endDate ?? HorizonRoadmap.suggestEnd(date));
     const [yearVision, setYearVision] = useState(horizon?.yearVision ?? "");
     const [weekVision, setWeekVision] = useState(horizon?.weekVision ?? "");
+
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
@@ -102,6 +104,7 @@ function HorizonEditor({ client, spaceId, date, horizon, onSaved, onClose }: {
 
         setBusy(true);
         setError("");
+
         try {
             onSaved(await client.saveHorizon(spaceId, { endDate, yearVision, weekVision }));
             onClose();

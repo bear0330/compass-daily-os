@@ -37,12 +37,14 @@ export class PlanningCalendar {
     static quarterBounds(date: string): [string, string] {
         const year = Number(date.slice(0, 4));
         const firstMonth = Math.floor((Number(date.slice(5, 7)) - 1) / 3) * 3 + 1;
+
         return [this.date(year, firstMonth), this.addDays(this.date(year, firstMonth + 3), -1)];
     }
 
     static monthBounds(date: string): [string, string] {
         const year = Number(date.slice(0, 4));
         const month = Number(date.slice(5, 7));
+
         return [this.date(year, month), this.addDays(this.date(year, month + 1), -1)];
     }
 

@@ -871,6 +871,7 @@ export class PlanningPage {
     async planQuarterGoal(title: string, date: string) {
         await this.showScale("年");
         await this.column(date.slice(0, 4) + " 年").getByRole("button", { name: "＋ 新增目標" }).click();
+
         const dialog = this.page.getByRole("dialog", { name: "新增目標", exact: true });
         await dialog.locator("#goal-title").fill(title);
         await dialog.getByLabel("規劃尺度").selectOption({ label: "季" });
@@ -889,16 +890,19 @@ export class PlanningPage {
     async verifyQuarter(title: string, date: string) {
         await this.showScale("季");
         const quarter = Math.ceil(Number(date.slice(5, 7)) / 3);
+
         await expect(this.column(new RegExp("^第 " + quarter + " 季")).getByRole("heading", { name: title, exact: true }), "The goal sits in the quarter containing its date").toBeVisible();
     }
 
     async setHorizon(endDate: string, yearVision: string, weekVision: string) {
         await this.showScale("七年");
         await this.page.getByRole("button", { name: "設定七年終點", exact: true }).click();
+
         const dialog = this.page.getByRole("dialog", { name: "七年終點", exact: true });
         await dialog.getByLabel("終點日", { exact: true }).fill(endDate);
         await dialog.locator("#horizon-year").fill(yearVision);
         await dialog.locator("#horizon-week").fill(weekVision);
+
         await dialog.getByRole("button", { name: "儲存", exact: true }).click();
         await expect(dialog).toHaveCount(0);
     }
@@ -914,6 +918,7 @@ export class PlanningPage {
     async verifyHorizon(endDate: string, visions: string[]) {
         await this.showScale("七年");
         const panel = this.page.getByRole("region", { name: "七年終點", exact: true });
+
         await expect(panel.getByRole("heading", { name: "終點日 " + endDate, exact: true })).toBeVisible();
         for (const vision of visions) {
             await expect(panel.getByText(vision, { exact: true })).toBeVisible();

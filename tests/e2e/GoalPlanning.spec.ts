@@ -113,6 +113,7 @@ test("Owner's weekly habit counts each exercise once", async ({ page, scenario }
 test("Owner commits to a quarter goal and sees the quarter's result", async ({ page, scenario }) => {
     const planning = new PlanningPage(page);
     const title = "Hand over customer support";
+
     await planning.open();
     await planning.planQuarterGoal(title, scenario.date);
     await planning.publish();
@@ -125,6 +126,7 @@ test("Owner commits to a quarter goal and sees the quarter's result", async ({ p
     const { goals } = await scenario.read(scenario.businessPath("objectives"));
     const goal = goals.find((item: { title: string }) => item.title === title);
     expect(goal.scale, "The published goal belongs to the quarter level").toBe(Scale.Quarter);
+
     await scenario.write("POST", scenario.businessPath("execution-records"), {
         date: goal.period, title: "Support team took over", content: "", completion: Completion.Done, objectiveIds: [goal.id], measurements: [], compassItemIds: [],
     });
@@ -138,6 +140,7 @@ test("Owner fixes a seven-year horizon and finds dimensions without a destinatio
     for (const name of ["Company independence", "Team culture"]) {
         await scenario.write("POST", scenario.businessPath("dimensions"), { name });
     }
+
     await planning.open();
     await planning.setHorizon(endDate, visions[0], visions[1]);
     await planning.addHorizonGoal("Managers lead every department", "Company independence");
@@ -147,6 +150,7 @@ test("Owner fixes a seven-year horizon and finds dimensions without a destinatio
     await new SpaceSwitcherPage(page).select("企業");
     await planning.open();
     await planning.verifyHorizon(endDate, visions);
+
     await expect(planning.horizonRow("Company independence").getByRole("button", { name: "Managers lead every department", exact: true })).toBeVisible();
     await expect(planning.horizonRow("Team culture").getByText("尚無目標", { exact: true }), "A dimension without a destination stands out").toBeVisible();
 

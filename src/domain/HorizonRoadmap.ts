@@ -32,11 +32,13 @@ export class HorizonRoadmap {
     static remainingMonths(date: string, endDate: string) {
         const [year, month, day] = date.split("-").map(Number);
         const [endYear, endMonth, endDay] = endDate.split("-").map(Number);
+
         return (endYear - year) * 12 + endMonth - month - (endDay < day ? 1 : 0);
     }
 
     private createRow(dimension: Dimension | null, goals: Goal[]): HorizonRow {
         const ordered = [...goals].sort((a, b) => a.position - b.position || a.id - b.id);
+
         return {
             dimension,
             years: this.years.map(year => ordered.filter(goal => goal.scale === Scale.Year && goal.period === PlanningCalendar.date(year))),
