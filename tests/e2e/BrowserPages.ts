@@ -458,6 +458,20 @@ export class DailyPage {
         await expect(task.getByText(previous, { exact: true }), "The replaced label is gone").toHaveCount(0);
     }
 
+    async verifyCompactLabels(title: string, lastLabel: string) {
+        await this.compassTask(title).getByRole("button", { name: "編輯 " + title, exact: true }).click();
+        const dialog = this.page.getByRole("dialog");
+        const labels = dialog.getByRole("group", { name: "標籤", exact: true }).locator("label");
+        await expect(labels.filter({ hasText: lastLabel })).toBeVisible();
+
+        const boxes = await labels.evaluateAll(items => items.map(item => ({ top: item.getBoundingClientRect().top, height: item.getBoundingClientRect().height })));
+        const rows = [...new Set(boxes.map(box => box.top))];
+        expect(rows.length, "The labels wrap onto a second row").toBeGreaterThan(1);
+        expect(rows[1] - rows[0] - boxes[0].height, "Wrapped rows sit close together").toBeLessThanOrEqual(4);
+
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    }
+
     async verifyImmediateReopen(title: string, note: string) {
         const edit = this.compassTask(title).getByRole("button", { name: "編輯 " + title, exact: true });
         const dialog = this.page.getByRole("dialog");

@@ -1,6 +1,6 @@
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
 import { test, expect, Workday } from "./WorkspaceScenario.ts";
-import { PlanningPage, SettingsPage, SpaceSwitcherPage, TimePlanPage } from "./BrowserPages.ts";
+import { DailyPage, PlanningPage, SettingsPage, SpaceSwitcherPage, TimePlanPage } from "./BrowserPages.ts";
 
 test.beforeEach(async ({ scenario }) => {
     await scenario.open();
@@ -237,4 +237,33 @@ test("Assistant records actual work for the owner to review", async ({ page, sce
     await settings.open("外部助理");
     await settings.revokeAssistantToken("Execution assistant");
     expect(await scenario.requestAsAssistant(token, "POST", scenario.businessPath("execution-records"), input), "Revoked credentials cannot write").toBe(401);
+});
+
+test("Assistant sorts the owner's compass actions by role", async ({ page, scenario }) => {
+    const specialist = await scenario.write("POST", scenario.businessPath("labels"), { name: "Specialist work", color: "#176b68" });
+    const manager = await scenario.write("POST", scenario.businessPath("labels"), { name: "Manager work", color: "#705699" });
+    await scenario.addCompassAction("Publish the product post");
+    await scenario.addCompassAction("Weekly meeting with Tim");
+
+    const token = await new SettingsPage(page).issueMultiSpaceToken("Role assistant", [
+        { space: "企業", permissions: ["正式規劃與目標", "執行記錄、指標及達成情況", "新增及修改執行記錄"] },
+    ], [], true);
+    const assistant = await scenario.connectAssistant(token);
+    const { labels } = await assistant.call("compass_objectives");
+    expect(labels, "The assistant finds the owner's labels").toEqual(expect.arrayContaining([expect.objectContaining({ id: specialist.id }), expect.objectContaining({ id: manager.id })]));
+
+    const records = await assistant.call("compass_execution_records", { from: scenario.date, to: scenario.date });
+    const roles = new Map([["Publish the product post", specialist], ["Weekly meeting with Tim", manager]]);
+    for (const record of records) {
+        const labelIds = [roles.get(record.title)!.id];
+        const updated = await assistant.call("compass_update_execution_record", { executionId: record.id, expected: record, changes: { labelIds } });
+        expect(updated, "Only the labels change").toEqual({ ...record, labelIds });
+    }
+    expect(records, "Both actions were sorted").toHaveLength(2);
+
+    await page.goto("/");
+    await new SpaceSwitcherPage(page).select("企業");
+    const daily = new DailyPage(page);
+    await daily.verifyActionLabel("Publish the product post", "Specialist work");
+    await daily.verifyActionLabel("Weekly meeting with Tim", "Manager work");
 });

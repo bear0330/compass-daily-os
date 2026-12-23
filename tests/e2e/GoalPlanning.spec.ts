@@ -72,6 +72,17 @@ test("Owner reopens an action right after saving and sees the saved note", async
     await daily.verifyImmediateReopen("Call the supplier", "Delivery confirmed for Friday");
 });
 
+test("Owner chooses from many labels in a compact list", async ({ page, scenario }) => {
+    for (const name of ["專才", "管理者", "企業家"]) {
+        await scenario.write("POST", scenario.businessPath("labels"), { name, color: "#176b68" });
+    }
+    await scenario.addCompassAction("Publish the announcement");
+    await page.reload();
+    await new SpaceSwitcherPage(page).select("企業");
+
+    await new DailyPage(page).verifyCompactLabels("Publish the announcement", "企業家");
+});
+
 test("Owner switches the core to a labeled daily goal, clears it and reviews the week", async ({ page, scenario }) => {
     const daily = new DailyPage(page);
     const title = "Review tomorrow's priorities";
