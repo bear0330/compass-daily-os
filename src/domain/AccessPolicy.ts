@@ -109,6 +109,7 @@ export class AccessPolicy {
         if (request.method === "POST" && /^\/api\/v1\/spaces\/\d+\/labels$/.test(path)) {
             return AccessScope.CreateLabel;
         }
+
         if (request.method !== "PUT") {
             return undefined;
         }

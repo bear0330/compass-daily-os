@@ -303,7 +303,9 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const label = await objectiveEditor.call("compass_create_label", { name: "Customer research", color: "#336699" });
         const labeled = await objectiveEditor.call("compass_objectives");
         expect(labeled.labels, "The new label joins the space's existing labels").toEqual([...updated.labels, label]);
+
         await objectiveEditor.call("compass_update_objective", { objectiveId: goal.id, expectedRevision: labeled.revision, changes: { labelIds: [...goal.labelIds, label.id] } });
+
         const crossSpace = await request.post("/api/v1/spaces/" + personalId + "/labels", { headers: { Authorization: "Bearer " + editorCredential }, data: { name: "Wrong space", color: "#336699" } });
         expect(crossSpace.status(), "Label permission is space-scoped").toBe(401);
 
