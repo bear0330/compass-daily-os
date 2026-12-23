@@ -29,6 +29,7 @@ test("Owner shares one day across spaces while each space keeps its own notes", 
     await switcher.select("企業");
     await expect(page.locator("#journal")).toHaveValue("Unsaved shared reflection");
     await expect(page.locator("#space-journal")).toHaveValue("");
+
     await page.locator("#space-journal").fill("Business-only note");
     await daily.record("Shared reflection", "Completed the morning reflection");
 

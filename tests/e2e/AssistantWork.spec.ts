@@ -104,6 +104,7 @@ test("Assistant schedules across spaces without seeing private appointments", as
     const day = await scenario.read("personal/daily-entries/" + date);
     const shared = { weather: "晴朗", mood: "好", water: 3, exercise: true };
     await scenario.write("PUT", "personal/daily-entries/" + date, { expectedRevision: day.revision, value: { ...day.value, ...shared }, resolveMigration: false });
+
     const goal = await scenario.publishDailyGoal("Plan customer interviews");
 
     const settings = new SettingsPage(page);
@@ -112,6 +113,7 @@ test("Assistant schedules across spaces without seeing private appointments", as
         { space: "個人", permissions: ["正式規劃與目標"] },
     ], ["讀取統一時間表", "安排統一時間表", "天氣、心情與健康狀態"]);
     const assistant = await scenario.connectAssistant(token);
+
     expect(await assistant.tools()).not.toContain("compass_personal_daily_focus");
     expect((await assistant.call("compass_spaces")).map((space: { id: number }) => space.id).sort()).toEqual([personalId, businessId].sort());
 
@@ -124,6 +126,7 @@ test("Assistant schedules across spaces without seeing private appointments", as
     expect(current.blocks.map((block: { title: string }) => block.title)).toEqual(["Business meeting", "Lunch"]);
     expect(current.busy).toEqual([{ startMinute: 600, durationMinutes: 30 }]);
     expect(JSON.stringify(current)).not.toContain("Personal reading");
+
     const status = await assistant.call("compass_personal_daily_summary", { date });
     expect(status.value).toEqual(shared);
     expect(status).not.toHaveProperty("sources");
@@ -132,6 +135,7 @@ test("Assistant schedules across spaces without seeing private appointments", as
     const privateBlock = ownerBlocks.find((block: { title: string }) => block.title === "Personal reading");
     const { date: _blockDate, ...meeting } = current.blocks.find((block: { title: string }) => block.title === "Business meeting");
     const upsert = { ...meeting, startMinute: 630 };
+
     await assistant.expectRejected("compass_update_personal_time_plan", { date, expected: current, upserts: [upsert], removeIds: [privateBlock.id] }, "Compass API returned HTTP 403");
     expect(await assistant.call("compass_personal_time_plan", { date })).toEqual(current);
 
@@ -173,12 +177,14 @@ test("Assistant refines a published goal, adds a missing label and yields to the
     const labeled = await editor.call("compass_objectives");
     expect(labeled.labels, "The new label joins the space's existing labels").toEqual([...updated.labels, label]);
     await editor.call("compass_update_objective", { objectiveId: goal.id, expectedRevision: labeled.revision, changes: { labelIds: [label.id] } });
+
     expect(await scenario.requestAsAssistant(token, "POST", "spaces/" + scenario.personalId + "/labels", { name: "Wrong space", color: "#336699" }), "Label permission is space-scoped").toBe(401);
 
     await page.getByRole("button", { name: "今日", exact: true }).click();
     await new SpaceSwitcherPage(page).select("企業");
     await planning.open();
     await planning.verifyDailyGoalLabel(changes.title, "Customer research");
+
     const ownerDescription = changes.description + "\nOwner's draft note";
     await planning.editDailyDescription(changes.title, ownerDescription);
 
@@ -186,6 +192,7 @@ test("Assistant refines a published goal, adds a missing label and yields to the
     expect(withDraft.hasDraft, "Assistant can detect an active owner draft").toBe(true);
     await editor.expectRejected("compass_update_objective", { objectiveId: goal.id, expectedRevision: withDraft.revision, changes: { description: "Conflicting edit" } }, "Compass API returned HTTP 409");
     await planning.publish();
+
     const ownerPublished = await editor.call("compass_objectives");
     expect(ownerPublished.goals.find((item: { id: number }) => item.id === goal.id).description, "Owner draft survives the assistant conflict and publishes").toBe(ownerDescription);
 });

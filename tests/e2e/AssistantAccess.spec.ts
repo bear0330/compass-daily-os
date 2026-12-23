@@ -49,6 +49,7 @@ test("Owner temporarily gives a PDCA assistant full access", async ({ page, scen
 
     await settings.setFullAssistantAccess(name, true);
     expect(await assistant.tools(), "Existing credential discovers newly granted tools").toContain("compass_update_personal_pdca");
+
     const before = await assistant.call("compass_personal_daily_summary", { date });
     const updated = await assistant.call("compass_update_personal_pdca", { date, expectedRevision: before.revision, changes: [changed] });
     expect(updated.pdca, "Only the requested PDCA phase is replaced").toEqual(before.value.pdca.map((item: { phase: number }) => item.phase === changed.phase ? changed : item));

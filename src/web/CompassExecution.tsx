@@ -67,6 +67,7 @@ export function useDailyExecutions(client: HTTPClient, spaces: Space[], date: st
         if (saved) {
             applySaved(id, saved);
         }
+
         refresh();
     } }]));
     return { data, error, refresh, revision: revision + externalRevision };
