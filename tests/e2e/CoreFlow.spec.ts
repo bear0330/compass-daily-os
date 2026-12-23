@@ -129,6 +129,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         expect(tools).not.toContain("compass_update_execution_record");
         expect(tools, "Read-only token must not expose checkpoint writes").not.toContain("compass_schedule_checkpoint");
         expect(tools, "Read-only token must not expose time plan writes").not.toContain("compass_update_time_plan");
+        expect(tools, "Read-only token must not expose label creation").not.toContain("compass_create_label");
 
         expect((await assistant.call("compass_objectives")).goals.map((goal: { title: string }) => goal.title), "Remote assistant sees published business goals").toContain("Publish service introduction");
         const remoteFocus = await assistant.call("compass_daily_focus", { date });
@@ -277,7 +278,7 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
     expect(cleared.history.some((item: { objectiveId: number }) => item.objectiveId === quickGoal.id), "Cleared commitment remains in history").toBe(true);
     expect(cleared.checkpoints.find((item: { objectiveId: number }) => item.objectiveId === quickGoal.id)?.status, "Clearing cancels the pending checkpoint").toBe(CheckpointStatus.Cancelled);
 
-    const editorCredential = await settings.issueAssistantToken("Objective editor", "企業", ["修改既有正式目標"]);
+    const editorCredential = await settings.issueAssistantToken("Objective editor", "企業", ["修改既有正式目標", "新增目標標籤"]);
     const objectiveEditor = new RemoteMCPClient(endpoint, editorCredential);
     try {
         await objectiveEditor.connect();
@@ -299,7 +300,15 @@ test("Owner publishes an outcome, records progress and grants and revokes remote
         const historical = await objectiveEditor.call("compass_plan_version", { versionId: priorVersion.id });
         expect(historical.goals.find((item: { id: number }) => item.id === goal.id), "Previous publication remains immutable").toEqual(goal);
 
+        const label = await objectiveEditor.call("compass_create_label", { name: "Customer research", color: "#336699" });
+        const labeled = await objectiveEditor.call("compass_objectives");
+        expect(labeled.labels, "The new label joins the space's existing labels").toEqual([...updated.labels, label]);
+        await objectiveEditor.call("compass_update_objective", { objectiveId: goal.id, expectedRevision: labeled.revision, changes: { labelIds: [...goal.labelIds, label.id] } });
+        const crossSpace = await request.post("/api/v1/spaces/" + personalId + "/labels", { headers: { Authorization: "Bearer " + editorCredential }, data: { name: "Wrong space", color: "#336699" } });
+        expect(crossSpace.status(), "Label permission is space-scoped").toBe(401);
+
         await planning.open();
+        await planning.verifyDailyGoalLabel(changes.title, "Customer research");
         const ownerDescription = changes.description + "\nOwner's draft note";
         await planning.editDailyDescription(changes.title, ownerDescription);
 

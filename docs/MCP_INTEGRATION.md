@@ -35,6 +35,7 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | --- | --- |
 | 理解規劃與父子關係 | compass_objectives、compass_plan_version |
 | 修改既有正式目標（明確寫入授權） | compass_update_objective |
+| 新增目標標籤（明確寫入授權） | compass_create_label |
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |
 | 設定或調整下一次檢查時刻（明確寫入授權） | compass_schedule_checkpoint |
 | 安排每日 P 時間表（明確寫入授權） | compass_update_time_plan |
@@ -111,6 +112,12 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 需另選「修改既有正式目標」與「正式規劃與目標」。`compass_update_objective` 接受 objectiveId、expectedRevision（最近一次 compass_objectives 的 revision）及 changes。changes 可指定 title、description、dimensionId、parentId、labelIds、scale、period、deadline、deadlineAt、deadlineKind、position、schedule、targets、customFields。未指定欄位保留；私人自訂欄位另需對應權限。追加外部連結應先保留原描述，再傳入新描述。
 
 沿用正式規劃驗證與版本交易，保留目標 ID、既有正式版本及執行紀錄。父目標標題等衍生快照資訊可同步更新。若已有擁有者草稿或 revision 不符，回傳 HTTP 409，不擅自發行草稿。本工具不新增或移除目標。
+
+## 新增目標標籤
+
+標籤（Label）是目標的多選分類，定義見 [GOAL_PLANNING.md](GOAL_PLANNING.md#期限與標籤管理)。需另選「新增目標標籤」與「正式規劃與目標」。
+
+助理先以 `compass_objectives` 讀取空間現有的 labels，優先沿用意義相同且未封存的標籤；需要新分類時呼叫 `compass_create_label`，傳入 name、color（#RRGGBB）及選填的 position，省略 position 時排在最後。回傳的標籤 ID 可放入 `compass_update_objective` 的 labelIds，套用到目標。標籤的重新命名、改色與封存由擁有者在空間設定管理。
 
 ## 執行紀錄寫入
 

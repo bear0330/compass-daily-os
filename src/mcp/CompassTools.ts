@@ -1,6 +1,6 @@
 import { executionInputSchema, executionUpdateSchema } from "../shared/ExecutionContracts.ts";
 import { personalPDCAUpdateSchema } from "../shared/PersonalDailyContracts.ts";
-import { goalUpdateSchema } from "../shared/PlanningContracts.ts";
+import { goalUpdateSchema, labelInputSchema } from "../shared/PlanningContracts.ts";
 import { timePlanUpdateSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
 import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -25,6 +25,7 @@ export class CompassTools {
         this.registerPersonalTools(server);
         this.register(server, "compass_objectives", "Read current published goals, labels, dates, parent links and version IDs.", empty, "objectives");
         this.registerGoalUpdater(server);
+        this.registerLabelCreator(server);
         this.register(server, "compass_plan_version", "Read an immutable published planning collection version.", z.object({ versionId: id }), "plan-versions/:versionId");
 
         this.register(server, "compass_daily_focus", "Read a date's core goal, time budget, check-ins and next check time.", dateInput, "daily-focus/:date");
@@ -107,6 +108,18 @@ export class CompassTools {
             inputSchema: goalUpdateSchema.extend({ objectiveId: CompassTools.id, spaceId: CompassTools.id.optional() }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
         }, ({ objectiveId, spaceId, ...input }) => this.invoke(() => this.client.updateGoal(objectiveId, input, spaceId)));
+    }
+
+    private registerLabelCreator(server: McpServer) {
+        if (!this.client.canAccess("labels", "POST")) {
+            return;
+        }
+
+        server.registerTool("compass_create_label", {
+            description: "Create a goal label in an authorized space. Read compass_objectives first and reuse an existing label that already has the same meaning; an archived label is not reusable. Supply a name and a #RRGGBB color; omit position to place the label last. Returns the new label ID, which compass_update_objective accepts in labelIds. Does not attach the label to any goal and cannot rename or archive labels. Specify spaceId when multiple spaces are granted.",
+            inputSchema: labelInputSchema.extend({ spaceId: CompassTools.id.optional() }),
+            annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
+        }, ({ spaceId, ...input }) => this.invoke(() => this.client.createLabel(input, spaceId)));
     }
 
     private registerCheckpointScheduler(server: McpServer) {

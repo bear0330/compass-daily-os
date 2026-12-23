@@ -6,7 +6,7 @@ import { CustomFieldValidation } from "../domain/CustomFieldValidation.ts";
 import { StructuredValue } from "../shared/StructuredValue.ts";
 import type { FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import { CompassDimensionRepository } from "./CompassDimensionRepository.ts";
-import { goalSchema, type Goal, type GoalSnapshot, type DraftInput, type Dimension, type Label, type Space, type PlanVersion, type VersionSnapshot } from "../shared/PlanningContracts.ts";
+import { goalSchema, type Goal, type GoalSnapshot, type DraftInput, type Dimension, type Label, type LabelInput, type Space, type PlanVersion, type VersionSnapshot } from "../shared/PlanningContracts.ts";
 
 export class SQLitePlanningRepository implements PlanningRepository {
     private readonly customFields: CustomFieldRepository;
@@ -111,13 +111,13 @@ export class SQLitePlanningRepository implements PlanningRepository {
         this.archiveMetadata("dimension", spaceId, id);
     }
 
-    createLabel(spaceId: number, value: { name: string; color: string; position?: number }) {
+    createLabel(spaceId: number, value: LabelInput) {
         this.requireSpace(spaceId);
         const id = this.sql.exec<{ id: number }>("INSERT INTO label(space_id,name,color,position) VALUES (?,?,?,COALESCE(?,(SELECT COALESCE(MAX(position),0)+1 FROM label WHERE space_id=?))) RETURNING id", spaceId, value.name, value.color, value.position ?? null, spaceId).one().id;
         return this.readLabels(spaceId).find(item => item.id === id)!;
     }
 
-    updateLabel(spaceId: number, id: number, value: { name: string; color: string; position?: number }) {
+    updateLabel(spaceId: number, id: number, value: LabelInput) {
         this.sql.exec("UPDATE label SET name=?,color=?,position=COALESCE(?,position) WHERE id=? AND space_id=? AND archived=0 RETURNING id", value.name, value.color, value.position ?? null, id, spaceId).one();
         return this.readLabels(spaceId).find(item => item.id === id)!;
     }

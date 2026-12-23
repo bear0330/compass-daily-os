@@ -28,6 +28,7 @@ export const spaceInputSchema = z.object({ name: nameSchema, sourceDimensionId: 
 export const dimensionInputSchema = z.object({ name: nameSchema, position: z.number().int().nonnegative().optional() });
 export const labelInputSchema = z.object({ name: nameSchema, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), position: z.number().int().nonnegative().optional() });
 
+export type LabelInput = z.infer<typeof labelInputSchema>;
 export type Space = { id: number; name: string; sourceDimensionId: number | null };
 export type Dimension = { id: number; name: string; archived?: boolean; position?: number };
 export type Label = Dimension & { color: string };

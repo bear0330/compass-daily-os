@@ -1,6 +1,6 @@
 import type { ExecutionInput, ExecutionUpdate } from "../shared/ExecutionContracts.ts";
 import type { PersonalPDCAUpdate } from "../shared/PersonalDailyContracts.ts";
-import type { GoalUpdate } from "../shared/PlanningContracts.ts";
+import type { GoalUpdate, LabelInput } from "../shared/PlanningContracts.ts";
 import type { TimePlanUpdate, PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
@@ -57,6 +57,10 @@ export class CompassAPIClient {
         return this.send(this.request("objectives/" + objectiveId, {}, "PUT", input, spaceId));
     }
 
+    createLabel(input: LabelInput, spaceId?: number) {
+        return this.send(this.request("labels", {}, "POST", input, spaceId));
+    }
+
     scheduleCheckpoint(date: string, input: CheckpointScheduleInput, spaceId?: number) {
         return this.send(this.request("daily-focus/" + date + "/checkpoint", {}, "PUT", input, spaceId));
     }
@@ -86,7 +90,7 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}, method: "GET" | "PUT" | "POST" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate | ExecutionInput | ExecutionUpdate, spaceId?: number) {
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" | "POST" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate | LabelInput | ExecutionInput | ExecutionUpdate, spaceId?: number) {
         const selected = spaceId ?? (this.identity.grants.length === 1 ? this.identity.grants[0].spaceId : undefined);
         if (selected === undefined) {
             throw new Error("Specify spaceId for a multi-space credential");

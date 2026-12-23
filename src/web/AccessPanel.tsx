@@ -96,7 +96,7 @@ export function AccessPanel({ client, spaces }: { client: HTTPClient; spaces: Sp
                 {spaces.map(space => <PermissionGroup key={space.id} name={space.name} options={spaceOptions} value={spaceScopes[space.id] ?? []}
                     onChange={value => setSpaceScopes(previous => ({ ...previous, [space.id]: value }))}/>)}
                 <PermissionGroup name="個人共用權限" options={personalOptions} value={personalScopes} onChange={setPersonalScopes}/>
-                <p className="muted">預設不授權。統一時間表及每日 PDCA 寫入各需對應讀取權限；空間內寫入仍需該空間的對應權限。「調整下一次檢查時刻」與「安排每日 P 時間表」是獨立寫入授權，皆需要每日核心安排權限。「修改既有正式目標」另需正式規劃權限。「新增及修改執行記錄」需要執行記錄讀取權限。週期回顧需正式規劃與執行記錄，自訂欄位需正式規劃。</p>
+                <p className="muted">預設不授權。統一時間表及每日 PDCA 寫入各需對應讀取權限；空間內寫入仍需該空間的對應權限。「調整下一次檢查時刻」與「安排每日 P 時間表」是獨立寫入授權，皆需要每日核心安排權限。「修改既有正式目標」與「新增目標標籤」皆需要正式規劃權限。「新增及修改執行記錄」需要執行記錄讀取權限。週期回顧需正式規劃與執行記錄，自訂欄位需正式規劃。</p>
             </fieldset>
             <label className="check-field"><input type="checkbox" checked={unlimited} onChange={event => setUnlimited(event.target.checked)}/>永久有效（直到撤銷）</label>
             <label className="field">有效天數（1–90）<input type="number" min={1} max={90} disabled={unlimited} value={validDays} onChange={event => setValidDays(Number(event.target.value))}/></label>

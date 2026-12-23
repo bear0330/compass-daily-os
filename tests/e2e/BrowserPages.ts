@@ -723,9 +723,16 @@ export class PlanningPage {
         await expect(this.page.locator(".goal-card").filter({ hasText: title })).toBeVisible();
     }
 
+    private goalCard(title: string) {
+        return this.page.locator(".goal-card").filter({ has: this.page.getByRole("heading", { name: title, exact: true }) });
+    }
+
+    private async showDailyGoals() {
+        await this.page.getByRole("button", { name: "日", exact: true }).click();
+    }
+
     private async openEditor(title: string) {
-        const card = this.page.locator(".goal-card").filter({ has: this.page.getByRole("heading", { name: title, exact: true }) });
-        const edit = card.getByRole("button", { name: "編輯", exact: true });
+        const edit = this.goalCard(title).getByRole("button", { name: "編輯", exact: true });
 
         await expect(edit.locator("svg"), "Edit uses a pencil icon").toBeVisible();
         await edit.click();
@@ -759,8 +766,13 @@ export class PlanningPage {
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
+    async verifyDailyGoalLabel(title: string, label: string) {
+        await this.showDailyGoals();
+        await expect(this.goalCard(title).getByText(label, { exact: true }), "Owner sees the label on the goal").toBeVisible();
+    }
+
     async editDailyDescription(title: string, description: string) {
-        await this.page.getByRole("button", { name: "日", exact: true }).click();
+        await this.showDailyGoals();
         const dialog = await this.openEditor(title);
         await dialog.locator("#goal-description").fill(description);
         await dialog.getByRole("button", { name: "確認修改", exact: true }).click();

@@ -11,6 +11,7 @@ export enum AccessScope {
     PlanTime = 8,
     UpdateGoal = 9,
     WriteExecution = 10,
+    CreateLabel = 11,
 }
 
 export class AccessScopeRequirements {
@@ -21,6 +22,7 @@ export class AccessScopeRequirements {
         [AccessScope.PlanTime]: [AccessScope.Focus],
         [AccessScope.UpdateGoal]: [AccessScope.Planning],
         [AccessScope.WriteExecution]: [AccessScope.Execution],
+        [AccessScope.CreateLabel]: [AccessScope.Planning],
     };
 
     static allows(scope: AccessScope, granted: AccessScope[]) {
@@ -43,6 +45,7 @@ export const accessScopeLabels = {
     [AccessScope.PlanTime]: "安排每日 P 時間表",
     [AccessScope.UpdateGoal]: "修改既有正式目標",
     [AccessScope.WriteExecution]: "新增及修改執行記錄",
+    [AccessScope.CreateLabel]: "新增目標標籤",
 };
 
 export enum PersonalScope {
