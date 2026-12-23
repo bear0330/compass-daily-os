@@ -40,7 +40,9 @@ flowchart LR
 
 | 驗證層次 | 程式入口與責任 |
 | --- | --- |
-| Core Flow E2E | [CoreFlow.spec.ts](../tests/e2e/CoreFlow.spec.ts)：主要使用情境、真實登入、操作、重新讀取及 MCP |
+| Core Flow E2E | [CoreFlow.spec.ts](../tests/e2e/CoreFlow.spec.ts)：最精簡的主要流程，從登入、規劃、執行到助理讀取與登出；每次修改都執行 |
+| 使用情境 E2E | [DailyWorkspace.spec.ts](../tests/e2e/DailyWorkspace.spec.ts)、[GoalPlanning.spec.ts](../tests/e2e/GoalPlanning.spec.ts)、[AssistantAccess.spec.ts](../tests/e2e/AssistantAccess.spec.ts)、[AssistantWork.spec.ts](../tests/e2e/AssistantWork.spec.ts)：依領域分組，每個情境自行準備資料，可單獨執行 |
+| 情境基底 | [WorkspaceScenario.ts](../tests/e2e/WorkspaceScenario.ts)：已登入的資料存取、工作資料準備、助理連線及專屬工作日；[Owner.setup.ts](../tests/e2e/Owner.setup.ts) 執行一次帳號初始化並提供登入狀態 |
 | 共用瀏覽器操作 | [BrowserPages.ts](../tests/e2e/BrowserPages.ts)：頁面操作、定位與等待 |
 | MCP 整合 | [RemoteMCPClient.ts](../tests/e2e/RemoteMCPClient.ts)：真實工具呼叫 |
 | 資料庫測試輔助 | [LocalWorkspaceFixture.ts](../tests/e2e/LocalWorkspaceFixture.ts)：隔離測試資料庫的特殊資料情境 |
@@ -56,12 +58,17 @@ flowchart LR
 | 命令 | 用途 |
 | --- | --- |
 | `npm test` | Node 單元及資料遷移等測試 |
-| `npm run test:e2e` | 核心瀏覽器及 MCP 情境 |
+| `npm run test:e2e` | 全部瀏覽器及 MCP 情境 |
+| `npm run test:e2e -- CoreFlow` | 單獨執行核心流程，檔名可換成其他情境 |
 | `npm run test:all` | 上述兩組完整測試 |
 | `npm run build` | Worker 與前端正式建置 |
 | `npm run typecheck` | TypeScript 靜態型別檢查 |
 
-[RunBrowserTests.mjs](../tests/RunBrowserTests.mjs) 建立短期 .dev.vars.test 並於結束清理；[playwright.config.ts](../playwright.config.ts) 在 localhost:8788 啟動獨立 test mode Worker；[vite.config.ts](../vite.config.ts) 設定 persistState: false，讓該次執行使用隔離、可在測試期間保存資料的 SQLite Durable Object，執行間不沿用既有本地或正式資料。JUnit XML（測試結果報告）由 Playwright 產生於 test-results/junit.xml。
+[RunBrowserTests.mjs](../tests/RunBrowserTests.mjs) 建立短期 .dev.vars.test 並於結束清理；[playwright.config.ts](../playwright.config.ts) 在 localhost:8788 啟動獨立 test mode Worker；[vite.config.ts](../vite.config.ts) 設定 persistState: false，讓該次執行使用隔離、可在測試期間保存資料的 SQLite Durable Object，執行間不沿用既有本地或正式資料。
+
+所有情境共用同一個伺服器與資料庫，並各自使用不同的工作日，因此每日資料互不影響。新增情境時由 WorkspaceScenario 準備資料，為目標及行動使用該情境專屬的名稱，並以查找特定資料的方式驗證結果；需要目前或未來日期時設定 Workday 選項。
+
+JUnit XML（測試結果報告）由 Playwright 產生於 test-results/junit.xml。
 
 使用情境依 [產品規格](PRODUCT.md) 及各責任文件；跨空間整合驗收見 [PERSON_CENTERED_WORKSPACE.md](PERSON_CENTERED_WORKSPACE.md)。正式安全確認由部署流程維護。
 

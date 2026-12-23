@@ -1,0 +1,92 @@
+import { PlanningCalendar } from "../../src/domain/PlanningCalendar.ts";
+import { ContinuationKind } from "../../src/shared/ActionContracts.ts";
+import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
+import { test, expect } from "./WorkspaceScenario.ts";
+import { DailyPage, PlanningPage, ReviewPage, SettingsPage, SpaceSwitcherPage } from "./BrowserPages.ts";
+
+test.beforeEach(async ({ page, scenario }) => {
+    await scenario.open();
+    await new SpaceSwitcherPage(page).select("企業");
+});
+
+test("Owner drafts a goal, publishes it and works on it from the compass", async ({ page, scenario }) => {
+    const daily = new DailyPage(page);
+    const planning = new PlanningPage(page);
+    const title = "Prepare onboarding guide";
+    const findGoal = (plan: { goals: { title: string }[] }) => plan.goals.find(goal => goal.title === title);
+
+    await planning.open();
+    await planning.createGoal(title);
+    await expect(page.getByText("草稿已儲存", { exact: true })).toBeVisible();
+    await page.reload();
+    await new SpaceSwitcherPage(page).select("企業");
+    await planning.open();
+    await expect(page.locator(".goal-card").filter({ hasText: title }), "Automatically saved draft survives reload").toBeVisible();
+
+    expect(findGoal(await scenario.read(scenario.businessPath("objectives"))), "A draft stays out of the published plan").toBeUndefined();
+    const draft = findGoal(await scenario.read(scenario.businessPath("planning-draft")));
+    expect(draft, "Optional assessment is persisted without requiring answers").toMatchObject({ customFields: [{ definition: { name: "工作必要性評估" }, values: [] }] });
+
+    await planning.publish();
+    await planning.verifyEditorDialog(title);
+    await planning.returnToday();
+    await daily.verifySearchableCompassReference(title);
+    await planning.open();
+    await planning.verifyGoalExecutionHistory(title);
+    await planning.returnToday();
+    await daily.verifySearchableGoalPicker(title);
+});
+
+test("Owner labels an action, records its details and continues it on the next day", async ({ page, scenario }) => {
+    const daily = new DailyPage(page);
+    const settings = new SettingsPage(page);
+    const firstCell = page.locator(".compass-cell").first();
+    await scenario.write("POST", scenario.businessPath("dimensions"), { name: "Field research" });
+
+    const title = "Prepare meeting notes";
+    await daily.addAction(title, "Ask about the project timeline", "Operational");
+    await daily.verifyActionLabel(title, "Operational");
+    await daily.verifyCompactExecution(title, "Ask about the project timeline");
+    await daily.relabelAction(title, "Operational", "Strategy");
+    await daily.verifySearchableExistingRecord(title);
+
+    await settings.replaceCompassDimension(1, "Field research");
+    await expect(firstCell.getByText("Field research", { exact: true })).toBeVisible();
+    await expect(page.getByText("其他面向 · 網站及系統", { exact: true }), "Unselected dimensions retain daily history").toBeVisible();
+    await settings.replaceCompassDimension(1, "網站及系統");
+    await expect(firstCell.getByText(title, { exact: true }), "Reselecting a dimension restores its original action references").toBeVisible();
+
+    const { labels } = await scenario.read(scenario.businessPath("objectives"));
+    const strategy = labels.find((label: { name: string }) => label.name === "Strategy");
+    const action = (await scenario.readBusinessRecords()).find((record: { title: string }) => record.title === title);
+    expect(action, "Note edits, completion and relabeling keep one action with its latest label").toMatchObject({ labelIds: [strategy.id] });
+
+    const date = PlanningCalendar.addDays(scenario.date, 1);
+    const [continued] = await scenario.write("POST", scenario.businessPath("action-continuations"), { date, sourceDate: scenario.date, choices: [{ kind: ContinuationKind.Action, sourceId: action.id }] });
+    expect(continued, "An unfinished action keeps its label on the next day").toMatchObject({ date, title, labelIds: [strategy.id] });
+});
+
+test("Owner switches the core to a labeled daily goal, clears it and reviews the week", async ({ page, scenario }) => {
+    const daily = new DailyPage(page);
+    const title = "Review tomorrow's priorities";
+    await scenario.startFocusedWork("Draft quarterly report", "Report outline completed");
+
+    await daily.createLabeledDailyGoal(title, "Operational");
+    const published = await scenario.read(scenario.businessPath("objectives"));
+    const goal = published.goals.find((item: { title: string }) => item.title === title);
+    const operational = published.labels.find((label: { name: string }) => label.name === "Operational");
+    expect(goal, "Quick goal is published with the selected label").toMatchObject({ labelIds: [operational.id] });
+
+    await daily.selectAndClearCore(title);
+    const cleared = await scenario.read(scenario.businessPath("daily-focus/" + scenario.date));
+    expect(cleared.focus, "Clearing the core persists an empty current focus").toBeNull();
+    expect(cleared.checkIns[0].outcome, "Previous check-ins survive clearing the focus").toBe("Report outline completed");
+    expect(cleared.history.some((item: { objectiveId: number }) => item.objectiveId === goal.id), "Cleared commitment remains in history").toBe(true);
+    expect(cleared.checkpoints.find((item: { objectiveId: number }) => item.objectiveId === goal.id)?.status, "Clearing cancels the pending checkpoint").toBe(CheckpointStatus.Cancelled);
+
+    await new ReviewPage(page).verifySharedAndSpaceReviews(new SpaceSwitcherPage(page), title);
+});
+
+test("Owner's weekly habit counts each exercise once", async ({ page, scenario }) => {
+    await new DailyPage(page).verifyWeeklyDirectActions(scenario.personalId);
+});

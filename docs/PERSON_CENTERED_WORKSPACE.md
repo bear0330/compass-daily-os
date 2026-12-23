@@ -4,7 +4,7 @@ Compass Daily OS 以個人日期整合每日安排，並以空間管理各領域
 
 ## 使用情境與驗收
 
-測試流程及執行方式見 [DEVELOPMENT.md](DEVELOPMENT.md)，情境實作見 [CoreFlow.spec.ts](../tests/e2e/CoreFlow.spec.ts) 及 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
+測試流程及執行方式見 [DEVELOPMENT.md](DEVELOPMENT.md)，情境實作見 [DailyWorkspace.spec.ts](../tests/e2e/DailyWorkspace.spec.ts)、[AssistantWork.spec.ts](../tests/e2e/AssistantWork.spec.ts) 及 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
 
 | 情境 | 預期 |
 | --- | --- |

@@ -5,16 +5,36 @@ import { Aggregate, Comparison, Completion, EvaluationPeriod } from "../../src/s
 import { Scale } from "../../src/shared/PlanningContracts.ts";
 
 export class LoginPage {
+    static readonly sessionPath = ".auth/owner.json";
+    private static readonly email = "owner@example.test";
+    private static readonly password = "local-test-password-123";
+    private static readonly setupToken = "local-test-initialization-token";
+
     constructor(private readonly page: Page) {}
 
-    async initializeOwner(email: string, password: string, token: string) {
-        await this.page.goto("/");
-        await this.page.getByRole("button", { name: "首次使用？初始化帳號" }).click();
-        await this.page.locator("#email").fill(email);
-        await this.page.locator("#password").fill(password);
-        await this.page.locator("#setup-token").fill(token);
+    private async submitCredentials() {
+        await this.page.locator("#email").fill(LoginPage.email);
+        await this.page.locator("#password").fill(LoginPage.password);
         await this.page.locator("#sign-in").click();
         await expect(this.page.getByRole("heading", { name: "今日工作台" })).toBeVisible();
+    }
+
+    async initializeOwner() {
+        await this.page.goto("/");
+        await this.page.getByRole("button", { name: "首次使用？初始化帳號" }).click();
+        await this.page.locator("#setup-token").fill(LoginPage.setupToken);
+        await this.submitCredentials();
+    }
+
+    async signIn() {
+        await this.page.goto("/");
+        await this.submitCredentials();
+    }
+
+    async signOut() {
+        await new SettingsPage(this.page).open("帳號");
+        await this.page.getByRole("button", { name: "登出", exact: true }).click();
+        await expect(this.page.locator("#sign-in")).toBeVisible();
     }
 }
 
@@ -815,11 +835,11 @@ export class PlanningPage {
 export class FocusPage {
     constructor(private readonly page: Page) {}
 
-    async commit(outcome: string) {
+    async commit(goalTitle: string, outcome: string) {
         await this.page.getByRole("button", { name: "☆ 選擇核心目標" }).click();
         const dialog = this.page.getByRole("dialog");
-        await dialog.getByRole("combobox", { name: "正式目標", exact: true }).fill("Publish service");
-        await dialog.getByRole("option", { name: "企業 · Publish service introduction", exact: true }).click();
+        await dialog.getByRole("combobox", { name: "正式目標", exact: true }).fill(goalTitle.slice(0, 15));
+        await dialog.getByRole("option", { name: "企業 · " + goalTitle, exact: true }).click();
         await this.page.getByRole("button", { name: "設為核心目標", exact: true }).click();
 
         await this.page.getByRole("button", { name: "調整今日安排" }).click();
@@ -1055,11 +1075,11 @@ export class TimePlanPage {
 export class ReviewPage {
     constructor(private readonly page: Page) {}
 
-    async verifySharedAndSpaceReviews(switcher: SpaceSwitcherPage) {
+    async verifySharedAndSpaceReviews(switcher: SpaceSwitcherPage, goalTitle: string) {
         await this.page.getByRole("button", { name: "週期回顧", exact: true }).click();
         await expect(this.page.getByRole("heading", { name: "個人整體回顧" })).toBeVisible();
         await expect(this.page.getByRole("group", { name: "管理空間" })).toHaveCount(0);
-        await expect(this.page.getByText("企業 · Review revised priorities", { exact: true })).toBeVisible();
+        await expect(this.page.getByText("企業 · " + goalTitle, { exact: true })).toBeVisible();
 
         await this.page.locator("#review-reflection").fill("Whole-person weekly review");
         await this.page.getByRole("button", { name: "儲存回顧" }).click();
