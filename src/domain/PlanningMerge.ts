@@ -20,6 +20,7 @@ export class PlanningMerge {
             id: goal => goal.id,
             merge: (versions, localGoal, latestGoal) => this.mergeGoal(versions, localGoal, latestGoal),
         });
+
         const keys = new Set([...Object.keys(latest.collectionFields), ...Object.keys(local.collectionFields)]);
         const collectionFields = Object.fromEntries([...keys].map(key => {
             const read = (content: PlanContent) => content.collectionFields[key] ?? [];

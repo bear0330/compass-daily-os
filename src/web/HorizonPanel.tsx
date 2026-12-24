@@ -123,6 +123,7 @@ function HorizonEditor({ client, spaceId, date, horizon, onSaved, onClose }: {
                 readLatest: async () => HorizonDraft.of(await client.readHorizon(spaceId)),
                 merge: (known, local, latest) => HorizonDraft.merge(known, local, latest),
             });
+
             if ("draft" in result) {
                 setDraft(result.draft);
                 setCombined(result.combined);

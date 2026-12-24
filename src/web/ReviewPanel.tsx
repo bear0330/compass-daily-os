@@ -32,6 +32,7 @@ class PrivateExport {
 
 function startDraft(note: ReviewNote | null): Draft<ReviewText> {
     const text = ReviewDraft.of(note);
+
     return { base: text, value: text };
 }
 
