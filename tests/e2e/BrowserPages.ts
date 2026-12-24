@@ -94,7 +94,7 @@ export class SpaceSwitcherPage {
 export class DailyPage {
     constructor(private readonly page: Page) {}
 
-    private async waitForDailySave() {
+    async waitForDailySave() {
         await expect(this.page.getByRole("status", { name: "正在儲存" })).toBeHidden();
     }
 
@@ -189,33 +189,31 @@ export class DailyPage {
         await expect(date).toHaveValue(originalDate);
     }
 
-    async verifyConcurrentDailyChange(origin: string) {
-        const date = this.page.locator("#entry-date");
-        const original = await date.inputValue();
-        await date.fill("2023-02-01");
-        await expect(date).toHaveValue("2023-02-01");
-        const field = this.page.locator("#pdca-3");
-        await expect(field).toHaveValue("");
+    /** A thought written directly in a compass cell. */
+    reflection(position: number) {
+        return this.page.locator(".compass-cell").nth(position).locator("textarea");
+    }
 
-        const path = "/api/v1/personal/daily-entries/2023-02-01";
-        const remote = await (await this.page.request.get(path)).json();
-        const response = await this.page.request.put(path, { headers: { Origin: origin }, data: {
-            expectedRevision: remote.revision, value: { ...remote.value, moodNote: "另一處的記錄" }, resolveMigration: false,
-        } });
-        expect(response.ok(), "Another client saves its update").toBe(true);
-        await field.fill("本分頁的想法");
-        await expect(this.page.getByText(/資料已在其他地方更新/), "A conflicting update is reported").toBeVisible();
-        await this.page.reload();
-        await date.fill("2023-02-01");
-        await expect(date).toHaveValue("2023-02-01");
-        await expect(field, "The local text survives a conflict and reload").toHaveValue("本分頁的想法");
-        expect((await (await this.page.request.get(path)).json()).value.moodNote, "The other client's update is preserved").toBe("另一處的記錄");
-        await expect(this.page.getByRole("button", { name: "重新讀取最新紀錄" })).toBeVisible();
-        this.page.once("dialog", dialog => dialog.accept());
-        await this.page.getByRole("button", { name: "重新讀取最新紀錄" }).click();
-        await expect(field, "The latest saved version can be loaded after copying local text").toHaveValue("");
-        await date.fill(original);
-        await expect(date).toHaveValue(original);
+    /** The server stores the next save, but the browser never receives the answer. */
+    async loseNextSaveResponse() {
+        let lost: () => void = () => {};
+        const finished = new Promise<void>(resolve => { lost = resolve; });
+        await this.page.route("**/api/v1/personal/daily-entries/*", async route => {
+            if (route.request().method() !== "PUT") {
+                await route.continue();
+                return;
+            }
+
+            await route.fetch();
+            await route.abort();
+            lost();
+        });
+
+        return async () => {
+            await finished;
+            await expect(this.page.getByText(/儲存未完成/)).toBeVisible();
+            await this.page.unrouteAll();
+        };
     }
 
     async record(journal: string, success: string) {

@@ -58,6 +58,8 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .workday-navigation .action-icon-button { min-height: 44px; min-width: 36px; flex: none; }
 .daily-saving { position: fixed; bottom: 20px; left: 50%; z-index: 20; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--paper) 85%, transparent); box-shadow: 0 4px 16px #0002; pointer-events: none; }
 .daily-saving-spinner { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: currentColor; border-radius: 50%; animation: daily-saving-spin .8s linear infinite; }
+.daily-save-failed { max-width: calc(100vw - 24px); border-color: var(--error); border-radius: 14px; background: var(--paper); pointer-events: auto; }
+.daily-save-failed button { flex: none; }
 @keyframes daily-saving-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .daily-saving-spinner { animation: none; } }
 .login { max-width: 470px; margin: 10vh auto 0; padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }

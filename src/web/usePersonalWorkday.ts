@@ -2,11 +2,58 @@ import { useEffect, useState } from "react";
 import type { Compass } from "../shared/Contracts.ts";
 import type { Space } from "../shared/PlanningContracts.ts";
 import type { PersonalDailyField, PersonalDailyState, PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
+import { DailyDraftMerge, type CombinedField } from "../domain/DailyDraftMerge.ts";
 import { SpaceDailyFields } from "../domain/SpaceDailyFields.ts";
 import { HTTPClient, HTTPError } from "./HTTPClient.ts";
 
 type SpaceDraft = { expected: SpaceDailyValue; value: SpaceDailyValue };
-type Workday = { state: PersonalDailyState; value: PersonalDailyValue; spaces: Map<number, SpaceDraft>; resolved: boolean };
+type SavedDay = { state: PersonalDailyState; spaces: Map<number, SpaceDailyValue> };
+type Submission = { value: PersonalDailyValue; spaces: Map<number, SpaceDailyValue> };
+type Workday = {
+    state: PersonalDailyState; value: PersonalDailyValue; spaces: Map<number, SpaceDraft>; resolved: boolean;
+    /** The last submission whose outcome is unknown, such as after a lost connection. */
+    attempted?: Submission;
+    /** Fields that currently hold two versions for the owner to tidy up. */
+    combined: CombinedField[];
+};
+
+class WorkdayDraft {
+    static async readLatest(client: HTTPClient, date: string, spaces: Space[]): Promise<SavedDay> {
+        const [state, entries] = await Promise.all([client.readPersonalDaily(date), Promise.all(spaces.map(async space =>
+            [space.id, SpaceDailyFields.normalize(await client.readDaily(space.id, date))] as const))]);
+        return { state, spaces: new Map(entries) };
+    }
+
+    static open({ state, spaces }: SavedDay): Workday {
+        return { state, value: state.value, spaces: new Map([...spaces].map(([id, value]) => [id, { expected: value, value }])), resolved: false, combined: [] };
+    }
+
+    /** Moves unsaved changes onto the latest saved day, so they can be saved next. */
+    static rebase(draft: Workday, latest: SavedDay): Workday {
+        const merge = new DailyDraftMerge();
+        const value = merge.personal({ base: draft.state.value, attempted: draft.attempted?.value }, draft.value, latest.state.value);
+        const spaces = new Map([...latest.spaces].map(([id, saved]) => {
+            const local = draft.spaces.get(id);
+            const merged = local ? merge.space(id, { base: local.expected, attempted: draft.attempted?.spaces.get(id) }, local.value, saved) : saved;
+            return [id, { expected: saved, value: merged }];
+        }));
+
+        return { state: latest.state, value, spaces, resolved: draft.resolved && latest.state.conflictFields.length > 0, combined: [...draft.combined, ...merge.combined] };
+    }
+
+    static submission(draft: Workday): Submission {
+        return { value: draft.value, spaces: new Map([...draft.spaces].map(([id, { value }]) => [id, value])) };
+    }
+
+    static serialize(draft: Workday) {
+        return JSON.stringify({ ...draft, spaces: [...draft.spaces], attempted: draft.attempted && { ...draft.attempted, spaces: [...draft.attempted.spaces] } });
+    }
+
+    static parse(stored: string): Workday {
+        const saved = JSON.parse(stored);
+        return { ...saved, spaces: new Map(saved.spaces), attempted: saved.attempted && { ...saved.attempted, spaces: new Map(saved.attempted.spaces) }, combined: saved.combined ?? [] };
+    }
+}
 
 export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Space[], settingsRevision: number) {
     const [day, setDay] = useState<Workday>();
@@ -17,7 +64,6 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
     const [compassError, setCompassError] = useState("");
     const [message, setMessage] = useState("");
     const [error, setError] = useState(false);
-    const [conflict, setConflict] = useState(false);
     const [storageError, setStorageError] = useState(false);
     const spaceIds = spaces.map(space => space.id).join(",");
 
@@ -27,10 +73,7 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
         setLoadError("");
         setMessage("");
 
-        Promise.all([client.readPersonalDaily(date), Promise.all(spaces.map(async space => {
-            const value = SpaceDailyFields.normalize(await client.readDaily(space.id, date));
-            return [space.id, { expected: value, value }] as const;
-        }))]).then(([state, entries]) => {
+        WorkdayDraft.readLatest(client, date, spaces).then(latest => {
             if (active) {
                 let stored: string | null = null;
                 try {
@@ -39,8 +82,7 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
                     setStorageError(true);
                 }
 
-                const saved = stored ? JSON.parse(stored) : undefined;
-                setDay(saved ? { ...saved, spaces: new Map(saved.spaces) } : { state, value: state.value, spaces: new Map(entries), resolved: false });
+                setDay(stored ? WorkdayDraft.rebase(WorkdayDraft.parse(stored), latest) : WorkdayDraft.open(latest));
             }
         }).catch(reason => {
             console.error("Personal day load failed", reason);
@@ -81,7 +123,7 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
         const key = "compass-workday-" + date;
         try {
             if (dirty) {
-                sessionStorage.setItem(key, JSON.stringify({ ...day, spaces: [...day.spaces] }));
+                sessionStorage.setItem(key, WorkdayDraft.serialize(day));
             } else {
                 sessionStorage.removeItem(key);
             }
@@ -147,31 +189,41 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
                 spaces: changedSpaces.map(([spaceId, draft]) => ({ spaceId, ...draft })),
             });
             setDay(previous => previous && previous.state.date === date ? {
-                state, value: previous.value, resolved: false,
+                combined: previous.combined, state, value: previous.value, resolved: false,
                 spaces: new Map([...previous.spaces].map(([id, draft]) => [id, { expected: day.spaces.get(id)?.value ?? draft.expected, value: draft.value }])),
             } : previous);
             setError(false);
-            setConflict(false);
             setMessage("今日紀錄已儲存");
         } catch (reason) {
+            if (reason instanceof HTTPError && reason.status === 409 && await rebase()) {
+                return;
+            }
+
             console.error("Personal day save failed", reason);
+            setDay(previous => previous && previous.state.date === date ? { ...previous, attempted: WorkdayDraft.submission(day) } : previous);
             setError(true);
-            const conflicting = reason instanceof HTTPError && reason.status === 409;
-            setConflict(conflicting);
-            setMessage(conflicting
-                ? "資料已在其他地方更新。輸入仍保留，請先複製內容，再重新確認最新紀錄。"
-                : "儲存未完成。輸入仍保留，請檢查網路連線後重試。");
+            setMessage("儲存未完成。輸入仍保留，請檢查網路連線後重試。");
         } finally {
             setBusy(false);
         }
     }
 
-    function reloadLatest() {
-        sessionStorage.removeItem("compass-workday-" + date);
-        setError(false);
-        setConflict(false);
-        setReload(value => value + 1);
+    /** Another device or assistant saved first: combine both, then the automatic save continues. */
+    async function rebase() {
+        try {
+            const latest = await WorkdayDraft.readLatest(client, date, spaces);
+            setDay(previous => previous && previous.state.date === date ? WorkdayDraft.rebase(previous, latest) : previous);
+            setError(false);
+            return true;
+        } catch (reason) {
+            console.error("Personal day refresh failed", reason);
+            return false;
+        }
     }
 
-    return { day, compasses, dirty, busy, loadError: loadError || compassError, message, error, conflict, storageError, update, updateSpace, resolve, save, reloadLatest, reload: () => setReload(value => value + 1) };
+    function dismissCombined() {
+        setDay(previous => previous && { ...previous, combined: [] });
+    }
+
+    return { day, compasses, dirty, busy, loadError: loadError || compassError, message, error, storageError, update, updateSpace, resolve, save, dismissCombined, reload: () => setReload(value => value + 1) };
 }

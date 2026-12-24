@@ -2,7 +2,7 @@ import { useState } from "react";
 import { phaseLabels } from "../shared/Contracts.ts";
 import type { PersonalDailyField, PersonalDailyState, PersonalDailyValue } from "../shared/PersonalDailyContracts.ts";
 
-const labels: Record<PersonalDailyField, string> = {
+export const personalFieldLabels: Record<PersonalDailyField, string> = {
     journal: "自由筆記", goal: "今日目標", weather: "天氣", mood: "心情", moodNote: "心情筆記", water: "飲水杯數", exercise: "運動",
     success: "成功日記", pdca: "PDCA",
 };
@@ -43,7 +43,7 @@ export function PersonalDailyReview({ state, value, onResolve }: {
         <h2>確認每日紀錄</h2>
         <p className="muted">同一天有不一致的欄位，請選擇要使用的內容，再於下方修改及儲存。</p>
         {fields.map(field => <fieldset key={field} className="migration-field">
-            <legend>{labels[field]}</legend>
+            <legend>{personalFieldLabels[field]}</legend>
             {state.sources.map(source => <label className="migration-choice" key={source.entryId}>
                 <input type="radio" name={"migration-" + field} checked={choices[field] === source.entryId} onChange={() => setChoices(previous => ({ ...previous, [field]: source.entryId }))}/>
                 <span><strong>{source.spaceName}</strong><span className="migration-value">{SourceValueFormat.display(source.value[field])}</span></span>
