@@ -78,7 +78,7 @@ test("Owner adds management spaces and reaches them on wide and narrow screens",
 test("Owner keeps writing in the compass while an assistant updates the same day", async ({ page, scenario }) => {
     const daily = new DailyPage(page);
     const switcher = new SpaceSwitcherPage(page);
-    const token = await new SettingsPage(page).issueMultiSpaceToken("PDCA assistant", [], ["每日 PDCA"], true, true);
+    const token = await new SettingsPage(page).issueMultiSpaceToken("Morning log assistant", [], ["每日 PDCA"], true, true);
     const assistant = await scenario.connectAssistant(token);
 
     await page.goto("/");
