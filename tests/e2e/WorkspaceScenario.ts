@@ -51,6 +51,14 @@ export class WorkspaceScenario {
         return this.read(this.businessPath("execution-records?from=" + this.date + "&to=" + this.date));
     }
 
+    /** Checks the server's copy, because the browser also shows text it has not saved yet. */
+    async expectSavedReflection(spaceId: number, content: string | RegExp) {
+        await expect.poll(async () => {
+            const day = await this.read("spaces/" + spaceId + "/daily-entries/" + this.date);
+            return day.reflections.map((item: { content: string }) => item.content);
+        }, { message: "The compass text reaches the server", timeout: 8000 }).toContainEqual(typeof content === "string" ? content : expect.stringMatching(content));
+    }
+
     async publishDailyGoal(title: string) {
         return this.write("POST", this.businessPath("daily-objectives"), { title, date: this.date, dimensionId: null, parentId: null });
     }

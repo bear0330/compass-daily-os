@@ -70,7 +70,7 @@ flowchart TD
 
 ## 個人每日資料與遷移
 
-[PersonalDailyRepository.ts](../src/infrastructure/PersonalDailyRepository.ts) 以日期讀取 personal_daily，儲存時檢查 expectedRevision，並在同一交易內保存共用內容與各空間筆記。衝突拒絕整批寫入。原始來源透過 personal_daily_source 保留；待整理欄位由擁有者明確選擇及儲存。個人與空間資料的授權語意見 [API_ACCESS.md](API_ACCESS.md)。
+[PersonalDailyRepository.ts](../src/infrastructure/PersonalDailyRepository.ts) 以日期讀取 personal_daily，儲存時檢查 expectedRevision，並在同一交易內保存共用內容與各空間筆記。版本不符時拒絕整批寫入，由工作台取得最新資料、合併後重新儲存（見 [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md#每日文字的合併)）。原始來源透過 personal_daily_source 保留；待整理欄位由擁有者明確選擇及儲存。個人與空間資料的授權語意見 [API_ACCESS.md](API_ACCESS.md)。
 
 資料升級由 [Workspace 建構入口](../src/index.ts) 依序執行，使用 schema_migration 與 SQLite 交易維持重啟安全。維護既有正式資料時，須保留下列不變量：
 

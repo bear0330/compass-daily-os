@@ -6,7 +6,9 @@ import { DailyEditor } from "./DailyEditor.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
 import { Notice } from "./Fields.tsx";
 import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
-import { PersonalDailyReview } from "./PersonalDailyReview.tsx";
+import { phaseLabels, type Compass } from "../shared/Contracts.ts";
+import type { CombinedField } from "../domain/DailyDraftMerge.ts";
+import { PersonalDailyReview, personalFieldLabels } from "./PersonalDailyReview.tsx";
 import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { LocalClock } from "./LocalClock.ts";
@@ -37,13 +39,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                 <button type="button" disabled={busy} onClick={() => onChangeDate(LocalClock.today())}>回到今日</button>
             </div>
         </div>
-        {workday.message && workday.error && <Notice error>{workday.message}</Notice>}
-        {workday.error && !workday.conflict && <button type="button" disabled={busy} onClick={workday.save}>重新嘗試</button>}
-        {workday.conflict && <button type="button" onClick={() => {
-            if (window.confirm("請確認已複製需要保留的文字，再重新讀取最新紀錄。")) {
-                workday.reloadLatest();
-            }
-        }}>重新讀取最新紀錄</button>}
+        {ready && day.combined.length > 0 && <CombinedNotice fields={day.combined} spaces={spaces} compasses={compasses} onDismiss={workday.dismissCombined}/>}
         {workday.storageError && <Notice error>瀏覽器無法保留未儲存的內容，請等候儲存完成後再重新整理。</Notice>}
         {workday.loadError && <><Notice error>{workday.loadError}</Notice><button type="button" onClick={workday.reload}>重新讀取</button></>}
         {!ready && !workday.loadError && <Notice>正在讀取今日工作台…</Notice>}
@@ -59,6 +55,26 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                 </fieldset>
             </div>
         </>}
+        {workday.error && !busy && <div className="daily-saving daily-save-failed" role="alert">{workday.message}<button type="button" onClick={workday.save}>重新嘗試</button></div>}
         {(busy || (dirty && !workday.error && !blocked)) && <div className="daily-saving" role="status" aria-label="正在儲存"><span className="daily-saving-spinner" aria-hidden="true"/>正在儲存…</div>}
     </>;
+}
+
+function CombinedNotice({ fields, spaces, compasses, onDismiss }: { fields: CombinedField[]; spaces: Space[]; compasses: Map<number, Compass[]>; onDismiss: () => void }) {
+    function describe({ spaceId, field, itemId }: CombinedField) {
+        if (spaceId === null) {
+            return field === "pdca" ? phaseLabels[itemId as keyof typeof phaseLabels] : personalFieldLabels[field as keyof typeof personalFieldLabels];
+        }
+
+        const spaceName = spaces.find(space => space.id === spaceId)?.name ?? "";
+        if (field !== "reflections") {
+            return spaceName + " · " + (field === "goal" ? "空間目標" : "空間自由筆記");
+        }
+
+        const items = compasses.get(spaceId)?.flatMap(compass => [...compass.items, ...compass.inactiveItems]) ?? [];
+        return spaceName + " · " + (items.find(item => item.id === itemId)?.label ?? "方向羅盤");
+    }
+
+    const names = [...new Set(fields.map(describe))].join("、");
+    return <Notice error>「{names}」在另一個視窗、裝置或助理那邊也有修改，兩份文字都已保留在欄位中，請整理後留下需要的內容。<button type="button" onClick={onDismiss}>知道了</button></Notice>;
 }

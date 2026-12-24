@@ -1,15 +1,15 @@
 import { test, expect } from "./WorkspaceScenario.ts";
+import { Phase } from "../../src/shared/Contracts.ts";
 import { DailyPage, SettingsPage, SpaceSwitcherPage } from "./BrowserPages.ts";
 
 test.beforeEach(async ({ scenario }) => {
     await scenario.open();
 });
 
-test("Owner's daily text survives reloads, failed saves, concurrent edits and date changes", async ({ page, scenario }) => {
+test("Owner's daily text survives reloads, failed saves and date changes", async ({ page, scenario }) => {
     const daily = new DailyPage(page);
 
     await daily.verifyAutomaticReflection();
-    await daily.verifyConcurrentDailyChange(scenario.origin);
     await daily.verifyWorkdayNavigation();
     await expect(page.locator("#journal")).toHaveValue("");
 });
@@ -73,4 +73,62 @@ test("Owner adds management spaces and reaches them on wide and narrow screens",
     await page.locator("#journal").fill("Shared across every space");
     await new SpaceSwitcherPage(page).verifyResponsive(names, overflowName);
     await expect(page.locator("#journal")).toHaveValue("Shared across every space");
+});
+
+test("Owner keeps writing in the compass while an assistant updates the same day", async ({ page, scenario }) => {
+    const daily = new DailyPage(page);
+    const switcher = new SpaceSwitcherPage(page);
+    const token = await new SettingsPage(page).issueMultiSpaceToken("Morning log assistant", [], ["每日 PDCA"], true, true);
+    const assistant = await scenario.connectAssistant(token);
+
+    await page.goto("/");
+    await daily.reflection(0).fill("Call two old friends");
+    await daily.waitForDailySave();
+
+    const summary = await assistant.call("compass_personal_daily_summary", { date: scenario.date });
+    await assistant.call("compass_update_personal_pdca", { date: scenario.date, expectedRevision: summary.revision, changes: [{ phase: Phase.Check, content: "Assistant logged the morning" }] });
+
+    const thoughts = "Call two old friends\n" + "A long thought about friendship. ".repeat(40);
+    await daily.reflection(0).fill(thoughts);
+    await switcher.select("企業");
+    await daily.reflection(0).fill("Business idea");
+    await scenario.expectSavedReflection(scenario.businessId, "Business idea");
+    await scenario.expectSavedReflection(scenario.personalId, thoughts);
+    await expect(page.getByRole("button", { name: "重新讀取最新紀錄" }), "The owner is never asked to discard text").toHaveCount(0);
+
+    await page.reload();
+    await switcher.select("個人");
+    await expect(daily.reflection(0), "The long personal text is saved").toHaveValue(thoughts);
+    await expect(page.locator("#pdca-3"), "The assistant's update is kept as well").toHaveValue("Assistant logged the morning");
+    await switcher.select("企業");
+    await expect(daily.reflection(0)).toHaveValue("Business idea");
+});
+
+test("Owner's text is saved after the answer to an earlier save was lost", async ({ page, scenario }) => {
+    const daily = new DailyPage(page);
+    const reconnect = await daily.loseNextSaveResponse();
+    await daily.reflection(1).fill("First thought, then a detail");
+    await reconnect();
+
+    const revised = "First clearer thought, then a detail";
+    await daily.reflection(1).fill(revised);
+    await scenario.expectSavedReflection(scenario.personalId, revised);
+
+    await page.reload();
+    await expect(daily.reflection(1), "The owner's own earlier save is not treated as someone else's").toHaveValue(revised);
+});
+
+test("Owner keeps both texts after writing in the same cell on two devices", async ({ page, scenario }) => {
+    const daily = new DailyPage(page);
+    const phone = await page.context().newPage();
+    await phone.clock.setFixedTime(new Date(scenario.date + "T09:00:00+08:00"));
+    await phone.goto("/");
+
+    const phoneDaily = new DailyPage(phone);
+    await phoneDaily.reflection(2).fill("Written on the phone");
+    await phoneDaily.waitForDailySave();
+
+    await daily.reflection(2).fill("Written on the computer");
+    await expect(page.getByText(/兩份文字都已保留/), "The owner learns which field needs tidying").toBeVisible();
+    await scenario.expectSavedReflection(scenario.personalId, /Written on the phone[\s\S]*Written on the computer/);
 });
