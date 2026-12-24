@@ -53,6 +53,11 @@ export function Notice({ children, error = false }: { children: ReactNode; error
     return <p className={error ? "notice error" : "notice"} role={error ? "alert" : "status"}>{children}</p>;
 }
 
+/** Tells the owner which fields hold both their own text and text saved elsewhere. */
+export function CombinedTextNotice({ names, onDismiss }: { names: string[]; onDismiss?: () => void }) {
+    return <Notice error>「{names.join("、")}」在另一個視窗、裝置或助理那邊也有修改，兩份文字都已保留在欄位中，請整理後留下需要的內容。{onDismiss && <button type="button" onClick={onDismiss}>知道了</button>}</Notice>;
+}
+
 export function CompassMark() {
     return <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
         <circle cx="16" cy="16" r="13.5" fill="none" stroke="currentColor" strokeWidth="1.5"/>

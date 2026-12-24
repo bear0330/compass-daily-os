@@ -1,4 +1,6 @@
+import { Completion } from "../../src/shared/ExecutionContracts.ts";
 import { CheckpointStatus } from "../../src/shared/FocusContracts.ts";
+import type { RemoteMCPClient } from "./RemoteMCPClient.ts";
 import { test, expect, Workday } from "./WorkspaceScenario.ts";
 import { DailyPage, PlanningPage, SettingsPage, SpaceSwitcherPage, TimePlanPage } from "./BrowserPages.ts";
 
@@ -266,4 +268,76 @@ test("Assistant sorts the owner's compass actions by role", async ({ page, scena
     const daily = new DailyPage(page);
     await daily.verifyActionLabel("Publish the product post", "Specialist work");
     await daily.verifyActionLabel("Weekly meeting with Tim", "Manager work");
+});
+
+test.describe("Owner and assistant work on the same task", () => {
+    const title = "Prepare the client proposal";
+    const assistantNote = "Assistant: the client prefers Friday";
+    let assistant: RemoteMCPClient;
+    let label: { id: number; name: string };
+
+    test.beforeEach(async ({ page, scenario }, testInfo) => {
+        label = await scenario.write("POST", scenario.businessPath("labels"), { name: "Shared task " + testInfo.line, color: "#176b68" });
+        await scenario.addCompassAction(title);
+        const token = await new SettingsPage(page).issueMultiSpaceToken("Task assistant " + testInfo.line, [
+            { space: "企業", permissions: ["執行記錄、指標及達成情況", "新增及修改執行記錄"] },
+        ], [], true);
+        assistant = await scenario.connectAssistant(token);
+
+        await page.goto("/");
+        await new SpaceSwitcherPage(page).select("企業");
+    });
+
+    async function updateAsAssistant(date: string, changes: object) {
+        const [record] = await assistant.call("compass_execution_records", { from: date, to: date });
+        await assistant.call("compass_update_execution_record", { executionId: record.id, expected: record, changes });
+    }
+
+    test("Ticking a task keeps the note and label the assistant just added", async ({ page, scenario }) => {
+        await updateAsAssistant(scenario.date, { content: assistantNote, labelIds: [label.id] });
+        await new DailyPage(page).tickAction(title);
+
+        const [saved] = await scenario.readBusinessRecords();
+        expect(saved).toMatchObject({ completion: Completion.Done, content: assistantNote, labelIds: [label.id] });
+    });
+
+    test("Saving the task dialog keeps the assistant's update to other fields", async ({ page, scenario }) => {
+        const dialog = await new DailyPage(page).openAction(title);
+        await dialog.locator("#action-work-next").fill("Draft the first page");
+        await updateAsAssistant(scenario.date, { content: assistantNote, labelIds: [label.id] });
+        await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+        await expect(dialog, "Separate changes need no decision").toHaveCount(0);
+
+        const [saved] = await scenario.readBusinessRecords();
+        expect(saved).toMatchObject({ content: assistantNote, labelIds: [label.id], work: { nextAction: "Draft the first page" } });
+    });
+
+    test("Two notes for one task are both kept for the owner to tidy", async ({ page, scenario }) => {
+        const dialog = await new DailyPage(page).openAction(title);
+        const note = dialog.getByRole("textbox", { name: "備註（選填）", exact: true });
+        await note.fill("Owner: start with the budget");
+        await updateAsAssistant(scenario.date, { content: assistantNote });
+        await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+
+        await expect(dialog.getByText(/兩份文字都已保留/)).toBeVisible();
+        await expect(note).toHaveValue(new RegExp(assistantNote + "[\\s\\S]*Owner: start with the budget"));
+
+        await note.fill("Budget first, deliver on Friday");
+        await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        const [saved] = await scenario.readBusinessRecords();
+        expect(saved.content).toBe("Budget first, deliver on Friday");
+    });
+
+    test("Editing results keeps the assistant's note and label", async ({ page, scenario }) => {
+        await (await new DailyPage(page).openAction(title)).getByRole("button", { name: /執行結果與數值/ }).click();
+        const editor = page.getByRole("dialog", { name: "執行記錄", exact: true });
+        await editor.getByLabel("人類實際投入（分鐘，選填）").fill("45");
+        await updateAsAssistant(scenario.date, { content: assistantNote, labelIds: [label.id] });
+        await editor.getByRole("button", { name: "儲存執行記錄", exact: true }).click();
+        await expect(editor).toHaveCount(0);
+
+        const [saved] = await scenario.readBusinessRecords();
+        expect(saved).toMatchObject({ effortMinutes: 45, content: assistantNote, labelIds: [label.id] });
+    });
 });

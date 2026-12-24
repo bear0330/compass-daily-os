@@ -1,3 +1,4 @@
+import { ActionDetails } from "../../src/domain/ActionDetails.ts";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { LocalWorkspaceFixture } from "./LocalWorkspaceFixture.ts";
 import { WorkStatus } from "../../src/shared/FocusContracts.ts";
@@ -493,6 +494,17 @@ export class DailyPage {
         releaseRefresh();
     }
 
+    async openAction(title: string) {
+        await this.compassTask(title).getByRole("button", { name: "編輯 " + title, exact: true }).click();
+        return this.page.getByRole("dialog");
+    }
+
+    async tickAction(title: string) {
+        const checkbox = this.compassTask(title).getByRole("checkbox", { name: "完成 " + title, exact: true });
+        await checkbox.click();
+        await expect(checkbox).toBeChecked();
+    }
+
     async addAction(title: string, note: string, label: string) {
         await this.page.locator(".compass-cell").first().getByRole("button", { name: "＋ 新增目標／行動" }).click();
         const dialog = this.page.getByRole("dialog");
@@ -686,7 +698,7 @@ export class DailyPage {
         expect(action.content, "Quick editing persists the shared record content").toBe(updatedNote);
 
         const stale = await this.page.request.put(root + "/" + action.id + "/work-state", { headers: { Origin: new URL(this.page.url()).origin }, data: {
-            status: WorkStatus.Completed, note: "", nextAction: "", reference: "", contentChange: { expected: initialNote, value: "Stale note" },
+            expected: { ...ActionDetails.of(action), content: initialNote }, value: { ...ActionDetails.of(action), status: WorkStatus.Completed, content: "Stale note" },
         } });
         expect(stale.status(), "A stale note edit is rejected before changing work status").toBe(409);
         const persisted = (await (await this.page.request.get(path)).json()).find((item: { id: number }) => item.id === action.id);

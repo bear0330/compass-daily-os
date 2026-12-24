@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Completion, type ExecutionInput, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
-import { ExecutionNoteField, Notice } from "./Fields.tsx";
+import { RecordSaver, type RecordDraft } from "./RecordSaver.ts";
+import { CombinedTextNotice, ExecutionNoteField, Notice } from "./Fields.tsx";
 import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
 import { LabelPicker } from "./LabelPicker.tsx";
 import { GoalOptions } from "./GoalOptions.ts";
@@ -12,15 +13,20 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
     goals: GoalSnapshot[]; availableGoals: GoalSnapshot[]; labels: Label[]; metrics: Metric[]; record?: ExecutionRecord;
     onSaved: (record: ExecutionRecord) => void; onCancel: () => void;
 }) {
-    const [value, setValue] = useState<ExecutionInput>(record ?? {
-        date, title: "", content: "", completion: null, objectiveIds: objectiveId ? [objectiveId] : [],
-        measurements: [], compassItemIds: itemId ? [itemId] : [],
+    const [draft, setDraft] = useState<RecordDraft<ExecutionInput>>(() => {
+        const initial = record ?? {
+            date, title: "", content: "", completion: null, objectiveIds: objectiveId ? [objectiveId] : [],
+            measurements: [], compassItemIds: itemId ? [itemId] : [],
+        };
+        return { base: initial, value: initial };
     });
+    const { value } = draft;
+    const [combined, setCombined] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
     function update<K extends keyof ExecutionInput>(key: K, next: ExecutionInput[K]) {
-        setValue(previous => ({ ...previous, [key]: next }));
+        setDraft(previous => ({ ...previous, value: { ...previous.value, [key]: next } }));
     }
 
     async function save() {
@@ -28,9 +34,22 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
         setError("");
 
         try {
-            onSaved(await client.saveExecution(spaceId, value, record?.id));
+            if (!record) {
+                onSaved(await client.createExecution(spaceId, value));
+                return;
+            }
+
+            const result = await new RecordSaver(client, spaceId, record.date, record.id).saveRecord(draft);
+            if ("draft" in result) {
+                setDraft(result.draft);
+                setCombined(true);
+                return;
+            }
+
+            onSaved(result.saved);
         } catch (reason) {
             console.error("Execution save failed", reason);
+            setDraft(previous => ({ ...previous, attempted: draft.value }));
             setError("記錄未儲存，請確認內容與數值");
         } finally {
             setBusy(false);
@@ -52,6 +71,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
                 update("measurements", event.target.value === "" ? remaining : [...remaining, { metricId: metric.id, value: Number(event.target.value) }]);
             }}/>
         </label>)}</details>}
+        {combined && <CombinedTextNotice names={["執行結果／備註"]}/>}
         {error && <Notice error>{error}</Notice>}
         <div className="goal-actions"><button type="button" onClick={onCancel}>取消</button><button type="button" className="primary" onClick={save}>儲存執行記錄</button></div>
     </fieldset>;

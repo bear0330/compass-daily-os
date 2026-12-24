@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ConcurrentMerge } from "../src/domain/ConcurrentMerge.ts";
 import { DailyDraftMerge } from "../src/domain/DailyDraftMerge.ts";
 import { PersonalDailyMerge } from "../src/domain/PersonalDailyMerge.ts";
 import { Phase } from "../src/shared/Contracts.ts";
@@ -20,7 +21,7 @@ test("A cell written on both sides keeps both texts and tells where", () => {
     const merge = new DailyDraftMerge();
     const [reflection] = merge.space(2, { base: spaceDay("") }, spaceDay("Computer"), spaceDay("Phone")).reflections;
 
-    assert.equal(reflection.content, "Phone" + DailyDraftMerge.divider + "Computer");
+    assert.equal(reflection.content, "Phone" + ConcurrentMerge.divider + "Computer");
     assert.deepEqual(merge.combined, [{ spaceId: 2, field: "reflections", itemId: 1 }]);
 });
 
