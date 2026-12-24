@@ -23,19 +23,15 @@ export class ActionDetails {
     }
 
     static merge(known: KnownVersions<ActionDetailsInput>, local: ActionDetailsInput, latest: ActionDetailsInput) {
-        const value = {
-            ...latest,
-            status: local.status === known.base.status ? latest.status : local.status,
-            labelIds: ConcurrentMerge.list(known.base.labelIds, local.labelIds, latest.labelIds),
+        const { value, combined } = ConcurrentMerge.texts(this.textFields, known, local, latest);
+
+        return {
+            value: {
+                ...value,
+                status: local.status === known.base.status ? latest.status : local.status,
+                labelIds: ConcurrentMerge.list(known.base.labelIds, local.labelIds, latest.labelIds),
+            },
+            combined,
         };
-
-        const combined = this.textFields.filter(field => {
-            const result = ConcurrentMerge.text({ base: known.base[field], attempted: known.attempted?.[field] }, local[field], latest[field]);
-            value[field] = result.text;
-
-            return result.combined;
-        });
-
-        return { value, combined };
     }
 }

@@ -2,7 +2,7 @@ import { AccessScope } from "../shared/AccessContracts.ts";
 import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
 import { spaceInputSchema, dimensionInputSchema, labelInputSchema, draftSchema, restorationSchema, quickGoalSchema, goalUpdateSchema } from "../shared/PlanningContracts.ts";
-import { horizonInputSchema, horizonSchema } from "../shared/HorizonContracts.ts";
+import { horizonSchema, horizonUpdateSchema } from "../shared/HorizonContracts.ts";
 import { z } from "zod";
 import { PlanningService } from "../application/PlanningService.ts";
 
@@ -32,7 +32,7 @@ export class PlanningAPI {
             return context.json(service.updateGoal(id.parse(context.req.param("spaceId")), id.parse(context.req.param("id")), await context.req.json(), allowCustomFields));
         });
         router.get(space + "/horizon", { summary: "Read the fixed seven-year horizon", response: R.horizon }, context => context.json(service.readHorizon(id.parse(context.req.param("spaceId")))));
-        router.put(space + "/horizon", { summary: "Set the fixed seven-year horizon", response: horizonSchema, body: horizonInputSchema }, async context => context.json(service.saveHorizon(id.parse(context.req.param("spaceId")), await context.req.json())));
+        router.put(space + "/horizon", { summary: "Set the fixed seven-year horizon", response: horizonSchema, body: horizonUpdateSchema }, async context => context.json(service.saveHorizon(id.parse(context.req.param("spaceId")), await context.req.json())));
         router.put(space + "/planning-draft", { summary: "Save draft", response: R.planning, body: draftSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), false)));
         router.post(space + "/planning-publications", { summary: "Publish plan", response: R.planning, body: draftSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), await context.req.json(), true)));
         router.post(space + "/planning-draft/restorations", { summary: "Restore version as draft", response: R.planning, body: restorationSchema }, async context => context.json(service.restore(id.parse(context.req.param("spaceId")), await context.req.json())));

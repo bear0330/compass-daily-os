@@ -4,7 +4,8 @@ import { Completion, type ExecutionRecord } from "../shared/ExecutionContracts.t
 import type { ActionDetailsInput } from "../shared/ActionContracts.ts";
 import { ActionDetails } from "../domain/ActionDetails.ts";
 import { HTTPClient } from "./HTTPClient.ts";
-import { RecordSaver, type RecordDraft } from "./RecordSaver.ts";
+import type { Draft } from "./DraftSaver.ts";
+import { RecordSaver } from "./RecordSaver.ts";
 import { CombinedTextNotice, ExecutionNoteField, Notice, TextField } from "./Fields.tsx";
 import type { Label } from "../shared/PlanningContracts.ts";
 import { LabelPicker } from "./LabelPicker.tsx";
@@ -16,7 +17,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
     client: HTTPClient; spaceId: number; date: string; title: string; record?: ExecutionRecord;
     objectiveId?: number; itemId?: number; labels: Label[]; onSaved: (record: ExecutionRecord) => void; onClose: () => void; onDetails: () => void;
 }) {
-    const [draft, setDraft] = useState<RecordDraft<ActionDetailsInput>>(() => ({ base: ActionDetails.of(record), value: ActionDetails.of(record) }));
+    const [draft, setDraft] = useState<Draft<ActionDetailsInput>>(() => ({ base: ActionDetails.of(record), value: ActionDetails.of(record) }));
     const [combined, setCombined] = useState<(keyof typeof textLabels)[]>([]);
     const { value } = draft;
     const unsaved = !ActionDetails.equal(draft.base, value);

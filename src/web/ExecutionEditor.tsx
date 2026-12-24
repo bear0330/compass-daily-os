@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Completion, type ExecutionInput, type ExecutionRecord, type Metric } from "../shared/ExecutionContracts.ts";
 import type { GoalSnapshot, Label } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
-import { RecordSaver, type RecordDraft } from "./RecordSaver.ts";
+import type { Draft } from "./DraftSaver.ts";
+import { RecordSaver } from "./RecordSaver.ts";
 import { CombinedTextNotice, ExecutionNoteField, Notice } from "./Fields.tsx";
 import { SearchableMultiSelect } from "./SearchableMultiSelect.tsx";
 import { LabelPicker } from "./LabelPicker.tsx";
@@ -13,7 +14,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
     goals: GoalSnapshot[]; availableGoals: GoalSnapshot[]; labels: Label[]; metrics: Metric[]; record?: ExecutionRecord;
     onSaved: (record: ExecutionRecord) => void; onCancel: () => void;
 }) {
-    const [draft, setDraft] = useState<RecordDraft<ExecutionInput>>(() => {
+    const [draft, setDraft] = useState<Draft<ExecutionInput>>(() => {
         const initial = record ?? {
             date, title: "", content: "", completion: null, objectiveIds: objectiveId ? [objectiveId] : [],
             measurements: [], compassItemIds: itemId ? [itemId] : [],

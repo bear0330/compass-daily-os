@@ -19,14 +19,20 @@ export const reviewPeriodLabels = {
     [ReviewPeriod.Year]: "年",
 };
 
-export const reviewInputSchema = z.object({
-    period: z.enum(ReviewPeriod),
-    date: z.iso.date(),
+export const reviewTextSchema = z.object({
     reflection: z.string().max(TEXT_LIMIT),
     improvement: z.string().max(TEXT_LIMIT),
 });
-export type ReviewInput = z.infer<typeof reviewInputSchema>;
-export type ReviewNote = { id: number; period: ReviewPeriod; from: string; to: string; reflection: string; improvement: string; updatedAt: string };
+export type ReviewText = z.infer<typeof reviewTextSchema>;
+
+export const reviewUpdateSchema = z.strictObject({
+    period: z.enum(ReviewPeriod),
+    date: z.iso.date(),
+    expected: reviewTextSchema.describe("The texts this edit started from; empty when the period had no review"),
+    value: reviewTextSchema,
+});
+export type ReviewUpdate = z.infer<typeof reviewUpdateSchema>;
+export type ReviewNote = ReviewText & { id: number; period: ReviewPeriod; from: string; to: string; updatedAt: string };
 export type ReviewSummary = {
     period: ReviewPeriod;
     from: string;

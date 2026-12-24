@@ -1,4 +1,5 @@
 import { Scale, type QuickGoalInput } from "../shared/PlanningContracts.ts";
+import { EditConflict } from "../domain/EditConflict.ts";
 import type { PlanningRepository } from "../application/PlanningService.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { CustomFieldRepository, AssignmentScope } from "./CustomFieldRepository.ts";
@@ -266,7 +267,7 @@ export class SQLitePlanningRepository implements PlanningRepository {
             this.requireSpace(spaceId);
             const draft = this.getDraft(spaceId);
             if (draft.revision !== input.revision) {
-                throw new RangeError("Planning revision changed; reload before saving");
+                throw new EditConflict("Planning");
             }
 
             const previous = this.read(spaceId);

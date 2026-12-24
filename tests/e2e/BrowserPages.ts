@@ -860,13 +860,36 @@ export class PlanningPage {
     }
 
     async editDailyDescription(title: string, description: string) {
+        await this.beginDailyDescription(title, description);
+        await this.confirmGoal();
+        await expect(this.page.getByText("草稿已儲存", { exact: true }), "Owner's edit is automatically saved").toBeVisible();
+    }
+
+    /** Leaves the goal dialog open with an unconfirmed description. */
+    async beginDailyDescription(title: string, description: string) {
         await this.showDailyGoals();
         const dialog = await this.openEditor(title);
         await dialog.locator("#goal-description").fill(description);
-        await dialog.getByRole("button", { name: "確認修改", exact: true }).click();
+    }
 
-        await expect(dialog, "Confirmation closes the daily goal dialog").toHaveCount(0);
-        await expect(this.page.getByText("草稿已儲存", { exact: true }), "Owner's edit is automatically saved").toBeVisible();
+    async beginDailyGoal(title: string) {
+        await this.showDailyGoals();
+        await this.page.locator(".planning-column").first().getByRole("button", { name: "＋ 新增目標" }).click();
+        await this.page.getByRole("dialog", { name: "新增目標", exact: true }).locator("#goal-title").fill(title);
+    }
+
+    async confirmGoal() {
+        await this.page.getByRole("button", { name: "確認修改", exact: true }).click();
+        await expect(this.page.getByRole("dialog"), "Confirmation closes the goal dialog").toHaveCount(0);
+    }
+
+    async expectDescription(title: string, texts: string[]) {
+        const dialog = await this.openEditor(title);
+        for (const text of texts) {
+            await expect(dialog.locator("#goal-description")).toHaveValue(new RegExp(text));
+        }
+
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
     private async showScale(name: string) {
@@ -915,6 +938,22 @@ export class PlanningPage {
 
         await dialog.getByRole("button", { name: "儲存", exact: true }).click();
         await expect(dialog).toHaveCount(0);
+    }
+
+    async beginHorizonVisions(yearVision: string, weekVision: string) {
+        await this.showScale("七年");
+        await this.page.getByRole("button", { name: /七年終點$/ }).click();
+
+        await this.page.locator("#horizon-year").fill(yearVision);
+        await this.page.locator("#horizon-week").fill(weekVision);
+    }
+
+    get horizonDialog() {
+        return this.page.getByRole("dialog", { name: "七年終點", exact: true });
+    }
+
+    async saveHorizon() {
+        await this.horizonDialog.getByRole("button", { name: "儲存", exact: true }).click();
     }
 
     async addHorizonGoal(title: string, dimension: string) {
@@ -1191,6 +1230,20 @@ export class TimePlanPage {
 
 export class ReviewPage {
     constructor(private readonly page: Page) {}
+
+    async write(reflection: string, improvement: string) {
+        await this.page.getByRole("button", { name: "週期回顧", exact: true }).click();
+        await this.page.locator("#review-reflection").fill(reflection);
+        await this.page.locator("#review-improvement").fill(improvement);
+    }
+
+    async save() {
+        await this.page.getByRole("button", { name: "儲存回顧" }).click();
+    }
+
+    async expectSaved() {
+        await expect(this.page.getByText("回顧已儲存", { exact: true })).toBeVisible();
+    }
 
     async verifyQuarterAchievement(switcher: SpaceSwitcherPage, goalTitle: string) {
         await this.page.getByRole("button", { name: "週期回顧", exact: true }).click();

@@ -1,7 +1,10 @@
 import type { PersonalDailyService } from "./PersonalDailyService.ts";
 import type { TimeBlockService } from "./TimeBlockService.ts";
 import { Completion, EvaluationPeriod } from "../shared/ExecutionContracts.ts";
-import { reviewInputSchema, type ReviewPeriod, type ReviewSummary } from "../shared/ReviewContracts.ts";
+import { reviewUpdateSchema, type ReviewPeriod, type ReviewSummary } from "../shared/ReviewContracts.ts";
+import { StructuredValue } from "../shared/StructuredValue.ts";
+import { EditConflict } from "../domain/EditConflict.ts";
+import { ReviewDraft } from "../domain/ReviewDraft.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { ReviewCalendar } from "../domain/ReviewCalendar.ts";
 import { AchievementEvaluator } from "../domain/AchievementEvaluator.ts";
@@ -99,9 +102,13 @@ export class ReviewService {
     }
 
     save(spaceId: number | null, input: unknown) {
-        const value = reviewInputSchema.parse(input);
-        const [from, to] = ReviewCalendar.bounds(value.period, value.date);
-        return this.repository.save(spaceId, value, from, to);
+        const { period, date, expected, value } = reviewUpdateSchema.parse(input);
+        const [from, to] = ReviewCalendar.bounds(period, date);
+        if (!StructuredValue.equals(ReviewDraft.of(this.repository.read(spaceId, period, from)), expected)) {
+            throw new EditConflict("Period review");
+        }
+
+        return this.repository.save(spaceId, period, from, to, value);
     }
 
     exportSpace(spaceId: number, period: ReviewPeriod, date: string) {
