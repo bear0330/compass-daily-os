@@ -80,6 +80,7 @@ test("Owner keeps writing in the compass while an assistant updates the same day
     const switcher = new SpaceSwitcherPage(page);
     const token = await new SettingsPage(page).issueMultiSpaceToken("PDCA assistant", [], ["每日 PDCA"], true, true);
     const assistant = await scenario.connectAssistant(token);
+
     await page.goto("/");
     await daily.reflection(0).fill("Call two old friends");
     await daily.waitForDailySave();
@@ -122,6 +123,7 @@ test("Owner keeps both texts after writing in the same cell on two devices", asy
     const phone = await page.context().newPage();
     await phone.clock.setFixedTime(new Date(scenario.date + "T09:00:00+08:00"));
     await phone.goto("/");
+
     const phoneDaily = new DailyPage(phone);
     await phoneDaily.reflection(2).fill("Written on the phone");
     await phoneDaily.waitForDailySave();

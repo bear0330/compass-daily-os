@@ -21,6 +21,7 @@ class WorkdayDraft {
     static async readLatest(client: HTTPClient, date: string, spaces: Space[]): Promise<SavedDay> {
         const [state, entries] = await Promise.all([client.readPersonalDaily(date), Promise.all(spaces.map(async space =>
             [space.id, SpaceDailyFields.normalize(await client.readDaily(space.id, date))] as const))]);
+
         return { state, spaces: new Map(entries) };
     }
 
@@ -35,6 +36,7 @@ class WorkdayDraft {
         const spaces = new Map([...latest.spaces].map(([id, saved]) => {
             const local = draft.spaces.get(id);
             const merged = local ? merge.space(id, { base: local.expected, attempted: draft.attempted?.spaces.get(id) }, local.value, saved) : saved;
+
             return [id, { expected: saved, value: merged }];
         }));
 
@@ -51,6 +53,7 @@ class WorkdayDraft {
 
     static parse(stored: string): Workday {
         const saved = JSON.parse(stored);
+
         return { ...saved, spaces: new Map(saved.spaces), attempted: saved.attempted && { ...saved.attempted, spaces: new Map(saved.attempted.spaces) }, combined: saved.combined ?? [] };
     }
 }

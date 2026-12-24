@@ -24,6 +24,7 @@ export class DailyDraftMerge {
             weather: choice("weather"), mood: choice("mood"), water: choice("water"), exercise: choice("exercise"),
             pdca: latest.pdca.map(({ phase, content }) => {
                 const read = (value: PersonalDailyValue) => value.pdca.find(item => item.phase === phase)!.content;
+
                 return { phase, content: this.text({ spaceId: null, field: "pdca", itemId: phase }, this.pick(known, read), read(local), content) };
             }),
         };
@@ -33,6 +34,7 @@ export class DailyDraftMerge {
         const itemIds = new Set([...latest.reflections, ...local.reflections].map(item => item.itemId));
         const reflections = [...itemIds].map(itemId => {
             const read = (value: SpaceDailyValue) => value.reflections.find(item => item.itemId === itemId)?.content ?? "";
+
             return { itemId, content: this.text({ spaceId, field: "reflections", itemId }, this.pick(known, read), read(local), read(latest)) };
         });
 
