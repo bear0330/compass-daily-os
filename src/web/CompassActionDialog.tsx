@@ -32,7 +32,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
 
         try {
             if (mode === Mode.Action) {
-                await client.saveExecution(spaceId, {
+                await client.createExecution(spaceId, {
                     date, title: title.trim(), content, checklist: true, completion: null,
                     objectiveIds: goalId === undefined ? [] : [goalId], labelIds, measurements: [], compassItemIds: [itemId],
                 });

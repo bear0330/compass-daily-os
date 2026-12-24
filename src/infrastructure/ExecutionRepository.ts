@@ -1,4 +1,5 @@
 import { TEXT_LIMIT } from "../shared/TextLimits.ts";
+import { ActionDetails } from "../domain/ActionDetails.ts";
 import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
 import { ContinuationKind, type ActionWork, type ActionWorkUpdate, type ContinuationCandidate } from "../shared/ActionContracts.ts";
 import { WorkStatus } from "../shared/FocusContracts.ts";
@@ -175,6 +176,11 @@ export class ExecutionRepository {
         return rows.map(row => this.hydrate(row));
     }
 
+    private find(spaceId: number, id: number) {
+        const row = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0];
+        return row && this.list(spaceId, row.date, row.date).find(item => item.id === id);
+    }
+
     goalCompletionEvidence(spaceId: number, date: string) {
         return this.sql.exec<GoalCompletionEvidence>(
             "SELECT x.objective_id AS objectiveId,e.business_date AS date,e.title,e.daily_objective_id AS dailyObjectiveId,e.direct_objective_id AS directObjectiveId,e.completion FROM execution_record e JOIN execution_objective x ON x.execution_record_id=e.id WHERE e.space_id=? AND e.business_date<=? AND e.checklist=1 ORDER BY e.business_date DESC,e.id DESC", spaceId, date).toArray();
@@ -186,9 +192,7 @@ export class ExecutionRepository {
 
     update(spaceId: number, id: number, input: ExecutionUpdate) {
         return this.storage.transactionSync(() => {
-            const row = this.sql.exec<{ date: string }>("SELECT business_date AS date FROM execution_record WHERE id=? AND space_id=?", id, spaceId).toArray()[0];
-            const record = row && this.list(spaceId, row.date, row.date).find(item => item.id === id);
-
+            const record = this.find(spaceId, id);
             if (!record || record.isCheckIn) {
                 throw new RangeError("Editable execution record not found");
             }
@@ -284,23 +288,21 @@ export class ExecutionRepository {
 
     saveActionWork(spaceId: number, id: number, input: ActionWorkUpdate) {
         return this.storage.transactionSync(() => {
-            const record = this.sql.exec<{ date: string; content: string }>("SELECT business_date AS date,content FROM execution_record WHERE id=? AND space_id=? AND checklist=1", id, spaceId).toArray()[0];
-            if (!record) {
+            const record = this.find(spaceId, id);
+            if (!record?.checklist) {
                 throw new RangeError("Checklist action not found");
             }
-            if (input.contentChange && input.contentChange.expected !== record.content) {
+            if (!ActionDetails.equal(ActionDetails.of(record), input.expected)) {
                 throw new ExecutionConflict();
             }
 
+            const { status, note, nextAction, reference, content, labelIds } = input.value;
             const now = new Date().toISOString();
-            this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, input.status, input.note, input.nextAction, input.reference, now);
-            this.sql.exec("UPDATE execution_record SET completion=?,content=?,updated_at=? WHERE id=?", input.status === WorkStatus.Completed ? Completion.Done : null, input.contentChange?.value ?? record.content, now, id);
+            this.sql.exec("INSERT INTO execution_work_state(execution_record_id,status,note,next_action,reference,created_at) VALUES (?,?,?,?,?,?)", id, status, note, nextAction, reference, now);
+            this.sql.exec("UPDATE execution_record SET completion=?,content=?,updated_at=? WHERE id=?", status === WorkStatus.Completed ? Completion.Done : null, content, now, id);
+            this.replaceLabels(spaceId, id, labelIds);
 
-            if (input.labelIds !== undefined) {
-                this.replaceLabels(spaceId, id, input.labelIds);
-            }
-
-            return this.list(spaceId, record.date, record.date).find(item => item.id === id)!;
+            return this.find(spaceId, id)!;
         });
     }
 

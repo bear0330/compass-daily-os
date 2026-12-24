@@ -9,6 +9,7 @@ import { Modal } from "./Modal.tsx";
 import { CompassActionDialog } from "./CompassActionDialog.tsx";
 import { LabelBadges } from "./LabelBadges.tsx";
 import { ExecutionRecordDetails } from "./ExecutionRecordDetails.tsx";
+import { RecordSaver } from "./RecordSaver.ts";
 import { DirectGoalAction } from "../domain/DirectGoalAction.ts";
 
 class DailyExecutionReader {
@@ -106,6 +107,13 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
     </p>)}</>;
 }
 
+/** Sends only the tick, so notes and labels added elsewhere stay as they are. */
+function toggleCompletion(client: HTTPClient, spaceId: number, record: ExecutionRecord) {
+    const completion = record.completion === Completion.Done ? null : Completion.Done;
+
+    return new RecordSaver(client, spaceId, record.date, record.id).saveRecord({ base: record, value: { ...record, completion } });
+}
+
 export function CompassExecution({ client, spaceId, date, itemId, itemLabel, itemDimensionId, data, onCore }: {
     client: HTTPClient; spaceId: number; date: string; itemId: number; itemLabel: string; itemDimensionId: number;
     data: DailyExecutionData; onCore: (goal: GoalSnapshot) => Promise<void>;
@@ -144,7 +152,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
     }
 
     async function toggle(record: ExecutionRecord) {
-        await run(() => client.saveExecution(spaceId, { ...record, completion: record.completion === Completion.Done ? null : Completion.Done }, record.id));
+        await run(() => toggleCompletion(client, spaceId, record));
     }
 
     async function pin(record: ExecutionRecord) {
@@ -172,7 +180,7 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
                     } else if (goal) {
                         void run(async () => {
                             const action = await ensureDirectAction(goal);
-                            await client.saveExecution(spaceId, { ...action, completion: action.completion === Completion.Done ? null : Completion.Done }, action.id);
+                            await toggleCompletion(client, spaceId, action);
                         });
                     }
                 }}/>
@@ -266,7 +274,7 @@ export function DailyExecutionList({ client, spaceId, spaceName, date, data, onC
             <GoalProgress client={client} spaceId={spaceId} goal={goal} date={date} revision={data.revision}/>
             <button type="button" disabled={!!editing} onClick={() => setWorking({ title: goal.title, objectiveId: goal.id, record: DirectGoalAction.find(data.records, goal.id) ?? data.records.find(record => record.checklist && record.objectiveIds.includes(goal.id) && record.title === goal.title) })}>工作狀態與記錄</button>
         </article>)}
-        {unassignedRecords.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p><div className="record-indicators"><LabelBadges labels={data.labels} value={record.labelIds}/></div><ActionWorkSummary record={record}/>{record.checklist && <label className="check-field"><input type="checkbox" checked={record.completion === Completion.Done} disabled={busy} onChange={async () => { setBusy(true); try { await client.saveExecution(spaceId, { ...record, completion: record.completion === Completion.Done ? null : Completion.Done }, record.id); data.refresh(); } catch (reason) { console.error("Checklist update failed", reason); setError("未能更新完成狀態"); } finally { setBusy(false); } }}/>完成</label>}{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => record.checklist ? setWorking({ title: record.title, record }) : setEditing({ record })}>工作狀態與記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
+        {unassignedRecords.map(record => <article className="goal-card" key={record.id}><strong>{record.title || record.objectiveIds.map(id => data.goals.find(goal => goal.id === id)?.title).filter(Boolean).join("、") || "自由記錄"}</strong><p>{record.content}</p><div className="record-indicators"><LabelBadges labels={data.labels} value={record.labelIds}/></div><ActionWorkSummary record={record}/>{record.checklist && <label className="check-field"><input type="checkbox" checked={record.completion === Completion.Done} disabled={busy} onChange={async () => { setBusy(true); try { await toggleCompletion(client, spaceId, record); data.refresh(); } catch (reason) { console.error("Checklist update failed", reason); setError("未能更新完成狀態"); } finally { setBusy(false); } }}/>完成</label>}{!record.isCheckIn && <div className="goal-actions"><button type="button" disabled={busy || !!editing} onClick={() => record.checklist ? setWorking({ title: record.title, record }) : setEditing({ record })}>工作狀態與記錄</button><button type="button" disabled={busy || !!editing} onClick={() => remove(record.id)}>刪除記錄</button></div>}</article>)}
         {error && <Notice error>{error}</Notice>}
         {editing && <Modal title="執行記錄" onClose={() => setEditing(undefined)}><ExecutionEditor client={client} spaceId={spaceId} date={date} objectiveId={editing.objectiveId} goals={data.goals} availableGoals={data.availableGoals} labels={data.labels} metrics={data.metrics} record={editing.record} onSaved={record => { setEditing(undefined); data.refresh(record); }} onCancel={() => setEditing(undefined)}/></Modal>}
         {working && <ActionWorkDialog client={client} spaceId={spaceId} date={date} labels={data.labels} {...working} onSaved={data.refresh} onClose={() => setWorking(undefined)} onDetails={() => { setEditing(working); setWorking(undefined); }}/>}

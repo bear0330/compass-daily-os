@@ -1,15 +1,12 @@
 import type { PersonalDailyField, PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
+import { ConcurrentMerge, type KnownVersions } from "./ConcurrentMerge.ts";
 import { SpaceDailyFields } from "./SpaceDailyFields.ts";
 
 /** Identifies a field that holds two versions; itemId is a compass item or a PDCA phase. */
 export type CombinedField = { spaceId: number | null; field: PersonalDailyField | "reflections"; itemId: number | null };
 
-/** Versions of one record this editor has already seen (base) or sent without receiving an answer (attempted). */
-export type KnownVersions<T> = { base: T; attempted?: T };
-
 /** Reapplies one editor's unsaved changes to the latest saved day without discarding text from either side. */
 export class DailyDraftMerge {
-    static readonly divider = "\n\n──── 以下是這個視窗輸入的內容 ────\n\n";
     readonly combined: CombinedField[] = [];
 
     personal(known: KnownVersions<PersonalDailyValue>, local: PersonalDailyValue, latest: PersonalDailyValue): PersonalDailyValue {
@@ -50,21 +47,11 @@ export class DailyDraftMerge {
     }
 
     private text(field: CombinedField, known: KnownVersions<string>, local: string, latest: string) {
-        if (latest === known.base || latest === known.attempted) {
-            return local;
-        }
-        if (local === known.base) {
-            return latest;
+        const { text, combined } = ConcurrentMerge.text(known, local, latest);
+        if (combined) {
+            this.combined.push(field);
         }
 
-        if (local.includes(latest)) {
-            return local;
-        }
-        if (latest.includes(local)) {
-            return latest;
-        }
-
-        this.combined.push(field);
-        return latest + DailyDraftMerge.divider + local;
+        return text;
     }
 }

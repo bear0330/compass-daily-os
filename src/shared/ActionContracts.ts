@@ -13,10 +13,13 @@ export const actionWorkInputSchema = z.object({
 export const actionWorkSchema = actionWorkInputSchema.extend({ id, createdAt: z.iso.datetime({ offset: true }) });
 export type ActionWorkInput = z.infer<typeof actionWorkInputSchema>;
 
-export const actionWorkUpdateSchema = actionWorkInputSchema.extend({
-    contentChange: z.object({ expected: executionInputSchema.shape.content, value: executionInputSchema.shape.content }).optional(),
-    labelIds: executionInputSchema.shape.labelIds,
+export const actionDetailsSchema = actionWorkInputSchema.extend({
+    content: executionInputSchema.shape.content,
+    labelIds: z.array(id).max(100),
 });
+export type ActionDetailsInput = z.infer<typeof actionDetailsSchema>;
+
+export const actionWorkUpdateSchema = z.strictObject({ expected: actionDetailsSchema, value: actionDetailsSchema });
 export type ActionWorkUpdate = z.infer<typeof actionWorkUpdateSchema>;
 export type ActionWork = z.infer<typeof actionWorkSchema>;
 

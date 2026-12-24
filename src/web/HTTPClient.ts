@@ -10,7 +10,7 @@ import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../sh
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry } from "../shared/Contracts.ts";
 import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput, DailyFocusState } from "../shared/PlanningContracts.ts";
-import type { Achievement, CompassGoal, ExecutionInput, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
+import type { Achievement, CompassGoal, ExecutionInput, ExecutionUpdate, ExecutionRecord, Metric } from "../shared/ExecutionContracts.ts";
 import type { ResumeInput, ResumePoint, WorkState, WorkStateInput } from "../shared/FocusContracts.ts";
 
 export class HTTPError extends Error {
@@ -250,8 +250,12 @@ export class HTTPClient {
         return this.request<ExecutionRecord[]>(this.spacePath(spaceId, "execution-records") + "?" + query);
     }
 
-    saveExecution(spaceId: number, input: ExecutionInput, id?: number) {
-        return this.request<ExecutionRecord>(this.spacePath(spaceId, "execution-records" + (id === undefined ? "" : "/" + id)), id === undefined ? "POST" : "PUT", input);
+    createExecution(spaceId: number, input: ExecutionInput) {
+        return this.request<ExecutionRecord>(this.spacePath(spaceId, "execution-records"), "POST", input);
+    }
+
+    updateExecution(spaceId: number, id: number, input: ExecutionUpdate) {
+        return this.request<ExecutionRecord>(this.spacePath(spaceId, "execution-records/" + id + "/changes"), "PUT", input);
     }
 
     readAchievement(spaceId: number, objectiveId: number, date: string) {

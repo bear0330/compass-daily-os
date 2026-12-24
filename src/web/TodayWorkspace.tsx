@@ -4,7 +4,7 @@ import { HTTPClient } from "./HTTPClient.ts";
 import { usePersonalWorkday } from "./usePersonalWorkday.ts";
 import { DailyEditor } from "./DailyEditor.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
-import { Notice } from "./Fields.tsx";
+import { CombinedTextNotice, Notice } from "./Fields.tsx";
 import { SpaceSectionBar } from "./SpaceSectionBar.tsx";
 import { phaseLabels, type Compass } from "../shared/Contracts.ts";
 import type { CombinedField } from "../domain/DailyDraftMerge.ts";
@@ -75,6 +75,5 @@ function CombinedNotice({ fields, spaces, compasses, onDismiss }: { fields: Comb
         return spaceName + " · " + (items.find(item => item.id === itemId)?.label ?? "方向羅盤");
     }
 
-    const names = [...new Set(fields.map(describe))].join("、");
-    return <Notice error>「{names}」在另一個視窗、裝置或助理那邊也有修改，兩份文字都已保留在欄位中，請整理後留下需要的內容。<button type="button" onClick={onDismiss}>知道了</button></Notice>;
+    return <CombinedTextNotice names={[...new Set(fields.map(describe))]} onDismiss={onDismiss}/>;
 }
