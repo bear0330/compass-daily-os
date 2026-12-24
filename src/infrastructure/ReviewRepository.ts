@@ -1,4 +1,4 @@
-import type { ReviewNote, ReviewInput, ReviewPeriod } from "../shared/ReviewContracts.ts";
+import type { ReviewNote, ReviewPeriod, ReviewText } from "../shared/ReviewContracts.ts";
 
 export class ReviewRepository {
     constructor(private readonly storage: DurableObjectStorage) {}
@@ -22,12 +22,12 @@ export class ReviewRepository {
         return this.sql.exec<ReviewNote>("SELECT " + ReviewRepository.columns + " FROM " + this.table(spaceId) + " WHERE " + condition + "period=? AND start_date=?", ...values, period, from).toArray()[0] ?? null;
     }
 
-    save(spaceId: number | null, input: ReviewInput, from: string, to: string) {
+    save(spaceId: number | null, period: ReviewPeriod, from: string, to: string, value: ReviewText) {
         const scoped = spaceId === null ? "" : "space_id,";
         const bindings = spaceId === null ? [] : [spaceId];
-        this.sql.exec("INSERT INTO " + this.table(spaceId) + "(" + scoped + "period,start_date,end_date,reflection,improvement,updated_at) VALUES (" + (spaceId === null ? "" : "?,") + "?,?,?,?,?,?) ON CONFLICT(" + scoped + "period,start_date) DO UPDATE SET end_date=excluded.end_date,reflection=excluded.reflection,improvement=excluded.improvement,updated_at=excluded.updated_at", ...bindings, input.period, from, to, input.reflection, input.improvement, new Date().toISOString());
+        this.sql.exec("INSERT INTO " + this.table(spaceId) + "(" + scoped + "period,start_date,end_date,reflection,improvement,updated_at) VALUES (" + (spaceId === null ? "" : "?,") + "?,?,?,?,?,?) ON CONFLICT(" + scoped + "period,start_date) DO UPDATE SET end_date=excluded.end_date,reflection=excluded.reflection,improvement=excluded.improvement,updated_at=excluded.updated_at", ...bindings, period, from, to, value.reflection, value.improvement, new Date().toISOString());
 
-        return this.read(spaceId, input.period, from)!;
+        return this.read(spaceId, period, from)!;
     }
 
     list(spaceId: number | null, from: string, to: string) {

@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
+import { HorizonDraft } from "../domain/HorizonDraft.ts";
 import { HorizonRoadmap } from "../domain/HorizonRoadmap.ts";
-import type { Horizon } from "../shared/HorizonContracts.ts";
+import type { Horizon, HorizonContent } from "../shared/HorizonContracts.ts";
 import type { Dimension, Goal } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
-import { Notice, TextField } from "./Fields.tsx";
+import { DraftSaver, type Draft } from "./DraftSaver.ts";
+import { CombinedTextNotice, Notice, TextField } from "./Fields.tsx";
 import { Modal } from "./Modal.tsx";
+
+const visionLabels = { yearVision: "7 年後的一年", weekVision: "7 年後的一週" };
 
 export function HorizonPanel({ client, spaceId, date, goals, dimensions, onEditingChange, onOpenGoal }: {
     client: HTTPClient; spaceId: number; date: string; goals: Goal[]; dimensions: Dimension[];
@@ -50,8 +54,8 @@ export function HorizonPanel({ client, spaceId, date, goals, dimensions, onEditi
         </div>
         {horizon && <>
             <div className="planning-form-grid">
-                <HorizonVision title="7 年後的一年" text={horizon.yearVision}/>
-                <HorizonVision title="7 年後的一週" text={horizon.weekVision}/>
+                <HorizonVision title={visionLabels.yearVision} text={horizon.yearVision}/>
+                <HorizonVision title={visionLabels.weekVision} text={horizon.weekVision}/>
             </div>
             <HorizonOverview roadmap={new HorizonRoadmap(goals, dimensions, date, horizon.endDate)} onOpenGoal={onOpenGoal}/>
         </>}
@@ -90,15 +94,23 @@ function HorizonOverview({ roadmap, onOpenGoal }: { roadmap: HorizonRoadmap; onO
 function HorizonEditor({ client, spaceId, date, horizon, onSaved, onClose }: {
     client: HTTPClient; spaceId: number; date: string; horizon: Horizon | null; onSaved: (value: Horizon) => void; onClose: () => void;
 }) {
-    const [endDate, setEndDate] = useState(horizon?.endDate ?? HorizonRoadmap.suggestEnd(date));
-    const [yearVision, setYearVision] = useState(horizon?.yearVision ?? "");
-    const [weekVision, setWeekVision] = useState(horizon?.weekVision ?? "");
+    const [draft, setDraft] = useState<Draft<HorizonContent>>(() => {
+        const base = HorizonDraft.of(horizon);
+        return { base, value: { ...base, endDate: base.endDate ?? HorizonRoadmap.suggestEnd(date) } };
+    });
+    const [combined, setCombined] = useState<(keyof HorizonContent)[]>([]);
+    const { base: { endDate: fixedDate }, value: { endDate, yearVision, weekVision } } = draft;
+    const combinedVisions = combined.flatMap(field => field === "endDate" ? [] : [visionLabels[field]]);
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
+    function update(changes: Partial<HorizonContent>) {
+        setDraft(previous => ({ ...previous, value: { ...previous.value, ...changes } }));
+    }
+
     async function save() {
-        if (horizon && horizon.endDate !== endDate && !window.confirm("終點日固定不動，目標才不會一直往後延。確定要變更嗎？")) {
+        if (!endDate || fixedDate && fixedDate !== endDate && !window.confirm("終點日固定不動，目標才不會一直往後延。確定要變更嗎？")) {
             return;
         }
 
@@ -106,20 +118,35 @@ function HorizonEditor({ client, spaceId, date, horizon, onSaved, onClose }: {
         setError("");
 
         try {
-            onSaved(await client.saveHorizon(spaceId, { endDate, yearVision, weekVision }));
+            const result = await DraftSaver.save(draft, {
+                send: ({ base, value }) => client.saveHorizon(spaceId, { expected: base, value: { ...value, endDate: value.endDate! } }),
+                readLatest: async () => HorizonDraft.of(await client.readHorizon(spaceId)),
+                merge: (known, local, latest) => HorizonDraft.merge(known, local, latest),
+            });
+            if ("draft" in result) {
+                setDraft(result.draft);
+                setCombined(result.combined);
+                return;
+            }
+
+            onSaved(result.saved);
             onClose();
         } catch (reason) {
             console.error("Horizon save failed", reason);
+            setDraft(previous => ({ ...previous, attempted: draft.value }));
             setError("七年終點未儲存，請確認日期在十年內並重試。");
+        } finally {
             setBusy(false);
         }
     }
 
     return <Modal title="七年終點" onClose={() => { if (!busy) { onClose(); } }} wide>
         <fieldset disabled={busy}>
-            <label className="field">終點日<input type="date" value={endDate} onChange={event => setEndDate(event.target.value)}/></label>
-            <TextField id="horizon-year" label="7 年後的一年（選填）" rows={5} value={yearVision} onChange={setYearVision}/>
-            <TextField id="horizon-week" label="7 年後的一週（選填）" rows={5} value={weekVision} onChange={setWeekVision}/>
+            <label className="field">終點日<input type="date" value={endDate ?? ""} onChange={event => update({ endDate: event.target.value || null })}/></label>
+            <TextField id="horizon-year" label={visionLabels.yearVision + "（選填）"} rows={5} value={yearVision} onChange={text => update({ yearVision: text })}/>
+            <TextField id="horizon-week" label={visionLabels.weekVision + "（選填）"} rows={5} value={weekVision} onChange={text => update({ weekVision: text })}/>
+            {combinedVisions.length > 0 && <CombinedTextNotice names={combinedVisions}/>}
+            {combined.includes("endDate") && <Notice error>終點日已在另一個視窗設為 {fixedDate}，這裡先採用該日期。需要其他日期時，請重新選擇後儲存。</Notice>}
             {error && <Notice error>{error}</Notice>}
             <div className="planning-actions">
                 <button type="button" onClick={onClose}>取消</button>

@@ -8,7 +8,7 @@ import { checkpointSchema, resumeInputSchema, workStateSchema } from "../shared/
 import { accessGrantsSchema } from "../shared/AccessContracts.ts";
 import { assignmentsSchema, fieldSetSchema } from "../shared/CustomFieldContracts.ts";
 import { horizonSchema } from "../shared/HorizonContracts.ts";
-import { reviewInputSchema } from "../shared/ReviewContracts.ts";
+import { reviewTextSchema, reviewUpdateSchema } from "../shared/ReviewContracts.ts";
 
 export class APIResponses {
     static readonly id = z.number().int().positive();
@@ -37,9 +37,9 @@ export class APIResponses {
     static readonly focusState = z.object({ focus: this.focus.nullable(), history: z.array(this.focus), checkIns: z.array(this.checkIn), checkpoints: z.array(this.checkpoint), effortMinutes: z.number().nullable() });
     static readonly resumePoint = resumeInputSchema.extend({ id: this.id, createdAt: this.timestamp, resumedAt: this.timestamp.nullable() });
     static readonly resumption = z.object({ id: this.id, resumedAt: this.timestamp });
-    static readonly reviewNote = reviewInputSchema.omit({ date: true }).extend({ id: this.id, from: this.date, to: this.date, updatedAt: this.timestamp });
+    static readonly reviewNote = reviewTextSchema.extend({ id: this.id, period: reviewUpdateSchema.shape.period, from: this.date, to: this.date, updatedAt: this.timestamp });
     static readonly review = z.object({
-        period: reviewInputSchema.shape.period, from: this.date, to: this.date, note: this.reviewNote.nullable(),
+        period: reviewUpdateSchema.shape.period, from: this.date, to: this.date, note: this.reviewNote.nullable(),
         recordedDays: z.number().int(), completedEvents: z.number().int(), recordedEvents: z.number().int(), effortMinutes: z.number().nullable(),
         goals: z.array(z.object({ goal: this.goal, achievements: z.array(this.achievement), spaceId: this.id.optional(), spaceName: z.string().optional() })), records: z.array(this.execution.extend({ spaceId: this.id.optional(), spaceName: z.string().optional() })),
     });

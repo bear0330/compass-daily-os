@@ -124,7 +124,7 @@ flowchart LR
 
 [PlanningService.ts](../src/application/PlanningService.ts)、[PlanningRepository.ts](../src/infrastructure/PlanningRepository.ts) 及 [PlanningCalendar.ts](../src/domain/PlanningCalendar.ts) 負責驗證、分組及保存。
 
-- 草稿以空間為單位保存完整目標集合；revision 檢查防止多視窗或助理覆蓋其他變更。
+- 草稿以空間為單位保存完整目標集合；revision 檢查防止多視窗或助理覆蓋其他變更。七年終點與週期回顧以編輯開始時的內容（expected）檢查。內容已變更時 API 回傳 409，由[目標規劃的同時編輯規則](GOAL_PLANNING.md#同時編輯)處理。
 - 目標父子關係及分類須符合空間邊界，父子關係維持無循環。應用層驗證 JSON 參照、日期、指標及目標 ID。
 - 正式發行比較新舊集合內容與自訂欄位，為有變更的集合建立完整快照；跨集合移動及清空集合在同一交易完成。各集合以最大 version 取得最新版本。
 - 歷史快照保留當時的顯示值與規則。還原歷史版本建立新草稿，正式儲存才產生新版本。原始執行事件持續引用穩定目標 ID。

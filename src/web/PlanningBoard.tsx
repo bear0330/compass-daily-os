@@ -1,10 +1,12 @@
 import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { useEffect, useState } from "react";
+import { PlanningMerge, type PlanningOverlap } from "../domain/PlanningMerge.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
-import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
-import { HTTPClient } from "./HTTPClient.ts";
+import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot, type PlanContent, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
+import { DraftSaver } from "./DraftSaver.ts";
+import { HTTPClient, HTTPError } from "./HTTPClient.ts";
 import { LocalClock } from "./LocalClock.ts";
-import { Notice } from "./Fields.tsx";
+import { CombinedTextNotice, Notice } from "./Fields.tsx";
 import { HorizonPanel } from "./HorizonPanel.tsx";
 import { LabelBadges } from "./LabelBadges.tsx";
 import { GoalEditor } from "./GoalEditor.tsx";
@@ -16,6 +18,8 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const [definitions, setDefinitions] = useState<FieldSet[]>([]);
     const [collectionFields, setCollectionFields] = useState<Record<string, FieldAssignment[]>>({});
     const [goals, setGoals] = useState<Goal[]>([]);
+    const [attempted, setAttempted] = useState<PlanContent>();
+    const [overlaps, setOverlaps] = useState<PlanningOverlap[]>([]);
     const [scale, setScale] = useState(Scale.Year);
     const [year, setYear] = useState(Number(date.slice(0, 4)));
     const [month, setMonth] = useState(Number(date.slice(5, 7)));
@@ -34,10 +38,8 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         let active = true;
         Promise.all([client.readPlanning(space.id), client.listFieldSets()]).then(([value, sets]) => {
             if (active) {
-                setState(value);
-                setGoals(value.goals);
+                show(value);
                 setDefinitions(sets);
-                setCollectionFields(value.collectionFields);
             }
         }).catch(reason => {
             console.error("Planning load failed", reason);
@@ -70,9 +72,18 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             return;
         }
 
-        const timer = window.setTimeout(() => void save(false), 350);
+        const timer = window.setTimeout(() => void saveDraft(), 350);
         return () => window.clearTimeout(timer);
     }, [state, dirty, busy, editor, history, error, goals, collectionFields]);
+
+    /** Replaces the page's content with a saved plan, or with edits that still have to be saved on top of it. */
+    function show(value: PlanningState, content: PlanContent = value) {
+        setState(value);
+        setGoals(content.goals);
+        setCollectionFields(content.collectionFields);
+        setDirty(content !== value);
+        setAttempted(undefined);
+    }
 
     async function run(operation: () => Promise<void>) {
         setBusy(true);
@@ -121,21 +132,60 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         updateGoals(goals.map(goal => goal.id === id ? { ...goal, scale, period, position: goals.length } : goal));
     }
 
-    async function save(publish: boolean) {
+    async function saveDraft() {
         if (!state || editor) {
             return;
         }
 
-        setPublishing(publish);
         await run(async () => {
-            const value = await client.savePlanning(space.id, { revision: state.revision, goals, collectionFields }, publish);
+            let latest = state;
+            const value = { goals, collectionFields };
+            setAttempted(value);
 
-            setState(value);
-            setGoals(value.goals);
-            setCollectionFields(value.collectionFields);
-            setDirty(false);
-            setMessage(publish ? "正式版本已儲存" : "");
+            const result = await DraftSaver.save<PlanningState, PlanContent, PlanningOverlap>({ base: state, attempted, value }, {
+                send: draft => client.savePlanning(space.id, { ...draft.value, revision: latest.revision }, false),
+                readLatest: async () => latest = await client.readPlanning(space.id),
+                merge: (known, local, saved) => {
+                    const merge = new PlanningMerge();
+                    return { value: merge.apply(known, local, saved), combined: merge.overlaps };
+                },
+            });
+
+            if ("draft" in result) {
+                show(latest, result.draft.value);
+                setOverlaps(previous => [...previous, ...result.combined]);
+                return;
+            }
+
+            show(result.saved);
         });
+    }
+
+    /** Runs a decision the owner made on the displayed plan; when that plan is outdated, the owner decides again on the latest one. */
+    async function decide(operation: () => Promise<PlanningState>, success: string) {
+        await run(async () => {
+            try {
+                show(await operation());
+                setOverlaps([]);
+                setMessage(success);
+            } catch (reason) {
+                if (!HTTPError.isConflict(reason)) {
+                    throw reason;
+                }
+
+                show(await client.readPlanning(space.id));
+                setMessage("規劃剛在另一個視窗、裝置或助理那邊更新，已載入最新內容。請確認後再操作一次。");
+            }
+        });
+    }
+
+    async function publish() {
+        if (!state || editor) {
+            return;
+        }
+
+        setPublishing(true);
+        await decide(() => client.savePlanning(space.id, { revision: state.revision, goals, collectionFields }, true), "正式版本已儲存");
         setPublishing(false);
     }
 
@@ -151,16 +201,13 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             return;
         }
 
-        await run(async () => {
+        await decide(async () => {
             const value = await client.restoreVersion(space.id, history.version.id, state.revision);
-            setState(value);
-            setGoals(value.goals);
-            setCollectionFields(value.collectionFields);
             setHistory(undefined);
             setHistoryId(undefined);
-            setDirty(false);
-            setMessage("歷史版本已還原為草稿");
-        });
+
+            return value;
+        }, "歷史版本已還原為草稿");
     }
 
     if (!state) {
@@ -171,6 +218,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const key = PlanningCalendar.setKey({ scale, period: periods[0].period });
     const version = state.versions.find(item => item.setKey === key);
     const parentTitles = new Map(goals.map(goal => [goal.id, goal.title]));
+    const combinedTexts = overlaps.flatMap(overlap => "field" in overlap ? [overlap.name + " · " + (overlap.field ?? "補充說明")] : []);
     const displayed = history?.goals ?? goals;
 
     return <section className="section">
@@ -239,11 +287,13 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                     setEditor(undefined);
                 }
             }}/>}
+            {combinedTexts.length > 0 && <CombinedTextNotice names={combinedTexts} onDismiss={() => setOverlaps([])}/>}
+            {overlaps.map((overlap, index) => "otherTitle" in overlap && <Notice error key={index}>「{overlap.name}」在另一個視窗、裝置或助理那邊命名為「{overlap.otherTitle}」，目前採用這裡的名稱。</Notice>)}
             {message && <Notice error={error}>{message}</Notice>}
             <div className="planning-actions">
                 <span className="muted" role="status">{publishing ? "正在正式儲存…" : dirty ? error ? "草稿未儲存" : "正在自動儲存草稿…" : state.hasDraft ? "草稿已儲存" : "正式規劃"}</span>
-                {dirty && error && <button disabled={Boolean(editor || history)} onClick={() => save(false)}>重試自動儲存</button>}
-                <button className="primary" disabled={Boolean(editor || history) || dirty || !state.hasDraft} onClick={() => save(true)}>{publishing ? "正式儲存中…" : "正式儲存"}</button>
+                {dirty && error && <button disabled={Boolean(editor || history)} onClick={saveDraft}>重試自動儲存</button>}
+                <button className="primary" disabled={Boolean(editor || history) || dirty || !state.hasDraft} onClick={publish}>{publishing ? "正式儲存中…" : "正式儲存"}</button>
             </div>
         </fieldset>
     </section>;

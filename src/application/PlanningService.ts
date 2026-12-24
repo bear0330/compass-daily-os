@@ -2,7 +2,10 @@ import { GoalUpdateConflict } from "../domain/GoalUpdateConflict.ts";
 import { GoalUpdateForbidden } from "../domain/GoalUpdateForbidden.ts";
 import { goalUpdateSchema, quickGoalSchema, type QuickGoalInput, type GoalSnapshot } from "../shared/PlanningContracts.ts";
 import { draftSchema, restorationSchema, spaceInputSchema, dimensionInputSchema, labelInputSchema, type DraftInput, type VersionSnapshot, type PlanningState, type Space, type Dimension, type Label, type LabelInput } from "../shared/PlanningContracts.ts";
-import { horizonInputSchema, type Horizon, type HorizonInput } from "../shared/HorizonContracts.ts";
+import { horizonUpdateSchema, type Horizon, type HorizonInput } from "../shared/HorizonContracts.ts";
+import { StructuredValue } from "../shared/StructuredValue.ts";
+import { EditConflict } from "../domain/EditConflict.ts";
+import { HorizonDraft } from "../domain/HorizonDraft.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 
 export interface PlanningRepository {
@@ -102,7 +105,12 @@ export class PlanningService {
     }
 
     saveHorizon(spaceId: number, input: unknown) {
-        return this.horizons.save(spaceId, horizonInputSchema.parse(input));
+        const { expected, value } = horizonUpdateSchema.parse(input);
+        if (!StructuredValue.equals(HorizonDraft.of(this.horizons.read(spaceId)), expected)) {
+            throw new EditConflict("Seven-year horizon");
+        }
+
+        return this.horizons.save(spaceId, value);
     }
 
     allocateGoal(spaceId: number) {

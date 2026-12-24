@@ -198,7 +198,7 @@ export function usePersonalWorkday(client: HTTPClient, date: string, spaces: Spa
             setError(false);
             setMessage("今日紀錄已儲存");
         } catch (reason) {
-            if (reason instanceof HTTPError && reason.status === 409 && await rebase()) {
+            if (HTTPError.isConflict(reason) && await rebase()) {
                 return;
             }
 

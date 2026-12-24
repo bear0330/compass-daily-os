@@ -3,10 +3,10 @@ import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBl
 import type { ActionWorkUpdate, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
-import type { Horizon, HorizonInput } from "../shared/HorizonContracts.ts";
+import type { Horizon, HorizonUpdate } from "../shared/HorizonContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
-import type { ReviewPeriod, ReviewInput, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
+import type { ReviewPeriod, ReviewUpdate, ReviewSummary, ReviewNote } from "../shared/ReviewContracts.ts";
 import type { FieldSet, FieldSetInput, FieldInput, FieldAssignment } from "../shared/CustomFieldContracts.ts";
 import type { Compass, CompassInput, DailyEntry } from "../shared/Contracts.ts";
 import type { Space, PlanningState, DraftInput, GoalSnapshot, VersionSnapshot, Dimension, Label, Focus, FocusInput, CheckIn, CheckInInput, DailyFocusState } from "../shared/PlanningContracts.ts";
@@ -16,6 +16,11 @@ import type { ResumeInput, ResumePoint, WorkState, WorkStateInput } from "../sha
 export class HTTPError extends Error {
     constructor(readonly status: number, message: string) {
         super(message);
+    }
+
+    /** The saved content changed after this window read it. */
+    static isConflict(reason: unknown) {
+        return reason instanceof HTTPError && reason.status === 409;
     }
 }
 
@@ -123,7 +128,7 @@ export class HTTPClient {
         return this.request<Horizon | null>(this.spacePath(spaceId, "horizon"));
     }
 
-    saveHorizon(spaceId: number, value: HorizonInput) {
+    saveHorizon(spaceId: number, value: HorizonUpdate) {
         return this.request<Horizon>(this.spacePath(spaceId, "horizon"), "PUT", value);
     }
 
@@ -325,7 +330,7 @@ export class HTTPClient {
         return this.request<ReviewSummary>(this.reviewPath(spaceId, "period-reviews") + "?" + new URLSearchParams({ period: String(period), date }));
     }
 
-    saveReview(spaceId: number | null, input: ReviewInput) {
+    saveReview(spaceId: number | null, input: ReviewUpdate) {
         return this.request<ReviewNote>(this.reviewPath(spaceId, "period-reviews"), "PUT", input);
     }
 
