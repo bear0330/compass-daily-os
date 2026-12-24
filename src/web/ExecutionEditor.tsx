@@ -18,6 +18,7 @@ export function ExecutionEditor({ client, spaceId, date, itemId, objectiveId, re
             date, title: "", content: "", completion: null, objectiveIds: objectiveId ? [objectiveId] : [],
             measurements: [], compassItemIds: itemId ? [itemId] : [],
         };
+
         return { base: initial, value: initial };
     });
     const { value } = draft;

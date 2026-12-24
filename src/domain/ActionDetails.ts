@@ -32,6 +32,7 @@ export class ActionDetails {
         const combined = this.textFields.filter(field => {
             const result = ConcurrentMerge.text({ base: known.base[field], attempted: known.attempted?.[field] }, local[field], latest[field]);
             value[field] = result.text;
+
             return result.combined;
         });
 

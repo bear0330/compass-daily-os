@@ -34,6 +34,7 @@ export class RecordSaver {
         return this.save(draft, {
             send: ({ base, value }) => {
                 const changes = ExecutionDraft.changes(base, value);
+
                 return Object.keys(changes).length ? this.client.updateExecution(this.spaceId, this.id, { expected: base, changes }) : this.readLatest();
             },
             read: latest => latest,
@@ -55,6 +56,7 @@ export class RecordSaver {
             const latest = operations.read(await this.readLatest());
             const { value, combined } = operations.merge(draft, draft.value, latest);
             draft = { base: latest, value };
+
             if (combined.length) {
                 return { draft, combined };
             }

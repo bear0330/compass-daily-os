@@ -110,6 +110,7 @@ export function GoalProgress({ client, spaceId, goal, date, revision }: {
 /** Sends only the tick, so notes and labels added elsewhere stay as they are. */
 function toggleCompletion(client: HTTPClient, spaceId: number, record: ExecutionRecord) {
     const completion = record.completion === Completion.Done ? null : Completion.Done;
+
     return new RecordSaver(client, spaceId, record.date, record.id).saveRecord({ base: record, value: { ...record, completion } });
 }
 

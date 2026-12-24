@@ -27,6 +27,7 @@ export class ConcurrentMerge {
     static list(base: number[], local: number[], latest: number[]) {
         const added = local.filter(id => !base.includes(id) && !latest.includes(id));
         const removed = new Set(base.filter(id => !local.includes(id)));
+
         return [...latest.filter(id => !removed.has(id)), ...added];
     }
 }
