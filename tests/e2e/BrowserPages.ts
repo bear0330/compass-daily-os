@@ -441,6 +441,10 @@ export class DailyPage {
         return this.page.locator(".compass-task").filter({ has: this.page.getByText(title, { exact: true }) });
     }
 
+    private async expandLabels(dialog: Locator) {
+        await dialog.getByRole("button", { name: /^(＋ 選擇|修改)標籤$/ }).click();
+    }
+
     async verifyActionLabel(title: string, label: string) {
         await expect(this.compassTask(title).getByText(label, { exact: true }), "The action shows its label in the compass").toBeVisible();
     }
@@ -449,6 +453,7 @@ export class DailyPage {
         const task = this.compassTask(title);
         await task.getByRole("button", { name: "編輯 " + title, exact: true }).click();
         const dialog = this.page.getByRole("dialog");
+        await this.expandLabels(dialog);
         await dialog.getByRole("checkbox", { name: previous, exact: true }).uncheck();
         await dialog.getByRole("checkbox", { name: next, exact: true }).check();
         await dialog.getByRole("button", { name: "儲存", exact: true }).click();
@@ -457,10 +462,15 @@ export class DailyPage {
         await expect(task.getByText(previous, { exact: true }), "The replaced label is gone").toHaveCount(0);
     }
 
-    async verifyCompactLabels(title: string, lastLabel: string) {
+    async verifyCompactLabels(title: string, chosenLabel: string, lastLabel: string) {
         await this.compassTask(title).getByRole("button", { name: "編輯 " + title, exact: true }).click();
         const dialog = this.page.getByRole("dialog");
-        const labels = dialog.getByRole("group", { name: "標籤", exact: true }).locator("label");
+        const picker = dialog.getByRole("group", { name: "標籤", exact: true });
+        const labels = picker.locator("label");
+        await expect(picker.getByText(chosenLabel, { exact: true }), "The chosen label is visible right away").toBeVisible();
+        await expect(labels, "The other labels stay folded").toHaveCount(0);
+
+        await this.expandLabels(dialog);
         await expect(labels.filter({ hasText: lastLabel })).toBeVisible();
 
         const boxes = await labels.evaluateAll(items => items.map(item => ({ top: item.getBoundingClientRect().top, height: item.getBoundingClientRect().height })));
@@ -468,6 +478,8 @@ export class DailyPage {
         expect(rows.length, "The labels wrap onto a second row").toBeGreaterThan(1);
         expect(rows[1] - rows[0] - boxes[0].height, "Wrapped rows sit close together").toBeLessThanOrEqual(4);
 
+        await picker.getByRole("button", { name: "收合標籤", exact: true }).click();
+        await expect(labels).toHaveCount(0);
         await dialog.getByRole("button", { name: "取消", exact: true }).click();
     }
 
@@ -514,6 +526,7 @@ export class DailyPage {
         const field = dialog.getByRole("textbox", { name: "備註（選填）", exact: true });
         await field.fill(note);
         expect((await field.boundingBox())!.height, "The action note has a compact initial height").toBeLessThan(90);
+        await this.expandLabels(dialog);
         await dialog.getByRole("checkbox", { name: label, exact: true }).check();
         await dialog.getByRole("button", { name: "新增", exact: true }).click();
         await expect(this.page.locator(".compass-task-body").getByText(title, { exact: true }), "New action appears in the compass").toBeVisible();
@@ -754,6 +767,7 @@ export class DailyPage {
         await this.page.getByRole("button", { name: "新增日目標", exact: true }).click();
         await this.page.getByPlaceholder("例如：看一下黃金走勢").fill(title);
 
+        await this.expandLabels(this.page.getByRole("dialog"));
         const label = this.page.getByRole("checkbox", { name: labelName, exact: true });
         await expect(label, "Quick daily goal editor offers the space label").toBeVisible();
         await label.check();

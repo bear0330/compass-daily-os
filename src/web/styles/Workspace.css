@@ -32,6 +32,11 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .check-field { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 14px; }
 .check-options { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 8px 0 14px; }
 .check-options .check-field { min-height: 36px; margin-bottom: 0; }
+.label-picker { margin-bottom: 14px; }
+.label-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.label-summary button { min-height: 32px; padding: 4px 6px; color: var(--accent); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.label-heading { font-size: 13px; font-weight: 650; }
+.label-picker .check-options { margin: 4px 0 0; }
 .check-options input { width: 16px; min-height: 16px; }
 .compass-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; background: transparent; border-radius: var(--radius); align-items: stretch; }
 .compass-cell { --cell-tone: var(--tone-teal); min-width: 0; padding: 12px; border: 1px solid var(--line); border-top: 3px solid var(--cell-tone); border-radius: var(--radius); background: color-mix(in srgb, var(--cell-tone) 5%, var(--surface)); display: flex; flex-direction: column; gap: 5px; }

@@ -63,10 +63,10 @@ export class WorkspaceScenario {
         return this.write("POST", this.businessPath("daily-objectives"), { title, date: this.date, dimensionId: null, parentId: null });
     }
 
-    async addCompassAction(title: string) {
+    async addCompassAction(title: string, labelIds: number[] = []) {
         const [compass] = await this.read(this.businessPath("compasses"));
         return this.write("POST", this.businessPath("execution-records"), {
-            date: this.date, title, content: "", completion: null, checklist: true, objectiveIds: [], measurements: [], compassItemIds: [compass.items[0].id],
+            date: this.date, title, content: "", completion: null, checklist: true, objectiveIds: [], labelIds, measurements: [], compassItemIds: [compass.items[0].id],
         });
     }
 
