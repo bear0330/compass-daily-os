@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { AwarenessPicks } from "../domain/AwarenessPicks.ts";
 import type { AwarenessDay, AwarenessNote } from "../shared/AwarenessContracts.ts";
 import type { ActionPlacement } from "./AwarenessActionDialog.tsx";
 import { AwarenessBoard } from "./AwarenessBoard.tsx";
@@ -22,9 +21,9 @@ const panelTitles: Record<AwarenessPanel, string> = {
 /** What the owner decided the day before: how to act next time, and work arranged for this day. */
 class PreviousDecisions {
     static read({ current, previous }: { current: AwarenessDay; previous: AwarenessDay }): AwarenessNote[] {
-        return AwarenessPicks.picked(previous.notes, "isImprovement")
-            .map(note => ({ ...note, action: note.action?.date === current.date ? note.action : null }))
-            .filter(note => note.nextTime.trim() || note.action);
+        return previous.notes
+            .map(note => ({ ...note, nextTime: note.isImprovement ? note.nextTime.trim() : "", action: note.action?.date === current.date ? note.action : null }))
+            .filter(note => note.nextTime || note.action);
     }
 }
 
@@ -62,7 +61,7 @@ export function AwarenessPanelDialog({ panel, awareness, placement, journal, onJ
 
 function DecisionList({ notes }: { notes: AwarenessNote[] }) {
     return <ul className="awareness-decisions">{notes.map(note => <li key={note.id}>
-        <p className="muted">{note.negative}</p>
+        <p className="muted">{note.negative || note.positive}</p>
         {note.nextTime && <p>下次：{note.nextTime}</p>}
         {note.action && <p>今天要做：{note.action.title}{note.action.done && "（已完成）"}</p>}
     </li>)}</ul>;

@@ -153,6 +153,8 @@ test("Owner writes thoughts on a phone as soon as the day opens", async ({ page 
 
     await page.getByRole("button", { name: "後一天", exact: true }).click();
     await expect(page.locator(".compass-cell[data-center=true]").getByText("傳訊息恭喜他", { exact: true }), "The follow-up is in tomorrow's nine-grid").toBeVisible();
+    await book.openFromHeading(/^前一天的決定/);
+    await expect(book.dialog).toContainText("今天要做：傳訊息恭喜他");
 });
 
 test("Owner's line stays in place when the connection drops", async ({ page }) => {
