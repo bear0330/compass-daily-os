@@ -196,7 +196,7 @@ export class CompassTools {
 
         if (this.client.canAccessPersonal("awareness-days/2027-01-01/notes/1", "PUT")) {
             server.registerTool("compass_update_awareness_note", {
-                description: "Edit one awareness note at the owner's request. Read compass_awareness_day first, pass the note without its id as expected and the complete new content as value, keeping text the owner did not ask to change. Do not judge or rewrite the owner's feelings. On HTTP 409 reread and reconsider. No deletion.",
+                description: "Edit one awareness note at the owner's request. Read compass_awareness_day first, pass the note without its id and action as expected and the complete new content as value, keeping text the owner did not ask to change. Do not judge or rewrite the owner's feelings. On HTTP 409 reread and reconsider. No deletion.",
                 inputSchema: awarenessUpdateSchema.extend({ date, noteId: id }),
                 annotations,
             }, ({ date, noteId, ...input }) => this.invoke(() => this.client.updateAwarenessNote(date, noteId, input)));

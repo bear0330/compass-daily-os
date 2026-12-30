@@ -1,14 +1,18 @@
+import { Completion } from "../shared/ExecutionContracts.ts";
 import type { AwarenessContent, AwarenessNote, AwarenessTheme, AwarenessThemeUpdate } from "../shared/AwarenessContracts.ts";
 
 type Flag = "todoDone" | "isBest" | "isImprovement";
-type NoteRow = Omit<AwarenessNote, Flag> & Record<Flag, number>;
+type ActionColumns = { actionId: number | null; actionDate: string; actionTitle: string; actionCompletion: Completion | null };
+type NoteRow = Omit<AwarenessNote, Flag | "action"> & Record<Flag, number> & ActionColumns;
 type ThemeRow = Omit<AwarenessTheme, "archived"> & { archived: number };
 
 export class AwarenessRepository {
-    private static readonly columns = "id,minute_of_day AS minuteOfDay,awareness_theme_id AS themeId,positive,negative,todo,todo_done AS todoDone,is_best AS isBest,is_improvement AS isImprovement,next_time AS nextTime";
+    private static readonly selection = "SELECT n.id,n.minute_of_day AS minuteOfDay,n.awareness_theme_id AS themeId,n.positive,n.negative,n.todo,n.todo_done AS todoDone,n.is_best AS isBest,n.is_improvement AS isImprovement,n.next_time AS nextTime,e.id AS actionId,e.business_date AS actionDate,e.title AS actionTitle,e.completion AS actionCompletion FROM awareness_note n LEFT JOIN execution_record e ON e.id=n.execution_record_id";
 
-    private static toNote(row: NoteRow): AwarenessNote {
-        return { ...row, todoDone: !!row.todoDone, isBest: !!row.isBest, isImprovement: !!row.isImprovement };
+    private static toNote({ actionId, actionDate, actionTitle, actionCompletion, ...row }: NoteRow): AwarenessNote {
+        const action = actionId === null ? null : { id: actionId, date: actionDate, title: actionTitle, done: actionCompletion === Completion.Done };
+
+        return { ...row, todoDone: !!row.todoDone, isBest: !!row.isBest, isImprovement: !!row.isImprovement, action };
     }
 
     private static bindings(value: AwarenessContent) {
@@ -22,22 +26,32 @@ export class AwarenessRepository {
     }
 
     listNotes(date: string) {
-        return this.sql.exec<NoteRow>("SELECT " + AwarenessRepository.columns + " FROM awareness_note WHERE business_date=? ORDER BY minute_of_day,id", date).toArray().map(AwarenessRepository.toNote);
+        return this.sql.exec<NoteRow>(AwarenessRepository.selection + " WHERE n.business_date=? ORDER BY n.minute_of_day,n.id", date).toArray().map(AwarenessRepository.toNote);
+    }
+
+    private readNote(id: number) {
+        return AwarenessRepository.toNote(this.sql.exec<NoteRow>(AwarenessRepository.selection + " WHERE n.id=?", id).one());
     }
 
     createNote(date: string, value: AwarenessContent) {
         const now = new Date().toISOString();
-        const row = this.sql.exec<NoteRow>("INSERT INTO awareness_note(minute_of_day,awareness_theme_id,positive,negative,todo,todo_done,is_best,is_improvement,next_time,business_date,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING " + AwarenessRepository.columns,
+        const { id } = this.sql.exec<{ id: number }>("INSERT INTO awareness_note(minute_of_day,awareness_theme_id,positive,negative,todo,todo_done,is_best,is_improvement,next_time,business_date,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
             ...AwarenessRepository.bindings(value), date, now, now).one();
 
-        return AwarenessRepository.toNote(row);
+        return this.readNote(id);
     }
 
     updateNote(id: number, value: AwarenessContent) {
-        const row = this.sql.exec<NoteRow>("UPDATE awareness_note SET minute_of_day=?,awareness_theme_id=?,positive=?,negative=?,todo=?,todo_done=?,is_best=?,is_improvement=?,next_time=?,updated_at=? WHERE id=? RETURNING " + AwarenessRepository.columns,
-            ...AwarenessRepository.bindings(value), new Date().toISOString(), id).one();
+        this.sql.exec("UPDATE awareness_note SET minute_of_day=?,awareness_theme_id=?,positive=?,negative=?,todo=?,todo_done=?,is_best=?,is_improvement=?,next_time=?,updated_at=? WHERE id=?",
+            ...AwarenessRepository.bindings(value), new Date().toISOString(), id);
 
-        return AwarenessRepository.toNote(row);
+        return this.readNote(id);
+    }
+
+    linkAction(id: number, executionId: number) {
+        this.sql.exec("UPDATE awareness_note SET execution_record_id=? WHERE id=?", executionId, id);
+
+        return this.readNote(id);
     }
 
     removeNote(id: number) {

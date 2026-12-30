@@ -1,4 +1,4 @@
-import type { AwarenessContent, AwarenessDay, AwarenessNote, AwarenessTheme, AwarenessThemeUpdate, AwarenessUpdate } from "../shared/AwarenessContracts.ts";
+import type { AwarenessActionInput, AwarenessContent, AwarenessDay, AwarenessNote, AwarenessTheme, AwarenessThemeUpdate, AwarenessUpdate } from "../shared/AwarenessContracts.ts";
 import type { PersonalDailyState, PersonalDailyUpdate } from "../shared/PersonalDailyContracts.ts";
 import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { ActionWorkUpdate, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
@@ -108,6 +108,10 @@ export class HTTPClient {
 
     saveAwarenessNote(date: string, id: number, value: AwarenessUpdate) {
         return this.request<AwarenessNote>("/api/v1/personal/awareness-days/" + date + "/notes/" + id, "PUT", value);
+    }
+
+    arrangeAwarenessAction(date: string, id: number, value: AwarenessActionInput) {
+        return this.request<AwarenessNote>("/api/v1/personal/awareness-days/" + date + "/notes/" + id + "/actions", "POST", value);
     }
 
     deleteAwarenessNote(date: string, id: number) {

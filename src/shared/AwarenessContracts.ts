@@ -20,11 +20,17 @@ export type AwarenessContent = z.infer<typeof awarenessContentSchema>;
 
 export const awarenessInputSchema = awarenessContentSchema.refine(value => [value.positive, value.negative].some(side => side.trim()), "Record at least one side");
 
-export const awarenessNoteSchema = awarenessContentSchema.extend({ id });
+/** The work a note led to; it lives with the other actions of its own date. */
+const awarenessActionSchema = z.object({ id, date: z.iso.date(), title: z.string(), done: z.boolean() });
+
+export const awarenessActionInputSchema = z.strictObject({ spaceId: id, date: z.iso.date(), title: z.string().trim().min(1).max(120) });
+export type AwarenessActionInput = z.infer<typeof awarenessActionInputSchema>;
+
+export const awarenessNoteSchema = awarenessContentSchema.extend({ id, action: awarenessActionSchema.nullable() });
 export type AwarenessNote = z.infer<typeof awarenessNoteSchema>;
 
 export const awarenessUpdateSchema = z.strictObject({
-    expected: awarenessContentSchema.describe("The note this edit started from, without its id"),
+    expected: awarenessContentSchema.describe("The note this edit started from, without its id and action"),
     value: awarenessInputSchema,
 });
 export type AwarenessUpdate = z.infer<typeof awarenessUpdateSchema>;

@@ -6,7 +6,7 @@ import { AwarenessPicks } from "../src/domain/AwarenessPicks.ts";
 const content = (changes = {}) => ({ ...AwarenessDraft.empty(600), ...changes });
 
 test("Best moments join the success journal once and leave the owner's text as written", () => {
-    const notes = [content({ positive: "Listened", isBest: true }), content({ positive: "Not picked" })].map((note, id) => ({ ...note, id }));
+    const notes = [content({ positive: "Listened", isBest: true }), content({ positive: "Not picked" })].map((note, id) => ({ ...note, id, action: null }));
 
     assert.equal(AwarenessPicks.addBestToJournal("", notes), "Listened");
     assert.equal(AwarenessPicks.addBestToJournal("Took a walk\n", notes), "Took a walk\nListened");

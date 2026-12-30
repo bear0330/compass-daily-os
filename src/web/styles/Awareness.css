@@ -1,4 +1,10 @@
 .awareness-capture { position: fixed; right: 20px; bottom: 20px; z-index: 15; border-radius: 999px; padding-inline: 18px; color: var(--accent); border-color: var(--accent); background: var(--surface); font-weight: 700; box-shadow: var(--shadow); }
+.awareness-entry { margin-bottom: 18px; padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.awareness-entry > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; overflow-wrap: anywhere; }
+.awareness-entry a { color: var(--accent); margin-left: auto; padding: 4px 0; }
+.awareness-form .field { margin-bottom: 10px; }
+.awareness-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.awareness-form-actions .plain { margin-right: auto; padding-inline: 4px; color: var(--muted); font-size: 13px; }
 .awareness-sides { display: flex; gap: 10px; margin-bottom: 10px; }
 .awareness-sides label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
 .awareness-sides label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
@@ -22,6 +28,8 @@
 .awareness-note p + .awareness-todo { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .awareness-add { min-height: 32px; padding: 4px 0; font-size: 13px; color: var(--muted); }
 .awareness-next { padding-left: 27px; }
+.awareness-next .awareness-add { margin-right: 18px; }
+.modal-body .awareness-target { margin-bottom: 12px; overflow-wrap: anywhere; }
 .awareness-reminder { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); overflow-wrap: anywhere; }
 .awareness-reminder ul { list-style: none; margin: 6px 0; padding: 0; }
 .awareness-reminder li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 3px 0; }
@@ -29,6 +37,12 @@
 .awareness-themes { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
 .awareness-themes li { display: flex; gap: 8px; }
 .awareness-themes li button { flex: none; }
+@media (min-width: 721px) {
+    .awareness-entry .awareness-form { display: grid; grid-template-columns: minmax(0,1fr) 240px auto; gap: 0 12px; align-items: end; }
+    .awareness-entry .awareness-form > * { margin-bottom: 0; }
+    .awareness-entry .awareness-form > .field:nth-child(2) { order: 1; grid-column: 1 / -1; margin-top: 10px; }
+    .awareness-entry .awareness-form > .notice { order: 2; grid-column: 1 / -1; margin-top: 10px; }
+}
 @media (max-width: 720px) {
     .awareness-grid { grid-template-columns: minmax(0,1fr); }
 }

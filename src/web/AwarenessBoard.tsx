@@ -11,7 +11,7 @@ import type { Awareness } from "./useAwareness.ts";
 
 type Editing = { note?: AwarenessNote; focus?: AwarenessTextField };
 
-/** PDCA D: every moment noticed during the day, laid out like a page of the six-times book. */
+/** PDCA C: every moment noticed during the day, laid out like a page of the six-times book. */
 export function AwarenessBoard({ awareness }: { awareness: Awareness }) {
     const [showsPrevious, setShowsPrevious] = useState(false);
     const [editing, setEditing] = useState<Editing>();
@@ -26,9 +26,9 @@ export function AwarenessBoard({ awareness }: { awareness: Awareness }) {
     const day = showsPrevious ? days.previous : days.current;
     const [previousLabel, currentLabel] = days.current.date === LocalClock.today() ? ["昨天", "今天"] : ["前日", "當日"];
 
-    return <section className="awareness" aria-label="六時書">
+    return <section className="awareness" id="six-times-book" aria-label="六時書">
         <div className="section-heading">
-            <h3>D · 六時書</h3>
+            <h3>C · 六時書</h3>
             <div className="awareness-tools">
                 <button type="button" aria-pressed={showsPrevious} onClick={() => setShowsPrevious(true)}>{previousLabel}</button>
                 <button type="button" aria-pressed={!showsPrevious} onClick={() => setShowsPrevious(false)}>{currentLabel}</button>
@@ -38,7 +38,7 @@ export function AwarenessBoard({ awareness }: { awareness: Awareness }) {
         </div>
         {error && <Notice error>{error}</Notice>}
         {day.notes.length ? <div className="awareness-grid">{day.notes.map(note => <NoteCard key={note.id} note={note} day={day} onEdit={focus => setEditing({ note, focus })} onTodo={todoDone => awareness.change(day.date, note, { todoDone })}/>)}</div>
-            : <p className="muted">{showsPrevious ? previousLabel : currentLabel}沒有記錄。念頭起來時按右下角「記一筆」，或按 Alt（Option）+ M。</p>}
+            : <p className="muted">{showsPrevious ? previousLabel : currentLabel}沒有記錄。念頭起來時，在頁面最上方或右下角記一筆，或按 Alt（Option）+ M。</p>}
         {editing && <AwarenessNoteDialog awareness={awareness} date={day.date} themes={day.themes} note={editing.note} focus={editing.focus} onClose={() => setEditing(undefined)}/>}
         {choosingThemes && <AwarenessThemeDialog awareness={awareness} themes={day.themes} onClose={() => setChoosingThemes(false)}/>}
     </section>;

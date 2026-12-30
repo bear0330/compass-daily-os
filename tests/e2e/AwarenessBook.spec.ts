@@ -15,7 +15,7 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
     await page.getByRole("button", { name: "今日", exact: true }).click();
     await expect(book.note(impatient).getByLabel("煩惱"), "A leading minus marks the thought as unwholesome").toBeVisible();
 
-    await book.captureWithMouse(listened, "＋ 善念");
+    await book.captureAtTop(listened, "＋ 善念");
     await expect(book.note(listened).getByLabel("善念"), "The open page shows a new note without reloading").toBeVisible();
 
     await book.addTodo(impatient, "下午把他的話聽完");
@@ -28,6 +28,7 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
     await book.addBestToJournal();
     await book.pick("最想改進的", impatient).check();
     await book.writeNextTime("先問他卡在哪裡");
+    await book.arrangeAction("找他把話說完");
     await new DailyPage(page).waitForDailySave();
 
     await page.reload();
@@ -36,7 +37,14 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
     await expect(book.note(impatient).getByRole("checkbox"), "The finished follow-up stays ticked").toBeChecked();
 
     await page.getByRole("button", { name: "後一天", exact: true }).click();
-    await expect(book.reminder, "The next day starts with yesterday's decision").toContainText("先問他卡在哪裡");
+    await expect(book.reminder, "The next day opens with yesterday's decision").toBeInViewport();
+    await expect(book.reminder).toContainText("下次：先問他卡在哪裡");
+    await expect(book.reminder).toContainText("今天要做：找他把話說完");
+
+    const action = page.locator(".space-execution-list .goal-card").filter({ hasText: "找他把話說完" });
+    await action.getByRole("checkbox", { name: "完成", exact: true }).click();
+    await expect(book.reminder, "Ticking the action as ordinary work answers the thought").toContainText("（已完成）");
+
     await expect(book.note(impatient), "The new day has its own page").toHaveCount(0);
     await book.showDay("前日");
     await expect(book.note(impatient)).toBeVisible();
@@ -96,7 +104,7 @@ test("Owner and assistant write in the same note without losing either text", as
     await book.captureByKeyboard("-急著打斷別人");
 
     const { date } = scenario;
-    const { notes: [{ id: noteId, ...expected }] } = await assistant.call("compass_awareness_day", { date });
+    const { notes: [{ id: noteId, action: _action, ...expected }] } = await assistant.call("compass_awareness_day", { date });
     await book.openNote("急著打斷別人");
     await book.dialog.getByLabel("＋ 善念").fill("後來有道歉");
     await assistant.call("compass_update_awareness_note", { date, noteId, expected, value: { ...expected, todo: "明早先聽兩分鐘" } });
@@ -104,6 +112,21 @@ test("Owner and assistant write in the same note without losing either text", as
 
     await expect(book.note("急著打斷別人")).toContainText("後來有道歉");
     await expect(book.note("急著打斷別人"), "The assistant's addition is kept").toContainText("明早先聽兩分鐘");
+});
+
+test("Owner writes thoughts on a phone as soon as the day opens", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    const book = new AwarenessPage(page);
+
+    await book.captureAtTop("羨慕朋友的成就", "－ 煩惱", "傳訊息恭喜他");
+    await expect(book.note("羨慕朋友的成就"), "A follow-up known right away is kept with the thought").toContainText("傳訊息恭喜他");
+
+    await page.getByRole("link", { name: /看今天的六時書/ }).click();
+    await expect(book.note("羨慕朋友的成就"), "One tap leads to the page far below").toBeInViewport();
+
+    await book.captureWithMouse("替他高興", "＋ 善念");
+    await expect(book.note("替他高興"), "Writing also works from further down the page").toBeVisible();
 });
 
 test("Owner's line stays in place when the connection drops", async ({ page }) => {
@@ -118,6 +141,7 @@ test("Owner's line stays in place when the connection drops", async ({ page }) =
     await expect(book.dialog.getByRole("textbox")).toHaveValue("想起老朋友");
 
     await page.unrouteAll();
-    await book.saveDialog();
+    await page.keyboard.press("Enter");
+    await expect(book.dialog).toHaveCount(0);
     await expect(book.note("想起老朋友")).toBeVisible();
 });

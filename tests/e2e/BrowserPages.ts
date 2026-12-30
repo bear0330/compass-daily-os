@@ -1028,7 +1028,7 @@ export class FocusPage {
     }
 }
 
-/** The six-times book: quick capture on every page, the day's page in PDCA D and the picks in PDCA A. */
+/** The six-times book: entry at the top of the day and on every page, the page in PDCA C, the decisions in PDCA A. */
 export class AwarenessPage {
     constructor(private readonly page: Page) {}
 
@@ -1041,7 +1041,7 @@ export class AwarenessPage {
     }
 
     get reminder() {
-        return this.page.getByRole("complementary", { name: "前一天決定的下次做法" });
+        return this.page.getByRole("complementary", { name: "前一天的決定" });
     }
 
     get dialog() {
@@ -1069,7 +1069,25 @@ export class AwarenessPage {
         await this.page.getByRole("button", { name: "＋ 記一筆", exact: true }).click();
         await this.dialog.getByRole("textbox").fill(line);
         await this.dialog.getByRole("radio", { name: side, exact: true }).check();
-        await this.saveDialog();
+        await this.dialog.getByRole("button", { name: "記下", exact: true }).click();
+        await expect(this.dialog).toHaveCount(0);
+    }
+
+    /** Writes at the top of the day without opening anything; the follow-up is optional. */
+    async captureAtTop(line: string, side: string, todo?: string) {
+        const entry = this.page.getByRole("region", { name: "記念頭", exact: true });
+        await expect(entry.getByRole("textbox"), "The owner writes without scrolling").toBeInViewport();
+        await entry.getByRole("textbox").fill(line);
+        await entry.getByRole("radio", { name: side, exact: true }).check();
+
+        if (todo !== undefined) {
+            await entry.getByRole("button", { name: "＋ 要做的", exact: true }).click();
+            await entry.getByLabel(/^要做的/).fill(todo);
+        }
+
+        await entry.getByRole("button", { name: "記下", exact: true }).click();
+        await expect(entry.getByRole("status"), "The owner sees that it was kept").toHaveText("已記下：" + line);
+        await expect(entry.getByRole("textbox"), "The entry is ready for the next thought").toHaveValue("");
     }
 
     async openNote(text: string) {
@@ -1095,6 +1113,15 @@ export class AwarenessPage {
         await this.saveDialog();
 
         await expect(this.review.getByText("下次：" + nextTime, { exact: true })).toBeVisible();
+    }
+
+    /** Leaves the suggested day, which is tomorrow. */
+    async arrangeAction(title: string) {
+        await this.review.getByRole("button", { name: "＋ 安排行動", exact: true }).click();
+        await this.dialog.getByLabel("要做什麼").fill(title);
+        await this.dialog.getByRole("button", { name: "安排", exact: true }).click();
+        await expect(this.dialog).toHaveCount(0);
+        await expect(this.review.getByText("要做：" + title)).toBeVisible();
     }
 
     async addBestToJournal() {

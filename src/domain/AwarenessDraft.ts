@@ -12,7 +12,7 @@ export class AwarenessDraft {
         return { minuteOfDay, themeId: null, positive: "", negative: "", todo: "", todoDone: false, isBest: false, isImprovement: false, nextTime: "" };
     }
 
-    static of({ id: _id, ...content }: AwarenessNote): AwarenessContent {
+    static of({ id: _id, action: _action, ...content }: AwarenessNote): AwarenessContent {
         return content;
     }
 

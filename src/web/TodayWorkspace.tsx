@@ -2,6 +2,9 @@ import { useEffect } from "react";
 import type { Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { usePersonalWorkday } from "./usePersonalWorkday.ts";
+import { AwarenessQuickEntry } from "./AwarenessCapture.tsx";
+import { NextTimeReminder } from "./AwarenessReview.tsx";
+import { useAwareness } from "./useAwareness.ts";
 import { DailyEditor } from "./DailyEditor.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
 import { CombinedTextNotice, Notice } from "./Fields.tsx";
@@ -13,12 +16,13 @@ import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { LocalClock } from "./LocalClock.ts";
 
-export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, awarenessRevision, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
-    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number; awarenessRevision: number;
+export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, awarenessRevision, onCaptured, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number; awarenessRevision: number; onCaptured: () => void;
     onSelectSpace: (id: number) => void; onSettings: () => void; onChangeDate: (date: string) => void;
     onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
 }) {
     const workday = usePersonalWorkday(client, date, spaces, settingsRevision);
+    const awareness = useAwareness(client, date, awarenessRevision);
     const { day, compasses, dirty, busy } = workday;
     const current = day?.spaces.get(spaceId);
     const blocked = !!day?.state.conflictFields.length && !day.resolved;
@@ -39,6 +43,8 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                 <button type="button" disabled={busy} onClick={() => onChangeDate(LocalClock.today())}>回到今日</button>
             </div>
         </div>
+        {date === LocalClock.today() && <AwarenessQuickEntry client={client} onCaptured={onCaptured}/>}
+        <NextTimeReminder awareness={awareness}/>
         {ready && day.combined.length > 0 && <CombinedNotice fields={day.combined} spaces={spaces} compasses={compasses} onDismiss={workday.dismissCombined}/>}
         {workday.storageError && <Notice error>瀏覽器無法保留未儲存的內容，請等候儲存完成後再重新整理。</Notice>}
         {workday.loadError && <><Notice error>{workday.loadError}</Notice><button type="button" onClick={workday.reload}>重新讀取</button></>}
@@ -48,7 +54,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
             {blocked && <PersonalDailyReview key={day.state.revision} state={day.state} value={day.value} onResolve={workday.resolve}/>}
             <div className="daily-entry">
                 <fieldset disabled={blocked}>
-                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision} awarenessRevision={awarenessRevision}
+                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision} awareness={awareness}
                         value={day.value} spaceValue={current.value} compasses={compasses.get(spaceId)!} allCompasses={compasses}
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
                         onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>

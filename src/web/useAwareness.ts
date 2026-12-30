@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AwarenessDraft, type AwarenessTextField } from "../domain/AwarenessDraft.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
-import type { AwarenessContent, AwarenessDay, AwarenessNote, AwarenessThemeUpdate } from "../shared/AwarenessContracts.ts";
+import type { AwarenessActionInput, AwarenessContent, AwarenessDay, AwarenessNote, AwarenessThemeUpdate } from "../shared/AwarenessContracts.ts";
 import { DraftSaver, type Draft } from "./DraftSaver.ts";
 import type { HTTPClient } from "./HTTPClient.ts";
 
@@ -47,6 +47,11 @@ export function useAwareness(client: HTTPClient, date: string, revision: number)
         updateNotes(day, notes => [...notes, saved]);
 
         return { saved };
+    }
+
+    async function arrangeAction(day: string, id: number, action: AwarenessActionInput) {
+        const saved = await client.arrangeAwarenessAction(day, id, action);
+        updateNotes(day, notes => notes.map(note => note.id === id ? saved : note));
     }
 
     async function save(day: string, id: number, draft: Draft<AwarenessContent>): Promise<AwarenessSaveResult> {
@@ -96,5 +101,5 @@ export function useAwareness(client: HTTPClient, date: string, revision: number)
         setDays(previous => previous && { current: { ...previous.current, themes }, previous: { ...previous.previous, themes } });
     }
 
-    return { days, error, refresh, create, save, change, remove, saveThemes };
+    return { days, error, refresh, create, arrangeAction, save, change, remove, saveThemes };
 }

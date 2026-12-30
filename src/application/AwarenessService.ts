@@ -3,12 +3,13 @@ import { AwarenessPickLimit } from "../domain/AwarenessPickLimit.ts";
 import { AwarenessPicks, type AwarenessPick } from "../domain/AwarenessPicks.ts";
 import { EditConflict } from "../domain/EditConflict.ts";
 import type { AwarenessRepository } from "../infrastructure/AwarenessRepository.ts";
-import { awarenessInputSchema, awarenessThemeUpdateSchema, awarenessUpdateSchema, type AwarenessContent, type AwarenessDay, type AwarenessNote } from "../shared/AwarenessContracts.ts";
+import type { ExecutionService } from "./ExecutionService.ts";
+import { awarenessActionInputSchema, awarenessInputSchema, awarenessThemeUpdateSchema, awarenessUpdateSchema, type AwarenessContent, type AwarenessDay, type AwarenessNote } from "../shared/AwarenessContracts.ts";
 import { dateSchema } from "../shared/Contracts.ts";
 import { StructuredValue } from "../shared/StructuredValue.ts";
 
 export class AwarenessService {
-    constructor(private readonly repository: AwarenessRepository) {}
+    constructor(private readonly repository: AwarenessRepository, private readonly execution: ExecutionService) {}
 
     readDay(date: string): AwarenessDay {
         return { date, themes: this.repository.listThemes(), notes: this.repository.listNotes(dateSchema.parse(date)) };
@@ -43,6 +44,18 @@ export class AwarenessService {
         this.repository.removeNote(note.id);
 
         return { id };
+    }
+
+    /** Turns what the owner decided into an action that can be planned, ticked and continued like any other. */
+    arrangeAction(date: string, id: number, input: unknown) {
+        const { spaceId, ...action } = awarenessActionInputSchema.parse(input);
+        if (this.findNote(date, id).action) {
+            throw new EditConflict("Awareness action");
+        }
+
+        const record = this.execution.save(spaceId, { ...action, content: "", completion: null, checklist: true, objectiveIds: [], measurements: [], compassItemIds: [] });
+
+        return this.repository.linkAction(id, record.id);
     }
 
     saveThemes(input: unknown) {

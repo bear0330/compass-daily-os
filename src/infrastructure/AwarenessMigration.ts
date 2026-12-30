@@ -10,7 +10,7 @@ export class AwarenessMigration {
             }
 
             sql.exec("CREATE TABLE awareness_theme (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, position INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)");
-            sql.exec("CREATE TABLE awareness_note (id INTEGER PRIMARY KEY AUTOINCREMENT, business_date TEXT NOT NULL, minute_of_day INTEGER NOT NULL, awareness_theme_id INTEGER REFERENCES awareness_theme(id), positive TEXT NOT NULL, negative TEXT NOT NULL, todo TEXT NOT NULL, todo_done INTEGER NOT NULL, is_best INTEGER NOT NULL, is_improvement INTEGER NOT NULL, next_time TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+            sql.exec("CREATE TABLE awareness_note (id INTEGER PRIMARY KEY AUTOINCREMENT, business_date TEXT NOT NULL, minute_of_day INTEGER NOT NULL, awareness_theme_id INTEGER REFERENCES awareness_theme(id), positive TEXT NOT NULL, negative TEXT NOT NULL, todo TEXT NOT NULL, todo_done INTEGER NOT NULL, is_best INTEGER NOT NULL, is_improvement INTEGER NOT NULL, next_time TEXT NOT NULL, execution_record_id INTEGER REFERENCES execution_record(id) ON DELETE SET NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
             sql.exec("CREATE INDEX awareness_note_date ON awareness_note(business_date,minute_of_day)");
 
             for (const [position, name] of this.themes.entries()) {

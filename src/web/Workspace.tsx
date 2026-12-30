@@ -179,6 +179,10 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
         setSpaces(previous => previous.map(item => item.id === space.id ? space : item));
     }
 
+    function refreshAwareness() {
+        setAwarenessRevision(previous => previous + 1);
+    }
+
     function closeSpaceSettings() {
         setSettingsSpaceId(undefined);
         setSettingsRevision(previous => previous + 1);
@@ -198,7 +202,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
             {loading && <Notice>正在讀取空間…</Notice>}
             {page !== Page.Today && <div className="page-heading"><div><p className="workspace-eyebrow">個人管理</p><h1>{pageLabels[page]}</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div></div>}
             {page === Page.Today && selectedSpace && <TodayWorkspace key={date} client={client} spaces={spaces} spaceId={selectedSpace.id} date={date}
-                settingsRevision={settingsRevision} awarenessRevision={awarenessRevision} onSelectSpace={selectSpace} onSettings={() => setSettingsSpaceId(selectedSpace.id)}
+                settingsRevision={settingsRevision} awarenessRevision={awarenessRevision} onCaptured={refreshAwareness} onSelectSpace={selectSpace} onSettings={() => setSettingsSpaceId(selectedSpace.id)}
                 onChangeDate={changeDate} onDirtyChange={setDirty} onBusyChange={setBusy}/>}
             {page === Page.Planning && selectedSpace && <>{spaceControl}<PlanningBoard key={selectedSpace.id + ":" + settingsRevision} client={client} space={selectedSpace} date={date} onDirtyChange={setPlanningDirty}/></>}
             {page === Page.Settings && selectedSpace && <SettingsPage client={client} spaces={spaces} space={selectedSpace} compasses={[]} onCreated={space => {
@@ -218,7 +222,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                 {history.length ? <ul className="history-list">{history.map(item => <li key={item.date}><button onClick={() => changeDate(item.date)}>{item.date}</button></li>)}</ul> : <p className="muted">還沒有紀錄。從今日工作台開始。</p>}
             </section>}
         </main>
-        <AwarenessCapture client={client} onCaptured={() => setAwarenessRevision(previous => previous + 1)}/>
+        <AwarenessCapture client={client} onCaptured={refreshAwareness}/>
         {settingsSpace && <SpaceSettingsDialog key={settingsSpace.id} client={client} spaces={spaces} space={settingsSpace} onRenamed={renameSpace} onClose={closeSpaceSettings}/>}
     </>;
 }
