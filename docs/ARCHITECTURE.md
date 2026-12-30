@@ -50,6 +50,7 @@ HTTP API 是以 HTTP 方法與 JSON 交換資料的介面。MCP（Model Context 
 | 業務模組 | 應用服務與主要規格 |
 | --- | --- |
 | 空間與個人每日記錄 | WorkspaceService、PersonalDailyService；[產品](PRODUCT.md) |
+| 六時書 | AwarenessService；[六時書](AWARENESS.md) |
 | 正式規劃 | PlanningService；[目標規劃](GOAL_PLANNING.md) |
 | 執行與達成 | ExecutionService、AchievementEvaluator；[執行記錄](EXECUTION_TRACKING.md) |
 | 核心安排與回報 | FocusService；[執行控制](EXECUTION_CONTROL.md) |

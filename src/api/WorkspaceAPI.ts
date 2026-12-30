@@ -1,3 +1,6 @@
+import { AwarenessAPI } from "./AwarenessAPI.ts";
+import type { AwarenessService } from "../application/AwarenessService.ts";
+import { AwarenessPickLimit } from "../domain/AwarenessPickLimit.ts";
 import { EditConflict } from "../domain/EditConflict.ts";
 import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
 import { PersonalDailyAPI } from "./PersonalDailyAPI.ts";
@@ -44,7 +47,7 @@ declare module "hono" {
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService, comparison: DailyComparisonService, personalDaily: PersonalDailyService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService, comparison: DailyComparisonService, personalDaily: PersonalDailyService, awareness: AwarenessService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -104,6 +107,7 @@ export class WorkspaceAPI {
         TimeBlockAPI.register(routes, timeBlocks);
         DailyComparisonAPI.register(routes, comparison);
         PersonalDailyAPI.register(routes, personalDaily, timeBlocks, comparison, planning, focus);
+        AwarenessAPI.register(routes, awareness);
 
         this.router.get("/api/openapi.json", context => context.json(routes.document()));
 
@@ -111,6 +115,11 @@ export class WorkspaceAPI {
             if (error instanceof ZodError || error instanceof SyntaxError) {
                 return context.json({ message: "Invalid input" }, 400);
             }
+
+            if (error instanceof AwarenessPickLimit) {
+                return context.json({ message: error.message }, 400);
+            }
+
             if (error instanceof EditConflict || error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict || error instanceof PersonalDailyConflict || error instanceof ExecutionConflict) {
                 return context.json({ message: error.message }, 409);
             }

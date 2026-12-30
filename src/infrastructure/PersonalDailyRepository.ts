@@ -7,6 +7,16 @@ type DailyRow = { id: number; revision: number; content: string; conflicts: stri
 type SourceRow = { entryId: number; spaceId: number; spaceName: string; content: string };
 
 export class PersonalDailyRepository {
+    /** Every table that makes a date count as a day with records. */
+    private static readonly activitySources = [
+        { table: "personal_daily", column: "date" },
+        { table: "daily_entry", column: "date" },
+        { table: "time_block", column: "business_date" },
+        { table: "daily_focus", column: "business_date" },
+        { table: "execution_record", column: "business_date" },
+        { table: "awareness_note", column: "business_date" },
+    ];
+
     private readonly spaces: SQLiteWorkspaceRepository;
 
     constructor(private readonly storage: DurableObjectStorage) {
@@ -30,8 +40,12 @@ export class PersonalDailyRepository {
         });
     }
 
+    /** Reads each source on its own, because Durable Object SQLite limits how many tables one UNION may join. */
     list(from: string, to: string, limit: number) {
-        return this.sql.exec<{ date: string }>("SELECT date FROM (SELECT date FROM personal_daily UNION SELECT date FROM daily_entry UNION SELECT business_date AS date FROM time_block UNION SELECT business_date AS date FROM daily_focus UNION SELECT business_date AS date FROM execution_record) WHERE date>=? AND date<? ORDER BY date DESC LIMIT ?", from, to, limit).toArray();
+        const dates = PersonalDailyRepository.activitySources.flatMap(({ table, column }) =>
+            this.sql.exec<{ date: string }>("SELECT DISTINCT " + column + " AS date FROM " + table + " WHERE " + column + ">=? AND " + column + "<? ORDER BY date DESC LIMIT ?", from, to, limit).toArray().map(row => row.date));
+
+        return [...new Set(dates)].sort().reverse().slice(0, limit).map(date => ({ date }));
     }
 
     importLegacy(date: string, sources: PersonalDailySource[]) {

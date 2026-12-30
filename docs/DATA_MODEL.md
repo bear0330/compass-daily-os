@@ -32,6 +32,7 @@ flowchart TD
 | --- | --- |
 | 每日共用文字及狀態（含心情筆記） | personal_daily |
 | 空間與九宮格筆記 | daily_entry、compass_entry |
+| 六時書 | awareness_note、awareness_theme |
 | 正式目標與草稿內容 | objective_state 及規劃版本 |
 | 實際執行及量測 | execution_record、metric_log |
 | 時間安排 | time_block |
@@ -80,6 +81,10 @@ flowchart TD
 - 正式資料升級遵循 [部署回復關卡](DEPLOYMENT.md#資料遷移與回復)。
 
 遷移的核心驗證見 [CompassMigrationTest.ts](../tests/CompassMigrationTest.ts)。
+
+## 六時書
+
+awareness_note 保存一個時刻的記錄：business_date 與 minute_of_day（台北時間午夜後分鐘）、善念、煩惱、要做的事及其完成狀態、當日挑選標記、下次做法，以及選填的 execution_record_id。安排的行動以 execution_record 為唯一來源，刪除行動時只解除關聯。awareness_theme 保存使用者自訂的種子與順序，以 archived 封存，使既有記錄的種子 ID 持續有效。每日每類最多挑選三筆，由 [AwarenessPicks.ts](../src/domain/AwarenessPicks.ts) 維護。產品語意見 [AWARENESS.md](AWARENESS.md)。
 
 ## 目標規劃資料模型
 

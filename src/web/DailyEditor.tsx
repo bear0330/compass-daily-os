@@ -3,8 +3,9 @@ import { GoalOptions } from "./GoalOptions.ts";
 import type { PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
 import { TimeBlockSources } from "./TimeBlockSources.ts";
 import { ContinuationPanel } from "./ContinuationPanel.tsx";
+import { AwarenessPanel } from "./AwarenessPanels.tsx";
 import { DailyComparisonPanel } from "./DailyComparisonPanel.tsx";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Phase, phaseLabels, type Compass } from "../shared/Contracts.ts";
 import { ExpandableTextField, TextField, Notice } from "./Fields.tsx";
 import type { GoalSnapshot, Space } from "../shared/PlanningContracts.ts";
@@ -14,8 +15,8 @@ import { Modal } from "./Modal.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassExecution, DailyExecutionList, useDailyExecutions } from "./CompassExecution.tsx";
 
-export function DailyEditor({ client, spaces, spaceId, date, executionRevision, value, spaceValue, compasses, allCompasses, spaceControl, onChange, onSpaceChange }: {
-    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; executionRevision: number;
+export function DailyEditor({ client, spaces, spaceId, date, executionRevision, onExecutionsChanged, onOpenAwareness, value, spaceValue, compasses, allCompasses, spaceControl, onChange, onSpaceChange }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; executionRevision: number; onExecutionsChanged: () => void; onOpenAwareness: (panel: AwarenessPanel) => void;
     value: PersonalDailyValue; spaceValue: SpaceDailyValue; compasses: Compass[]; allCompasses: Map<number, Compass[]>;
     spaceControl: ReactNode; onChange: (value: PersonalDailyValue) => void; onSpaceChange: (value: SpaceDailyValue) => void;
 }) {
@@ -31,6 +32,13 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
 
     const compassId = compassIds[spaceId] ?? compasses[0]?.id;
     const compass = compasses.find(item => item.id === compassId);
+
+    // An action arranged from a note may have been ticked, renamed or removed here.
+    useEffect(() => {
+        if (executions.revision > 0) {
+            onExecutionsChanged();
+        }
+    }, [executions.revision]);
 
     const candidates = spaces.flatMap(space => {
         const entry = executions.data.get(space.id);
@@ -164,6 +172,10 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             <DailyComparisonPanel key={date} client={client} date={date} revision={executions.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
+            </div>
+            <div className="awareness-openers">
+                <button type="button" onClick={() => onOpenAwareness(AwarenessPanel.Book)}>六時書</button>
+                <button type="button" onClick={() => onOpenAwareness(AwarenessPanel.Review)}>從六時書決定</button>
             </div>
         </section>
         <section className="section">

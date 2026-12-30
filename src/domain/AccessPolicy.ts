@@ -15,6 +15,21 @@ export class AccessPolicy {
         [AccessScope.CreateLabel]: [],
     };
 
+    /** A read is allowed by any one of its scopes. */
+    private static readonly personalReads: [RegExp, PersonalScope[]][] = [
+        [/^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/, [PersonalScope.TimeRead]],
+        [/^\/api\/v1\/personal\/daily-summary\/\d{4}-\d{2}-\d{2}$/, [PersonalScope.StatusRead, PersonalScope.NotesRead, PersonalScope.PDCARead, PersonalScope.SuccessRead]],
+        [/^\/api\/v1\/personal\/daily-focus\/\d{4}-\d{2}-\d{2}$/, [PersonalScope.FocusRead]],
+        [/^\/api\/v1\/personal\/awareness-days\/\d{4}-\d{2}-\d{2}$/, [PersonalScope.AwarenessRead]],
+    ];
+
+    private static readonly personalWrites: [string, RegExp, PersonalScope][] = [
+        ["PUT", /^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/, PersonalScope.TimeWrite],
+        ["PUT", /^\/api\/v1\/personal\/daily-pdca\/\d{4}-\d{2}-\d{2}$/, PersonalScope.PDCAWrite],
+        ["POST", /^\/api\/v1\/personal\/awareness-days\/\d{4}-\d{2}-\d{2}\/notes$/, PersonalScope.AwarenessWrite],
+        ["PUT", /^\/api\/v1\/personal\/awareness-days\/\d{4}-\d{2}-\d{2}\/notes\/\d+$/, PersonalScope.AwarenessWrite],
+    ];
+
     static authorize(request: Request, token: AccessTokenInfo): AuthorizedAccess | null {
         const path = new URL(request.url).pathname;
         const space = path.match(/^\/api\/v1\/spaces\/(\d+)\//);
@@ -23,23 +38,13 @@ export class AccessPolicy {
             return grant && this.allows(request, grant.spaceId, grant.scopes) ? { ...token, scopes: grant.scopes } : null;
         }
 
-        const has = (scope: PersonalScope) => token.personalScopes.includes(scope);
         const scopes: AccessScope[] = [];
 
         if (request.method === "GET") {
-            if (path === "/api/v1/personal/authorized-spaces") {
-                return { ...token, scopes };
-            }
-            if (/^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/.test(path) && has(PersonalScope.TimeRead)) {
-                return { ...token, scopes };
-            }
-            if (/^\/api\/v1\/personal\/daily-summary\/\d{4}-\d{2}-\d{2}$/.test(path) &&
-                [PersonalScope.StatusRead, PersonalScope.NotesRead, PersonalScope.PDCARead, PersonalScope.SuccessRead].some(has)) {
-                return { ...token, scopes };
-            }
-            if (/^\/api\/v1\/personal\/daily-focus\/\d{4}-\d{2}-\d{2}$/.test(path) && has(PersonalScope.FocusRead)) {
-                return { ...token, scopes };
-            }
+            const readable = path === "/api/v1/personal/authorized-spaces" ||
+                this.personalReads.some(([pattern, accepted]) => pattern.test(path) && accepted.some(scope => token.personalScopes.includes(scope)));
+
+            return readable ? { ...token, scopes } : null;
         }
 
         const writeScope = this.getPersonalWriteScope(request);
@@ -48,19 +53,9 @@ export class AccessPolicy {
     }
 
     private static getPersonalWriteScope(request: Request) {
-        if (request.method !== "PUT") {
-            return undefined;
-        }
-
         const path = new URL(request.url).pathname;
-        if (/^\/api\/v1\/personal\/time-plan\/\d{4}-\d{2}-\d{2}$/.test(path)) {
-            return PersonalScope.TimeWrite;
-        }
-        if (/^\/api\/v1\/personal\/daily-pdca\/\d{4}-\d{2}-\d{2}$/.test(path)) {
-            return PersonalScope.PDCAWrite;
-        }
 
-        return undefined;
+        return this.personalWrites.find(([method, pattern]) => method === request.method && pattern.test(path))?.[2];
     }
 
     static allows(request: Request, spaceId: number, scopes: AccessScope[]) {

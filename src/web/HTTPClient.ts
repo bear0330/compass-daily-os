@@ -1,3 +1,4 @@
+import type { AwarenessActionInput, AwarenessContent, AwarenessDay, AwarenessNote, AwarenessTheme, AwarenessThemeUpdate, AwarenessUpdate } from "../shared/AwarenessContracts.ts";
 import type { PersonalDailyState, PersonalDailyUpdate } from "../shared/PersonalDailyContracts.ts";
 import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBlockContracts.ts";
 import type { ActionWorkUpdate, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
@@ -95,6 +96,30 @@ export class HTTPClient {
 
     readPersonalComparison(date: string) {
         return this.request<DailyComparison>("/api/v1/personal/daily-comparison/" + date);
+    }
+
+    readAwarenessDay(date: string) {
+        return this.request<AwarenessDay>("/api/v1/personal/awareness-days/" + date);
+    }
+
+    createAwarenessNote(date: string, value: AwarenessContent) {
+        return this.request<AwarenessNote>("/api/v1/personal/awareness-days/" + date + "/notes", "POST", value);
+    }
+
+    saveAwarenessNote(date: string, id: number, value: AwarenessUpdate) {
+        return this.request<AwarenessNote>("/api/v1/personal/awareness-days/" + date + "/notes/" + id, "PUT", value);
+    }
+
+    arrangeAwarenessAction(date: string, id: number, value: AwarenessActionInput) {
+        return this.request<AwarenessNote>("/api/v1/personal/awareness-days/" + date + "/notes/" + id + "/actions", "POST", value);
+    }
+
+    deleteAwarenessNote(date: string, id: number) {
+        return this.request<{ id: number }>("/api/v1/personal/awareness-days/" + date + "/notes/" + id, "DELETE");
+    }
+
+    saveAwarenessThemes(value: AwarenessThemeUpdate) {
+        return this.request<AwarenessTheme[]>("/api/v1/personal/awareness-themes", "PUT", value);
     }
 
     readDaily(spaceId: number, date: string) {

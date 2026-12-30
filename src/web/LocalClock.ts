@@ -10,6 +10,17 @@ export class LocalClock {
         return this.display(new Date().toISOString()).slice(0, 10);
     }
 
+    static currentMinute() {
+        return this.minuteOf(this.display(new Date().toISOString()).slice(11));
+    }
+
+    /** Minutes since midnight for a time written as HH:MM. */
+    static minuteOf(time: string) {
+        const [hours, minutes] = time.split(":").map(Number);
+
+        return hours * 60 + minutes;
+    }
+
     static instant(value: string) {
         return value ? new Date(value + ":00+08:00").toISOString() : null;
     }

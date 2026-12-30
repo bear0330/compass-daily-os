@@ -1028,6 +1028,159 @@ export class FocusPage {
     }
 }
 
+/** The six-times book: a line in the day's heading and on every page; its page and decisions open from buttons. */
+export class AwarenessPage {
+    constructor(private readonly page: Page) {}
+
+    private get board() {
+        return this.page.getByRole("region", { name: "六時書", exact: true });
+    }
+
+    private get review() {
+        return this.page.getByRole("region", { name: "六時書回顧", exact: true });
+    }
+
+    private get entry() {
+        return this.page.getByRole("region", { name: "記念頭", exact: true });
+    }
+
+    /** The front dialog, because a note opens on top of the book. */
+    get dialog() {
+        return this.page.getByRole("dialog").last();
+    }
+
+    private async expectDialogClosed(action: () => Promise<void>) {
+        const open = await this.page.getByRole("dialog").count();
+
+        await action();
+        await expect(this.page.getByRole("dialog")).toHaveCount(open - 1);
+    }
+
+    async openFromHeading(name: string | RegExp) {
+        await this.entry.getByRole("button", { name }).click();
+    }
+
+    async openFromPDCA(name: string) {
+        await this.page.locator(".awareness-openers").getByRole("button", { name, exact: true }).click();
+    }
+
+    async close() {
+        await this.expectDialogClosed(() => this.page.keyboard.press("Escape"));
+    }
+
+    /** The day keeps its shape: one heading row, and the two PDCA texts side by side with nothing unfolded. */
+    async verifyCompactDay() {
+        const heading = (await this.page.locator(".page-heading").boundingBox())!;
+        const entry = (await this.entry.boundingBox())!;
+        const date = (await this.page.locator(".day-actions").boundingBox())!;
+
+        expect(entry.y + entry.height, "The entry stays inside the heading").toBeLessThanOrEqual(heading.y + heading.height);
+        expect(entry.x + entry.width, "The entry sits left of the date").toBeLessThanOrEqual(date.x);
+
+        const check = (await this.page.locator("#pdca-3").boundingBox())!;
+        const act = (await this.page.locator("#pdca-4").boundingBox())!;
+        expect(check.y, "C and A stay side by side").toBe(act.y);
+        await expect(this.board, "The book stays folded").toHaveCount(0);
+    }
+
+    note(text: string) {
+        return this.board.getByRole("article").filter({ hasText: text });
+    }
+
+    pick(list: string, text: string) {
+        return this.review.getByRole("group", { name: list, exact: true }).getByRole("checkbox", { name: text, exact: true });
+    }
+
+    async captureByKeyboard(line: string) {
+        await this.page.keyboard.press("Alt+KeyM");
+        await expect(this.dialog.getByRole("textbox"), "The owner can type right away").toBeFocused();
+
+        await this.page.keyboard.type(line);
+        await this.expectDialogClosed(() => this.page.keyboard.press("Enter"));
+    }
+
+    async captureWithMouse(line: string, side: string) {
+        await this.page.getByRole("button", { name: "＋ 記一筆", exact: true }).click();
+        await this.dialog.getByRole("textbox").fill(line);
+        await this.dialog.getByRole("radio", { name: side, exact: true }).check();
+        await this.expectDialogClosed(() => this.dialog.getByRole("button", { name: "記下", exact: true }).click());
+    }
+
+    /** Writes at the top of the day without opening anything; the follow-up is optional. */
+    async captureAtTop(line: string, side: string, todo?: string) {
+        const { entry } = this;
+        await expect(entry.getByRole("textbox"), "The owner writes without scrolling").toBeInViewport();
+        await entry.getByRole("textbox").fill(line);
+        await entry.getByRole("radio", { name: side, exact: true }).check();
+
+        if (todo !== undefined) {
+            await entry.getByRole("button", { name: "＋ 要做的", exact: true }).click();
+            await entry.getByLabel(/^要做的/).fill(todo);
+        }
+
+        await entry.getByRole("button", { name: "記下", exact: true }).click();
+        await expect(entry.getByRole("status"), "The owner sees that it was kept").toHaveText("✓ 已記下");
+        await expect(entry.getByRole("textbox"), "The entry is ready for the next thought").toHaveValue("");
+    }
+
+    async openNote(text: string) {
+        await this.note(text).getByRole("button", { name: /^編輯/ }).click();
+    }
+
+    async saveDialog() {
+        await this.expectDialogClosed(() => this.dialog.getByRole("button", { name: "儲存", exact: true }).click());
+    }
+
+    async addTodo(text: string, todo: string) {
+        await this.note(text).getByRole("button", { name: "＋ 要做的", exact: true }).click();
+        await expect(this.dialog.getByLabel(/^要做的/), "The follow-up field is ready for typing").toBeFocused();
+
+        await this.page.keyboard.type(todo);
+        await this.saveDialog();
+    }
+
+    async writeNextTime(nextTime: string) {
+        await this.review.getByRole("button", { name: "＋ 寫下次怎麼做", exact: true }).click();
+        await this.page.keyboard.type(nextTime);
+        await this.saveDialog();
+
+        await expect(this.review.getByText("下次：" + nextTime, { exact: true })).toBeVisible();
+    }
+
+    /** Leaves the suggested day, which is tomorrow. */
+    async arrangeAction(title: string, cell: string) {
+        await this.review.getByRole("button", { name: "＋ 安排行動", exact: true }).click();
+        await this.dialog.getByLabel("要做什麼").fill(title);
+        await this.dialog.getByLabel("放進九宮格").selectOption({ label: cell });
+        await this.expectDialogClosed(() => this.dialog.getByRole("button", { name: "安排", exact: true }).click());
+
+        await expect(this.review.getByText("要做：" + title)).toBeVisible();
+    }
+
+    async arrangeTodo(text: string) {
+        await this.note(text).getByRole("button", { name: "→ 安排到九宮格", exact: true }).click();
+        await this.expectDialogClosed(() => this.dialog.getByRole("button", { name: "安排", exact: true }).click());
+        await expect(this.note(text).getByRole("checkbox"), "The arranged action replaces the separate tick").toHaveCount(0);
+    }
+
+    async addBestToJournal() {
+        await this.review.getByRole("button", { name: "帶入成功日記", exact: true }).click();
+        await expect(this.review.getByRole("button", { name: "已在成功日記", exact: true }), "The same moment is not added twice").toBeDisabled();
+    }
+
+    async showDay(label: string) {
+        await this.board.getByRole("button", { name: label, exact: true }).click();
+    }
+
+    async replaceTheme(previous: string, next: string) {
+        await this.board.getByRole("button", { name: "種子設定", exact: true }).click();
+        await this.dialog.getByRole("button", { name: "移除 " + previous, exact: true }).click();
+        await this.dialog.getByRole("button", { name: "＋ 新增種子", exact: true }).click();
+        await this.dialog.getByRole("textbox").last().fill(next);
+        await this.saveDialog();
+    }
+}
+
 export class SettingsPage {
     constructor(private readonly page: Page) {}
 
