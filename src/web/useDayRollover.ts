@@ -21,11 +21,13 @@ export function useDayRollover({ date, editing, onResume, onNewDay }: { date: st
             const today = LocalClock.today();
             const newSitting = leftAt.current !== undefined && Date.now() - leftAt.current >= newSittingMilliseconds;
             const unfinished = editing || document.querySelector("dialog[open]") !== null;
+
             if (!newSitting || unfinished || today === openedDay) {
                 return;
             }
 
             setOpenedDay(today);
+
             if (date === openedDay) {
                 onNewDay(today);
             }
