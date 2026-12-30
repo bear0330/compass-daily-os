@@ -1051,6 +1051,7 @@ export class AwarenessPage {
 
     private async expectDialogClosed(action: () => Promise<void>) {
         const open = await this.page.getByRole("dialog").count();
+
         await action();
         await expect(this.page.getByRole("dialog")).toHaveCount(open - 1);
     }
@@ -1072,6 +1073,7 @@ export class AwarenessPage {
         const heading = (await this.page.locator(".page-heading").boundingBox())!;
         const entry = (await this.entry.boundingBox())!;
         const date = (await this.page.locator(".day-actions").boundingBox())!;
+
         expect(entry.y + entry.height, "The entry stays inside the heading").toBeLessThanOrEqual(heading.y + heading.height);
         expect(entry.x + entry.width, "The entry sits left of the date").toBeLessThanOrEqual(date.x);
 

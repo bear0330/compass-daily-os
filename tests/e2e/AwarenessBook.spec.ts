@@ -38,6 +38,7 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
 
     await page.reload();
     await expect(page.locator("#success"), "The best moment reaches the success journal").toHaveValue(listened);
+
     await book.openFromHeading("看六時書");
     await expect(book.note(impatient).getByText("忍辱", { exact: true })).toBeVisible();
     await expect(book.note(impatient).getByRole("checkbox"), "The finished follow-up stays ticked").toBeChecked();
@@ -51,6 +52,7 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
 
     const action = page.locator(".space-execution-list .goal-card").filter({ hasText: "找他把話說完" });
     await action.getByRole("checkbox", { name: "完成", exact: true }).click();
+
     await book.openFromHeading(/^前一天的決定/);
     await expect(book.dialog, "Ticking the action as ordinary work answers the thought").toContainText("（已完成）");
     await book.close();
