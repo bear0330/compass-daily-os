@@ -1,9 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { usePersonalWorkday } from "./usePersonalWorkday.ts";
-import { AwarenessQuickEntry } from "./AwarenessCapture.tsx";
-import { NextTimeReminder } from "./AwarenessReview.tsx";
+import { AwarenessEntry, AwarenessPanel, AwarenessPanelDialog } from "./AwarenessPanels.tsx";
 import { useAwareness } from "./useAwareness.ts";
 import { DailyEditor } from "./DailyEditor.tsx";
 import { DailyStatus } from "./StatusIcons.tsx";
@@ -23,6 +22,8 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
 }) {
     const workday = usePersonalWorkday(client, date, spaces, settingsRevision);
     const awareness = useAwareness(client, date, awarenessRevision);
+    const [panel, setPanel] = useState<AwarenessPanel>();
+    const [arrangedRevision, setArrangedRevision] = useState(0);
     const { day, compasses, dirty, busy } = workday;
     const current = day?.spaces.get(spaceId);
     const blocked = !!day?.state.conflictFields.length && !day.resolved;
@@ -34,6 +35,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
     return <>
         <div className="page-heading">
             <div><p className="workspace-eyebrow">個人管理</p><h1>今日工作台</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
+            <AwarenessEntry client={client} awareness={awareness} date={date} onCaptured={onCaptured} onOpen={setPanel}/>
             <div className="day-actions">
                 <div className="workday-navigation" role="group" aria-label="日期切換">
                     <ActionIconButton icon={ActionIcon.Previous} label="前一天" disabled={busy} onClick={() => onChangeDate(PlanningCalendar.addDays(date, -1))}/>
@@ -43,8 +45,6 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                 <button type="button" disabled={busy} onClick={() => onChangeDate(LocalClock.today())}>回到今日</button>
             </div>
         </div>
-        {date === LocalClock.today() && <AwarenessQuickEntry client={client} onCaptured={onCaptured}/>}
-        <NextTimeReminder awareness={awareness}/>
         {ready && day.combined.length > 0 && <CombinedNotice fields={day.combined} spaces={spaces} compasses={compasses} onDismiss={workday.dismissCombined}/>}
         {workday.storageError && <Notice error>瀏覽器無法保留未儲存的內容，請等候儲存完成後再重新整理。</Notice>}
         {workday.loadError && <><Notice error>{workday.loadError}</Notice><button type="button" onClick={workday.reload}>重新讀取</button></>}
@@ -54,13 +54,15 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
             {blocked && <PersonalDailyReview key={day.state.revision} state={day.state} value={day.value} onResolve={workday.resolve}/>}
             <div className="daily-entry">
                 <fieldset disabled={blocked}>
-                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision} awareness={awareness}
+                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision + arrangedRevision} onExecutionsChanged={awareness.refresh} onOpenAwareness={setPanel}
                         value={day.value} spaceValue={current.value} compasses={compasses.get(spaceId)!} allCompasses={compasses}
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
                         onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>
                 </fieldset>
             </div>
         </>}
+        {panel !== undefined && <AwarenessPanelDialog panel={panel} awareness={awareness} spaces={spaces} journal={ready && !blocked ? day.value.success : undefined}
+            onJournal={success => day && workday.update({ ...day.value, success })} onArranged={() => setArrangedRevision(previous => previous + 1)} onClose={() => setPanel(undefined)}/>}
         {workday.error && !busy && <div className="daily-saving daily-save-failed" role="alert">{workday.message}<button type="button" onClick={workday.save}>重新嘗試</button></div>}
         {(busy || (dirty && !workday.error && !blocked)) && <div className="daily-saving" role="status" aria-label="正在儲存"><span className="daily-saving-spinner" aria-hidden="true"/>正在儲存…</div>}
     </>;

@@ -26,15 +26,12 @@ export function AwarenessBoard({ awareness }: { awareness: Awareness }) {
     const day = showsPrevious ? days.previous : days.current;
     const [previousLabel, currentLabel] = days.current.date === LocalClock.today() ? ["昨天", "今天"] : ["前日", "當日"];
 
-    return <section className="awareness" id="six-times-book" aria-label="六時書">
-        <div className="section-heading">
-            <h3>C · 六時書</h3>
-            <div className="awareness-tools">
-                <button type="button" aria-pressed={showsPrevious} onClick={() => setShowsPrevious(true)}>{previousLabel}</button>
-                <button type="button" aria-pressed={!showsPrevious} onClick={() => setShowsPrevious(false)}>{currentLabel}</button>
-                <button type="button" onClick={() => setEditing({})}>＋ 補記</button>
-                <button type="button" className="plain" onClick={() => setChoosingThemes(true)}>種子設定</button>
-            </div>
+    return <section className="awareness" aria-label="六時書">
+        <div className="awareness-tools">
+            <button type="button" aria-pressed={showsPrevious} onClick={() => setShowsPrevious(true)}>{previousLabel}</button>
+            <button type="button" aria-pressed={!showsPrevious} onClick={() => setShowsPrevious(false)}>{currentLabel}</button>
+            <button type="button" onClick={() => setEditing({})}>＋ 補記</button>
+            <button type="button" className="plain" onClick={() => setChoosingThemes(true)}>種子設定</button>
         </div>
         {error && <Notice error>{error}</Notice>}
         {day.notes.length ? <div className="awareness-grid">{day.notes.map(note => <NoteCard key={note.id} note={note} day={day} onEdit={focus => setEditing({ note, focus })} onTodo={todoDone => awareness.change(day.date, note, { todoDone })}/>)}</div>

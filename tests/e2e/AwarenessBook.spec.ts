@@ -13,38 +13,49 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
     await page.getByRole("button", { name: "目標規劃", exact: true }).click();
     await book.captureByKeyboard("-" + impatient);
     await page.getByRole("button", { name: "今日", exact: true }).click();
-    await expect(book.note(impatient).getByLabel("煩惱"), "A leading minus marks the thought as unwholesome").toBeVisible();
-
     await book.captureAtTop(listened, "＋ 善念");
-    await expect(book.note(listened).getByLabel("善念"), "The open page shows a new note without reloading").toBeVisible();
+    await book.verifyCompactDay();
+
+    await book.openFromPDCA("六時書");
+    await expect(book.note(impatient).getByLabel("煩惱"), "A leading minus marks the thought as unwholesome").toBeVisible();
+    await expect(book.note(listened).getByLabel("善念"), "The new note is there without reloading").toBeVisible();
 
     await book.addTodo(impatient, "下午把他的話聽完");
     await book.note(impatient).getByRole("checkbox").check();
     await book.openNote(impatient);
     await book.dialog.getByLabel("種子").selectOption({ label: "忍辱" });
     await book.saveDialog();
+    await book.close();
 
+    await book.openFromPDCA("從六時書決定");
     await book.pick("今天最好的", listened).check();
     await book.addBestToJournal();
     await book.pick("最想改進的", impatient).check();
     await book.writeNextTime("先問他卡在哪裡");
     await book.arrangeAction("找他把話說完");
+    await book.close();
     await new DailyPage(page).waitForDailySave();
 
     await page.reload();
     await expect(page.locator("#success"), "The best moment reaches the success journal").toHaveValue(listened);
+    await book.openFromHeading("看六時書");
     await expect(book.note(impatient).getByText("忍辱", { exact: true })).toBeVisible();
     await expect(book.note(impatient).getByRole("checkbox"), "The finished follow-up stays ticked").toBeChecked();
+    await book.close();
 
     await page.getByRole("button", { name: "後一天", exact: true }).click();
-    await expect(book.reminder, "The next day opens with yesterday's decision").toBeInViewport();
-    await expect(book.reminder).toContainText("下次：先問他卡在哪裡");
-    await expect(book.reminder).toContainText("今天要做：找他把話說完");
+    await book.openFromHeading(/^前一天的決定/);
+    await expect(book.dialog).toContainText("下次：先問他卡在哪裡");
+    await expect(book.dialog).toContainText("今天要做：找他把話說完");
+    await book.close();
 
     const action = page.locator(".space-execution-list .goal-card").filter({ hasText: "找他把話說完" });
     await action.getByRole("checkbox", { name: "完成", exact: true }).click();
-    await expect(book.reminder, "Ticking the action as ordinary work answers the thought").toContainText("（已完成）");
+    await book.openFromHeading(/^前一天的決定/);
+    await expect(book.dialog, "Ticking the action as ordinary work answers the thought").toContainText("（已完成）");
+    await book.close();
 
+    await book.openFromHeading("看六時書");
     await expect(book.note(impatient), "The new day has its own page").toHaveCount(0);
     await book.showDay("前日");
     await expect(book.note(impatient)).toBeVisible();
@@ -68,6 +79,7 @@ test("Owner keeps at most three picks and earlier notes keep a removed theme's n
         });
     }
     await page.reload();
+    await book.openFromPDCA("從六時書決定");
 
     for (const moment of moments.slice(0, 3)) {
         await book.pick("今天最好的", moment).check();
@@ -76,7 +88,9 @@ test("Owner keeps at most three picks and earlier notes keep a removed theme's n
 
     await book.pick("今天最好的", moments[0]).uncheck();
     await book.pick("今天最好的", moments[3]).check();
+    await book.close();
 
+    await book.openFromPDCA("六時書");
     await book.replaceTheme("布施", "感恩");
     await expect(book.note(moments[0]).getByText("布施", { exact: true })).toBeVisible();
     await book.openNote(moments[3]);
@@ -89,8 +103,10 @@ test("Owner keeps at most three picks and earlier notes keep a removed theme's n
     await expect(book.note(moments[1])).toHaveCount(0);
 
     await page.reload();
+    await book.openFromPDCA("六時書");
     await expect(book.note(moments[3]).getByText("感恩", { exact: true })).toBeVisible();
     await expect(book.note(moments[1])).toHaveCount(0);
+    await book.close();
 
     await page.getByRole("button", { name: "歷史紀錄", exact: true }).click();
     await expect(page.getByRole("button", { name: scenario.date, exact: true }), "A day with only awareness notes is part of the history").toBeVisible();
@@ -105,6 +121,7 @@ test("Owner and assistant write in the same note without losing either text", as
 
     const { date } = scenario;
     const { notes: [{ id: noteId, action: _action, ...expected }] } = await assistant.call("compass_awareness_day", { date });
+    await book.openFromPDCA("六時書");
     await book.openNote("急著打斷別人");
     await book.dialog.getByLabel("＋ 善念").fill("後來有道歉");
     await assistant.call("compass_update_awareness_note", { date, noteId, expected, value: { ...expected, todo: "明早先聽兩分鐘" } });
@@ -121,12 +138,12 @@ test("Owner writes thoughts on a phone as soon as the day opens", async ({ page 
     const book = new AwarenessPage(page);
 
     await book.captureAtTop("羨慕朋友的成就", "－ 煩惱", "傳訊息恭喜他");
+    await book.openFromHeading("看六時書");
     await expect(book.note("羨慕朋友的成就"), "A follow-up known right away is kept with the thought").toContainText("傳訊息恭喜他");
-
-    await page.getByRole("link", { name: /看今天的六時書/ }).click();
-    await expect(book.note("羨慕朋友的成就"), "One tap leads to the page far below").toBeInViewport();
+    await book.close();
 
     await book.captureWithMouse("替他高興", "＋ 善念");
+    await book.openFromHeading("看六時書");
     await expect(book.note("替他高興"), "Writing also works from further down the page").toBeVisible();
 });
 
@@ -144,5 +161,6 @@ test("Owner's line stays in place when the connection drops", async ({ page }) =
     await page.unrouteAll();
     await page.keyboard.press("Enter");
     await expect(book.dialog).toHaveCount(0);
+    await book.openFromPDCA("六時書");
     await expect(book.note("想起老朋友")).toBeVisible();
 });
