@@ -94,3 +94,14 @@ ERRC 是改善行動的四個思考方向：Eliminate（消除）、Reduce（降
 - 外部助理依授權使用通用功能，介入流程及設備控制責任見 [INTERVENTION_POLICY.md](INTERVENTION_POLICY.md)。
 
 技術實現見 [ARCHITECTURE.md](ARCHITECTURE.md)，資料設計見 [DATA_MODEL.md](DATA_MODEL.md)。
+
+## 手機上的 Compass
+
+Compass 可以安裝到手機主畫面，像一般 app 一樣以全螢幕開啟，資料與電腦網頁相同。使用時需要網路連線。
+
+| 手機 | 安裝方式 |
+| --- | --- |
+| iPhone | 以 Safari 開啟網站，按分享，選「加入主畫面」 |
+| Android | 以 Chrome 開啟網站，按右上角選單，選「安裝應用程式」或「加到主畫面」 |
+
+Android 長按圖示可以選「記一筆」，開啟後直接輸入[六時書](AWARENESS.md)。隔天回到 app 時，畫面自動換到新的一天；有未完成的輸入時保留原畫面。安裝資訊定義於 [manifest.webmanifest](../public/manifest.webmanifest)。

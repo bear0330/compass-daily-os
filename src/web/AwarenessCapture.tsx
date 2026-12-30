@@ -20,9 +20,29 @@ class CapturedLine {
     }
 }
 
+/** The home-screen shortcut opens the app directly on a new line. */
+class CaptureShortcut {
+    private static readonly parameter = "capture";
+
+    static requested() {
+        return new URLSearchParams(window.location.search).has(this.parameter);
+    }
+
+    /** Reloading later opens the day as usual. */
+    static forget() {
+        window.history.replaceState(null, "", window.location.pathname);
+    }
+}
+
 /** Records a passing thought from any page, at the moment it arises. */
 export function AwarenessCapture({ client, onCaptured }: { client: HTTPClient; onCaptured: () => void }) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(() => CaptureShortcut.requested());
+
+    useEffect(() => {
+        if (CaptureShortcut.requested()) {
+            CaptureShortcut.forget();
+        }
+    }, []);
 
     useEffect(() => {
         const openByShortcut = (event: KeyboardEvent) => {
@@ -53,8 +73,8 @@ function CaptureDialog({ client, onCaptured, onClose }: { client: HTTPClient; on
 }
 
 /** One line, its side and an optional follow-up. The compact form fits beside other controls; children join its small row. */
-export function CaptureForm({ id, client, onSaved, onCancel, compact = false, children }: {
-    id: string; client: HTTPClient; onSaved: () => void; onCancel?: () => void; compact?: boolean; children?: ReactNode;
+export function CaptureForm({ id, client, onSaved, onDraftChange, onCancel, compact = false, children }: {
+    id: string; onDraftChange?: (hasDraft: boolean) => void; client: HTTPClient; onSaved: () => void; onCancel?: () => void; compact?: boolean; children?: ReactNode;
 }) {
     const [line, setLine] = useState("");
     const [chosen, setChosen] = useState<Side>("positive");
@@ -63,6 +83,13 @@ export function CaptureForm({ id, client, onSaved, onCancel, compact = false, ch
     const [error, setError] = useState("");
 
     const { side, text } = CapturedLine.read(line, chosen);
+    const hasDraft = !!(line || todo);
+
+    useEffect(() => {
+        onDraftChange?.(hasDraft);
+
+        return () => onDraftChange?.(false);
+    }, [hasDraft]);
 
     async function save(event: FormEvent) {
         event.preventDefault();

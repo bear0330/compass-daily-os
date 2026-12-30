@@ -15,8 +15,8 @@ import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { LocalClock } from "./LocalClock.ts";
 
-export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, awarenessRevision, onCaptured, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
-    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number; awarenessRevision: number; onCaptured: () => void;
+export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, awarenessRevision, onCaptured, onCaptureDraft, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number; awarenessRevision: number; onCaptured: () => void; onCaptureDraft: (hasDraft: boolean) => void;
     onSelectSpace: (id: number) => void; onSettings: () => void; onChangeDate: (date: string) => void;
     onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
 }) {
@@ -35,7 +35,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
     return <>
         <div className="page-heading">
             <div><p className="workspace-eyebrow">個人管理</p><h1>今日工作台</h1><p className="muted">記錄思考，整理方向，持續改善。</p></div>
-            <AwarenessEntry client={client} awareness={awareness} date={date} onCaptured={onCaptured} onOpen={setPanel}/>
+            <AwarenessEntry client={client} awareness={awareness} date={date} onCaptured={onCaptured} onDraftChange={onCaptureDraft} onOpen={setPanel}/>
             <div className="day-actions">
                 <div className="workday-navigation" role="group" aria-label="日期切換">
                     <ActionIconButton icon={ActionIcon.Previous} label="前一天" disabled={busy} onClick={() => onChangeDate(PlanningCalendar.addDays(date, -1))}/>

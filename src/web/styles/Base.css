@@ -35,3 +35,7 @@ h3 { font-size: 16px; font-weight: 700; }
 
 .searchable-select .search-select__input-container input { min-height: 0; padding: 0; border: 0; box-shadow: none; outline: none; }
 .searchable-select .search-select__menu-list { overscroll-behavior: contain; }
+/* Phones zoom the page in when a focused field is smaller than 16px. */
+@media (pointer: coarse) {
+    :root input, :root select, :root textarea { font-size: 16px; }
+}

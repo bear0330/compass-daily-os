@@ -28,10 +28,12 @@ class PreviousDecisions {
 }
 
 /** Sits in the day's heading: writing a thought takes one line, everything else is one tap away. */
-export function AwarenessEntry({ client, awareness, date, onCaptured, onOpen }: {
-    client: HTTPClient; awareness: Awareness; date: string; onCaptured: () => void; onOpen: (panel: AwarenessPanel) => void;
+export function AwarenessEntry({ client, awareness, date, onCaptured, onDraftChange, onOpen }: {
+    client: HTTPClient; awareness: Awareness; date: string; onCaptured: () => void; onDraftChange: (hasDraft: boolean) => void; onOpen: (panel: AwarenessPanel) => void;
 }) {
     const [saved, setSaved] = useState(false);
+    // Decided once per opened day, so midnight does not take away a line being written.
+    const [writable] = useState(() => date === LocalClock.today());
     const decided = awareness.days ? PreviousDecisions.read(awareness.days) : [];
 
     const links = <>
@@ -41,7 +43,7 @@ export function AwarenessEntry({ client, awareness, date, onCaptured, onOpen }: 
     </>;
 
     return <section className="awareness-entry" aria-label="記念頭">
-        {date === LocalClock.today() ? <CaptureForm id="awareness-entry" client={client} compact onSaved={() => {
+        {writable ? <CaptureForm id="awareness-entry" client={client} compact onDraftChange={onDraftChange} onSaved={() => {
             setSaved(true);
             onCaptured();
         }}><div className="awareness-links">{links}</div></CaptureForm> : <div className="awareness-links">{links}</div>}

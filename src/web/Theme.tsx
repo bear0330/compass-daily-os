@@ -20,6 +20,8 @@ export class ThemePreference {
 
     static apply(theme: Theme) {
         document.documentElement.dataset.theme = themes[theme].key;
+        // The phone's status bar continues the page header.
+        document.querySelector<HTMLMetaElement>("meta[name=theme-color]")!.content = getComputedStyle(document.documentElement).getPropertyValue("--header").trim();
         localStorage.setItem("compass-theme", String(theme));
     }
 }
