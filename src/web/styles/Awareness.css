@@ -1,0 +1,34 @@
+.awareness-capture { position: fixed; right: 20px; bottom: 20px; z-index: 15; border-radius: 999px; padding-inline: 18px; color: var(--accent); border-color: var(--accent); background: var(--surface); font-weight: 700; box-shadow: var(--shadow); }
+.awareness-sides { display: flex; gap: 10px; margin-bottom: 10px; }
+.awareness-sides label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.awareness-sides label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.awareness-sides input { width: 16px; min-height: 16px; accent-color: var(--accent); }
+.awareness { margin: 26px 0 32px; }
+.awareness h3 { font-family: var(--display-font); font-size: 19px; }
+.awareness-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.awareness-tools button { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+.awareness-tools button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.awareness-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start; }
+.awareness-note { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.awareness-note header { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.awareness-note header .action-icon-button { margin-left: auto; min-height: 32px; padding: 4px; border-color: transparent; background: transparent; }
+.awareness-note h4 { margin: 0 0 6px; font-size: 14px; }
+.awareness-note p[data-side] { display: flex; gap: 8px; white-space: pre-wrap; }
+.awareness-note p[data-side] > span { flex: none; font-weight: 700; }
+.awareness-note p[data-side="positive"] > span { color: var(--success); }
+.awareness-note p[data-side="negative"] > span { color: var(--error); }
+.awareness-todo { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; white-space: pre-wrap; }
+.awareness-todo input { flex: none; width: 18px; min-height: 18px; margin-top: 3px; }
+.awareness-note p + .awareness-todo { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.awareness-add { min-height: 32px; padding: 4px 0; font-size: 13px; color: var(--muted); }
+.awareness-next { padding-left: 27px; }
+.awareness-reminder { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); overflow-wrap: anywhere; }
+.awareness-reminder ul { list-style: none; margin: 6px 0; padding: 0; }
+.awareness-reminder li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 3px 0; }
+.awareness-when { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.awareness-themes { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.awareness-themes li { display: flex; gap: 8px; }
+.awareness-themes li button { flex: none; }
+@media (max-width: 720px) {
+    .awareness-grid { grid-template-columns: minmax(0,1fr); }
+}

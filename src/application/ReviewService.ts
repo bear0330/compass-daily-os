@@ -1,4 +1,5 @@
 import type { PersonalDailyService } from "./PersonalDailyService.ts";
+import type { AwarenessService } from "./AwarenessService.ts";
 import type { TimeBlockService } from "./TimeBlockService.ts";
 import { Completion, EvaluationPeriod } from "../shared/ExecutionContracts.ts";
 import { reviewUpdateSchema, type ReviewPeriod, type ReviewSummary } from "../shared/ReviewContracts.ts";
@@ -25,6 +26,7 @@ export class ReviewService {
         private readonly customFields: CustomFieldService,
         private readonly timeBlocks: TimeBlockService,
         private readonly personalDaily: PersonalDailyService,
+        private readonly awareness: AwarenessService,
     ) {}
 
     summary(spaceId: number, period: ReviewPeriod, date: string): ReviewSummary {
@@ -95,7 +97,8 @@ export class ReviewService {
         const [from, to] = ReviewCalendar.bounds(period, date);
         const days = this.personalDaily.list(from, PlanningCalendar.addDays(to, 1), 366);
         return { formatVersion: 2, exportedAt: new Date().toISOString(), from, to,
-            days: days.map(({ date: day }) => ({ ...this.personalDaily.read(day), timeBlocks: this.timeBlocks.listPersonal(day) })),
+            days: days.map(({ date: day }) => ({ ...this.personalDaily.read(day), timeBlocks: this.timeBlocks.listPersonal(day), awarenessNotes: this.awareness.readDay(day).notes })),
+            awarenessThemes: this.awareness.listThemes(),
             reviews: this.repository.list(null, from, to),
             spaces: this.planning.listSpaces().map(space => this.exportSpace(space.id, period, date)),
         };

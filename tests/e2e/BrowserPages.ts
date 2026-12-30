@@ -1028,6 +1028,90 @@ export class FocusPage {
     }
 }
 
+/** The six-times book: quick capture on every page, the day's page in PDCA D and the picks in PDCA A. */
+export class AwarenessPage {
+    constructor(private readonly page: Page) {}
+
+    private get board() {
+        return this.page.getByRole("region", { name: "六時書", exact: true });
+    }
+
+    private get review() {
+        return this.page.getByRole("region", { name: "六時書回顧", exact: true });
+    }
+
+    get reminder() {
+        return this.page.getByRole("complementary", { name: "前一天決定的下次做法" });
+    }
+
+    get dialog() {
+        return this.page.getByRole("dialog");
+    }
+
+    note(text: string) {
+        return this.board.getByRole("article").filter({ hasText: text });
+    }
+
+    pick(list: string, text: string) {
+        return this.review.getByRole("group", { name: list, exact: true }).getByRole("checkbox", { name: text, exact: true });
+    }
+
+    async captureByKeyboard(line: string) {
+        await this.page.keyboard.press("Alt+KeyM");
+        await expect(this.dialog.getByRole("textbox"), "The owner can type right away").toBeFocused();
+        await this.page.keyboard.type(line);
+        await this.page.keyboard.press("Enter");
+        await expect(this.dialog).toHaveCount(0);
+    }
+
+    async captureWithMouse(line: string, side: string) {
+        await this.page.getByRole("button", { name: "＋ 記一筆", exact: true }).click();
+        await this.dialog.getByRole("textbox").fill(line);
+        await this.dialog.getByRole("radio", { name: side, exact: true }).check();
+        await this.saveDialog();
+    }
+
+    async openNote(text: string) {
+        await this.note(text).getByRole("button", { name: /^編輯/ }).click();
+    }
+
+    async saveDialog() {
+        await this.dialog.getByRole("button", { name: "儲存", exact: true }).click();
+        await expect(this.dialog).toHaveCount(0);
+    }
+
+    async addTodo(text: string, todo: string) {
+        await this.note(text).getByRole("button", { name: "＋ 要做的", exact: true }).click();
+        await expect(this.dialog.getByLabel(/^要做的/), "The follow-up field is ready for typing").toBeFocused();
+        await this.page.keyboard.type(todo);
+        await this.saveDialog();
+    }
+
+    async writeNextTime(nextTime: string) {
+        await this.review.getByRole("button", { name: "＋ 寫下次怎麼做", exact: true }).click();
+        await this.page.keyboard.type(nextTime);
+        await this.saveDialog();
+        await expect(this.review.getByText("下次：" + nextTime, { exact: true })).toBeVisible();
+    }
+
+    async addBestToJournal() {
+        await this.review.getByRole("button", { name: "帶入成功日記", exact: true }).click();
+        await expect(this.review.getByRole("button", { name: "已在成功日記", exact: true }), "The same moment is not added twice").toBeDisabled();
+    }
+
+    async showDay(label: string) {
+        await this.board.getByRole("button", { name: label, exact: true }).click();
+    }
+
+    async replaceTheme(previous: string, next: string) {
+        await this.board.getByRole("button", { name: "種子設定", exact: true }).click();
+        await this.dialog.getByRole("button", { name: "移除 " + previous, exact: true }).click();
+        await this.dialog.getByRole("button", { name: "＋ 新增種子", exact: true }).click();
+        await this.dialog.getByRole("textbox").last().fill(next);
+        await this.saveDialog();
+    }
+}
+
 export class SettingsPage {
     constructor(private readonly page: Page) {}
 

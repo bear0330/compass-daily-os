@@ -1,0 +1,118 @@
+import { test, expect } from "./WorkspaceScenario.ts";
+import { AwarenessPage, DailyPage, SettingsPage } from "./BrowserPages.ts";
+
+test.beforeEach(async ({ scenario }) => {
+    await scenario.open();
+});
+
+test("Owner notes thoughts during the day, picks some in the evening and meets the decision next morning", async ({ page, scenario }) => {
+    const book = new AwarenessPage(page);
+    const impatient = "不耐煩，開會，被打斷";
+    const listened = "先聽完，同事，報告進度";
+
+    await page.getByRole("button", { name: "目標規劃", exact: true }).click();
+    await book.captureByKeyboard("-" + impatient);
+    await page.getByRole("button", { name: "今日", exact: true }).click();
+    await expect(book.note(impatient).getByLabel("煩惱"), "A leading minus marks the thought as unwholesome").toBeVisible();
+
+    await book.captureWithMouse(listened, "＋ 善念");
+    await expect(book.note(listened).getByLabel("善念"), "The open page shows a new note without reloading").toBeVisible();
+
+    await book.addTodo(impatient, "下午把他的話聽完");
+    await book.note(impatient).getByRole("checkbox").check();
+    await book.openNote(impatient);
+    await book.dialog.getByLabel("種子").selectOption({ label: "忍辱" });
+    await book.saveDialog();
+
+    await book.pick("今天最好的", listened).check();
+    await book.addBestToJournal();
+    await book.pick("最想改進的", impatient).check();
+    await book.writeNextTime("先問他卡在哪裡");
+    await new DailyPage(page).waitForDailySave();
+
+    await page.reload();
+    await expect(page.locator("#success"), "The best moment reaches the success journal").toHaveValue(listened);
+    await expect(book.note(impatient).getByText("忍辱", { exact: true })).toBeVisible();
+    await expect(book.note(impatient).getByRole("checkbox"), "The finished follow-up stays ticked").toBeChecked();
+
+    await page.getByRole("button", { name: "後一天", exact: true }).click();
+    await expect(book.reminder, "The next day starts with yesterday's decision").toContainText("先問他卡在哪裡");
+    await expect(book.note(impatient), "The new day has its own page").toHaveCount(0);
+    await book.showDay("前日");
+    await expect(book.note(impatient)).toBeVisible();
+    await expect(book.note(listened)).toBeVisible();
+
+    const exported = await scenario.read("personal/exports?period=1&date=" + scenario.date);
+    expect(exported.days[0].awarenessNotes.map((note: { positive: string; negative: string }) => note.positive || note.negative), "The private export includes the page").toEqual([impatient, listened]);
+    const review = await scenario.read("personal/period-reviews?period=1&date=" + scenario.date);
+    expect(review.recordedEvents, "Thoughts are not counted as work").toBe(0);
+});
+
+test("Owner keeps at most three picks and earlier notes keep a removed theme's name", async ({ page, scenario }) => {
+    const book = new AwarenessPage(page);
+    const { themes } = await scenario.read("personal/awareness-days/" + scenario.date);
+    const generosity = themes.find((theme: { name: string }) => theme.name === "布施");
+    const moments = ["第一件", "第二件", "第三件", "第四件"];
+    for (const [index, positive] of moments.entries()) {
+        await scenario.write("POST", "personal/awareness-days/" + scenario.date + "/notes", {
+            minuteOfDay: 540 + index * 60, themeId: generosity.id, positive, negative: "", todo: "", todoDone: false, isBest: false, isImprovement: false, nextTime: "",
+        });
+    }
+    await page.reload();
+
+    for (const moment of moments.slice(0, 3)) {
+        await book.pick("今天最好的", moment).check();
+    }
+    await expect(book.pick("今天最好的", moments[3]), "A fourth pick waits until another one is released").toBeDisabled();
+    await book.pick("今天最好的", moments[0]).uncheck();
+    await book.pick("今天最好的", moments[3]).check();
+
+    await book.replaceTheme("布施", "感恩");
+    await expect(book.note(moments[0]).getByText("布施", { exact: true })).toBeVisible();
+    await book.openNote(moments[3]);
+    await book.dialog.getByLabel("種子").selectOption({ label: "感恩" });
+    await book.saveDialog();
+
+    await book.openNote(moments[1]);
+    page.once("dialog", dialog => dialog.accept());
+    await book.dialog.getByRole("button", { name: "刪除", exact: true }).click();
+    await expect(book.note(moments[1])).toHaveCount(0);
+    await page.reload();
+    await expect(book.note(moments[3]).getByText("感恩", { exact: true })).toBeVisible();
+    await expect(book.note(moments[1])).toHaveCount(0);
+
+    await page.getByRole("button", { name: "歷史紀錄", exact: true }).click();
+    await expect(page.getByRole("button", { name: scenario.date, exact: true }), "A day with only awareness notes is part of the history").toBeVisible();
+});
+
+test("Owner and assistant write in the same note without losing either text", async ({ page, scenario }) => {
+    const book = new AwarenessPage(page);
+    const token = await new SettingsPage(page).issueMultiSpaceToken("Evening companion", [], ["六時書", "新增及修改六時書"]);
+    const assistant = await scenario.connectAssistant(token);
+    await scenario.open();
+    await book.captureByKeyboard("-急著打斷別人");
+
+    const { date } = scenario;
+    const { notes: [{ id: noteId, ...expected }] } = await assistant.call("compass_awareness_day", { date });
+    await book.openNote("急著打斷別人");
+    await book.dialog.getByLabel("＋ 善念").fill("後來有道歉");
+    await assistant.call("compass_update_awareness_note", { date, noteId, expected, value: { ...expected, todo: "明早先聽兩分鐘" } });
+    await book.saveDialog();
+
+    await expect(book.note("急著打斷別人")).toContainText("後來有道歉");
+    await expect(book.note("急著打斷別人"), "The assistant's addition is kept").toContainText("明早先聽兩分鐘");
+});
+
+test("Owner's line stays in place when the connection drops", async ({ page }) => {
+    const book = new AwarenessPage(page);
+    await page.route("**/awareness-days/*/notes", route => route.abort());
+    await page.getByRole("button", { name: "＋ 記一筆", exact: true }).click();
+    await book.dialog.getByRole("textbox").fill("想起老朋友");
+    await page.keyboard.press("Enter");
+    await expect(book.dialog.getByRole("alert")).toBeVisible();
+    await expect(book.dialog.getByRole("textbox")).toHaveValue("想起老朋友");
+
+    await page.unrouteAll();
+    await book.saveDialog();
+    await expect(book.note("想起老朋友")).toBeVisible();
+});

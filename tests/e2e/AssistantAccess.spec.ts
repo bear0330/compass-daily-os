@@ -78,3 +78,34 @@ test("Trusted full-access assistant reaches spaces created later", async ({ page
     await settings.createSpace(spaceName);
     expect((await assistant.call("compass_spaces")).map((space: { name: string }) => space.name), "Existing full token sees a newly created space").toContain(spaceName);
 });
+
+test("Owner decides which assistants may see the six-times book", async ({ page, scenario }) => {
+    const settings = new SettingsPage(page);
+    const { date } = scenario;
+    const dayPath = "personal/awareness-days/" + date;
+    const noteTools = ["compass_create_awareness_note", "compass_update_awareness_note"];
+    const content = { minuteOfDay: 640, themeId: null, positive: "", negative: "Impatient in a meeting", todo: "", todoDone: false, isBest: false, isImprovement: false, nextTime: "" };
+    const note = await scenario.write("POST", dayPath + "/notes", content);
+
+    const excludedToken = await settings.issueMultiSpaceToken("Diary-only assistant", [], ["每日 PDCA", "成功日記"]);
+    const excluded = await scenario.connectAssistant(excludedToken);
+    const visible = await excluded.tools();
+    for (const tool of ["compass_awareness_day", ...noteTools]) {
+        expect(visible, "PDCA permission does not reveal the six-times book").not.toContain(tool);
+    }
+    expect(JSON.stringify(await excluded.call("compass_personal_daily_summary", { date })), "Private thoughts do not leak through the daily summary").not.toContain(content.negative);
+    expect(await scenario.requestAsAssistant(excludedToken, "GET", dayPath), "The API refuses the same assistant").toBe(401);
+
+    const readerToken = await settings.issueMultiSpaceToken("Awareness reader", [], ["六時書"]);
+    const reader = await scenario.connectAssistant(readerToken);
+    expect((await reader.call("compass_awareness_day", { date })).notes).toEqual([note]);
+    expect(await reader.tools(), "Reading does not include writing").not.toContain(noteTools[0]);
+    expect(await scenario.requestAsAssistant(readerToken, "POST", dayPath + "/notes", content), "A reader cannot record through the API").toBe(401);
+
+    const trustedToken = await settings.issueMultiSpaceToken("Trusted awareness assistant", [], [], false, true);
+    const trusted = await scenario.connectAssistant(trustedToken);
+    const updated = await trusted.call("compass_update_awareness_note", { date, noteId: note.id, expected: content, value: { ...content, todo: "Listen until the end" } });
+    expect(updated, "Full access includes the six-times book").toEqual({ ...note, todo: "Listen until the end" });
+    await trusted.expectRejected("compass_update_awareness_note", { date, noteId: note.id, expected: content, value: content }, "Compass API returned HTTP 409");
+    expect(await scenario.requestAsAssistant(trustedToken, "DELETE", dayPath + "/notes/" + note.id), "Only the owner removes notes").toBe(401);
+});

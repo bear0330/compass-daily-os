@@ -34,6 +34,7 @@ flowchart TD
 | [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) | 執行記錄、頻率、達成條件、彙總及九宮格整合 |
 | [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) | 每日時間表、計畫與實際對照 |
 | [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) | 核心目標、時間預算、檢查點、回報及工作恢復 |
+| [AWARENESS.md](AWARENESS.md) | 六時書的用途、名詞、每日使用流程與設計原則 |
 | [CUSTOM_FIELDS.md](CUSTOM_FIELDS.md) | 自訂欄位集合、套用位置、答案與版本規則 |
 | [PERIOD_REVIEW.md](PERIOD_REVIEW.md) | 週期回顧與私人資料匯出 |
 | [UI_THEMES.md](UI_THEMES.md) | 畫面資訊層級、共用互動、主題及樣式責任 |

@@ -57,6 +57,8 @@ export enum PersonalScope {
     SuccessRead = 6,
     FocusRead = 7,
     PDCAWrite = 8,
+    AwarenessRead = 9,
+    AwarenessWrite = 10,
 }
 
 export const personalScopeLabels = {
@@ -68,12 +70,15 @@ export const personalScopeLabels = {
     [PersonalScope.SuccessRead]: "成功日記",
     [PersonalScope.FocusRead]: "跨空間今日核心目標",
     [PersonalScope.PDCAWrite]: "新增及修改每日 PDCA",
+    [PersonalScope.AwarenessRead]: "六時書",
+    [PersonalScope.AwarenessWrite]: "新增及修改六時書",
 };
 
 export class PersonalScopeRequirements {
     private static readonly dependencies: Partial<Record<PersonalScope, PersonalScope[]>> = {
         [PersonalScope.TimeWrite]: [PersonalScope.TimeRead],
         [PersonalScope.PDCAWrite]: [PersonalScope.PDCARead],
+        [PersonalScope.AwarenessWrite]: [PersonalScope.AwarenessRead],
     };
 
     static allows(scope: PersonalScope, granted: PersonalScope[]) {

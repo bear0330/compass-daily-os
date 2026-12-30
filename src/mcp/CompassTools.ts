@@ -1,4 +1,5 @@
 import { executionInputSchema, executionUpdateSchema } from "../shared/ExecutionContracts.ts";
+import { awarenessContentSchema, awarenessUpdateSchema } from "../shared/AwarenessContracts.ts";
 import { personalPDCAUpdateSchema } from "../shared/PersonalDailyContracts.ts";
 import { goalUpdateSchema, labelInputSchema } from "../shared/PlanningContracts.ts";
 import { timePlanUpdateSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
@@ -154,6 +155,7 @@ export class CompassTools {
             { name: "compass_personal_time_plan", path: "time-plan", description: "Read the unified time plan. Unauthorized blocks appear only as busy intervals; do not change them." },
             { name: "compass_personal_daily_summary", path: "daily-summary", description: "Read authorized personal shared daily fields, including revision when PDCA is readable." },
             { name: "compass_personal_daily_focus", path: "daily-focus", description: "Read active focus across authorized spaces. A private focus is indicated without exposing its content." },
+            { name: "compass_awareness_day", path: "awareness-days", description: "Read one day of the owner's six-times awareness book (六時書): moments noticed as wholesome (positive) or unwholesome (negative), their follow-ups and what the owner picked at the end of the day. Private inner reflections: use them only to support the owner, never repeat them to others, and never count or score them." },
         ];
         for (const resource of resources) {
             if (this.client.canAccessPersonal(resource.path + "/2027-01-01")) {
@@ -169,12 +171,35 @@ export class CompassTools {
             }, ({ date, ...input }) => this.invoke(() => this.client.updatePersonalPDCA(date, input)));
         }
 
+        this.registerAwarenessWriter(server);
+
         if (this.client.canAccessPersonal("time-plan/2027-01-01", "PUT")) {
             server.registerTool("compass_update_personal_time_plan", {
                 description: "Update only explicitly writable space blocks or shared unlinked appointments. Read compass_personal_time_plan first and provide its unchanged result as expected. Omitted blocks remain unchanged. Use spaceId null only for a shared appointment without a goal or action link.",
                 inputSchema: personalTimePlanUpdateSchema.safeExtend({ date: CompassTools.date }),
                 annotations: { ...CompassTools.annotations, readOnlyHint: false, destructiveHint: true, idempotentHint: false },
             }, ({ date, ...input }) => this.invoke(() => this.client.updatePersonalPlan(date, input)));
+        }
+    }
+
+    private registerAwarenessWriter(server: McpServer) {
+        const { date, id } = CompassTools;
+        const annotations = { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false };
+
+        if (this.client.canAccessPersonal("awareness-days/2027-01-01/notes", "POST")) {
+            server.registerTool("compass_create_awareness_note", {
+                description: "Record a moment in the owner's six-times awareness book, only with what the owner told you, in the owner's words. Fill positive, negative or both; leave everything the owner did not mention empty, null or false. At most three notes per day can have isBest and three isImprovement, and only the owner picks them. Read compass_awareness_day first for theme IDs and to avoid duplicates.",
+                inputSchema: awarenessContentSchema.extend({ date }),
+                annotations,
+            }, ({ date, ...input }) => this.invoke(() => this.client.createAwarenessNote(date, input)));
+        }
+
+        if (this.client.canAccessPersonal("awareness-days/2027-01-01/notes/1", "PUT")) {
+            server.registerTool("compass_update_awareness_note", {
+                description: "Edit one awareness note at the owner's request. Read compass_awareness_day first, pass the note without its id as expected and the complete new content as value, keeping text the owner did not ask to change. Do not judge or rewrite the owner's feelings. On HTTP 409 reread and reconsider. No deletion.",
+                inputSchema: awarenessUpdateSchema.extend({ date, noteId: id }),
+                annotations,
+            }, ({ date, noteId, ...input }) => this.invoke(() => this.client.updateAwarenessNote(date, noteId, input)));
         }
     }
 

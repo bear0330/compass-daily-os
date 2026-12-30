@@ -13,8 +13,8 @@ import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { LocalClock } from "./LocalClock.ts";
 
-export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
-    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number;
+export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision, awarenessRevision, onSelectSpace, onSettings, onChangeDate, onDirtyChange, onBusyChange }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; settingsRevision: number; awarenessRevision: number;
     onSelectSpace: (id: number) => void; onSettings: () => void; onChangeDate: (date: string) => void;
     onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
 }) {
@@ -48,7 +48,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
             {blocked && <PersonalDailyReview key={day.state.revision} state={day.state} value={day.value} onResolve={workday.resolve}/>}
             <div className="daily-entry">
                 <fieldset disabled={blocked}>
-                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision}
+                    <DailyEditor client={client} spaces={spaces} spaceId={spaceId} date={date} executionRevision={settingsRevision} awarenessRevision={awarenessRevision}
                         value={day.value} spaceValue={current.value} compasses={compasses.get(spaceId)!} allCompasses={compasses}
                         spaceControl={<SpaceSectionBar spaces={spaces} selectedId={spaceId} onSelect={onSelectSpace} onSettings={onSettings} disabled={busy}/>}
                         onChange={workday.update} onSpaceChange={value => workday.updateSpace(spaceId, value)}/>

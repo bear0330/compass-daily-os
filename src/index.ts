@@ -1,3 +1,6 @@
+import { AwarenessMigration } from "./infrastructure/AwarenessMigration.ts";
+import { AwarenessRepository } from "./infrastructure/AwarenessRepository.ts";
+import { AwarenessService } from "./application/AwarenessService.ts";
 import { HorizonMigration } from "./infrastructure/HorizonMigration.ts";
 import { SQLiteHorizonRepository } from "./infrastructure/HorizonRepository.ts";
 import { ExecutionLabelMigration } from "./infrastructure/ExecutionLabelMigration.ts";
@@ -80,20 +83,22 @@ export class Workspace extends DurableObject<Env> {
         DirectGoalActionMigration.run(context.storage);
         ExecutionLabelMigration.run(context.storage);
         HorizonMigration.run(context.storage);
+        AwarenessMigration.run(context.storage);
 
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage), new SQLiteHorizonRepository(context.storage));
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const personalDaily = new PersonalDailyService(new PersonalDailyRepository(context.storage));
+        const awareness = new AwarenessService(new AwarenessRepository(context.storage));
         const executionRepository = new ExecutionRepository(context.storage);
         const focus = new FocusService(new SQLiteFocusRepository(context.storage, executionRepository));
         const execution = new ExecutionService(executionRepository, planning);
         const fields = new CustomFieldService(new CustomFieldRepository(context.storage));
         const timeBlocks = new TimeBlockService(new TimeBlockRepository(context.storage));
-        const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks, personalDaily);
+        const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks, personalDaily, awareness);
         const comparison = new DailyComparisonService(timeBlocks, execution, focus);
         const access = new AccessService(new AccessRepository(context.storage));
 
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison, personalDaily);
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison, personalDaily, awareness);
     }
 
     async fetch(request: Request) {

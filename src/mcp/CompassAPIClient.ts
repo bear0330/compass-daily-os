@@ -1,5 +1,6 @@
 import type { ExecutionInput, ExecutionUpdate } from "../shared/ExecutionContracts.ts";
 import type { PersonalPDCAUpdate } from "../shared/PersonalDailyContracts.ts";
+import type { AwarenessContent, AwarenessUpdate } from "../shared/AwarenessContracts.ts";
 import type { GoalUpdate, LabelInput } from "../shared/PlanningContracts.ts";
 import type { TimePlanUpdate, PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
@@ -33,7 +34,7 @@ export class CompassAPIClient {
         return this.identity.grants.some(grant => AccessPolicy.authorize(this.request(resource, {}, method, undefined, grant.spaceId), this.identity) !== null);
     }
 
-    canAccessPersonal(resource: string, method: "GET" | "PUT" = "GET") {
+    canAccessPersonal(resource: string, method: "GET" | "PUT" | "POST" = "GET") {
         return AccessPolicy.authorize(this.personalRequest(resource, method), this.identity) !== null;
     }
 
@@ -47,6 +48,14 @@ export class CompassAPIClient {
 
     updatePersonalPDCA(date: string, input: PersonalPDCAUpdate) {
         return this.send(this.personalRequest("daily-pdca/" + date, "PUT", input));
+    }
+
+    createAwarenessNote(date: string, input: AwarenessContent) {
+        return this.send(this.personalRequest("awareness-days/" + date + "/notes", "POST", input));
+    }
+
+    updateAwarenessNote(date: string, id: number, input: AwarenessUpdate) {
+        return this.send(this.personalRequest("awareness-days/" + date + "/notes/" + id, "PUT", input));
     }
 
     read(resource: string, query: Query = {}, spaceId?: number) {
@@ -99,7 +108,7 @@ export class CompassAPIClient {
         return this.buildRequest("/api/v1/spaces/" + selected + "/" + resource, query, method, body);
     }
 
-    private personalRequest(resource: string, method: "GET" | "PUT" = "GET", body?: PersonalTimePlanUpdate | PersonalPDCAUpdate) {
+    private personalRequest(resource: string, method: "GET" | "PUT" | "POST" = "GET", body?: PersonalTimePlanUpdate | PersonalPDCAUpdate | AwarenessContent | AwarenessUpdate) {
         return this.buildRequest("/api/v1/personal/" + resource, {}, method, body);
     }
 

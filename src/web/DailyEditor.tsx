@@ -3,6 +3,9 @@ import { GoalOptions } from "./GoalOptions.ts";
 import type { PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
 import { TimeBlockSources } from "./TimeBlockSources.ts";
 import { ContinuationPanel } from "./ContinuationPanel.tsx";
+import { AwarenessBoard } from "./AwarenessBoard.tsx";
+import { AwarenessReview, NextTimeReminder } from "./AwarenessReview.tsx";
+import { useAwareness } from "./useAwareness.ts";
 import { DailyComparisonPanel } from "./DailyComparisonPanel.tsx";
 import { useState, type ReactNode } from "react";
 import { Phase, phaseLabels, type Compass } from "../shared/Contracts.ts";
@@ -14,12 +17,13 @@ import { Modal } from "./Modal.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
 import { CompassExecution, DailyExecutionList, useDailyExecutions } from "./CompassExecution.tsx";
 
-export function DailyEditor({ client, spaces, spaceId, date, executionRevision, value, spaceValue, compasses, allCompasses, spaceControl, onChange, onSpaceChange }: {
-    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; executionRevision: number;
+export function DailyEditor({ client, spaces, spaceId, date, executionRevision, awarenessRevision, value, spaceValue, compasses, allCompasses, spaceControl, onChange, onSpaceChange }: {
+    client: HTTPClient; spaces: Space[]; spaceId: number; date: string; executionRevision: number; awarenessRevision: number;
     value: PersonalDailyValue; spaceValue: SpaceDailyValue; compasses: Compass[]; allCompasses: Map<number, Compass[]>;
     spaceControl: ReactNode; onChange: (value: PersonalDailyValue) => void; onSpaceChange: (value: SpaceDailyValue) => void;
 }) {
     const executions = useDailyExecutions(client, spaces, date, executionRevision);
+    const awareness = useAwareness(client, date, awarenessRevision);
     const data = executions.data.get(spaceId);
     const [planRevision, setPlanRevision] = useState(0);
     const [focusSelectionRevision, setFocusSelectionRevision] = useState(0);
@@ -160,11 +164,14 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
         </section>
         <section className="section">
             <h2>每日 PDCA</h2>
+            <NextTimeReminder awareness={awareness}/>
             <DailyTimePlan key={date} client={client} spaces={spaces} date={date} sources={sources} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
             <DailyComparisonPanel key={date} client={client} date={date} revision={executions.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
+            <AwarenessBoard key={"awareness:" + date} awareness={awareness}/>
             <div className="pdca-grid pdca-reflection-grid">
                 {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>
+            <AwarenessReview awareness={awareness} journal={value.success} onJournal={text => update("success", text)}/>
         </section>
         <section className="section">
             <h2>成功日記</h2>
