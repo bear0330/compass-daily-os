@@ -16,6 +16,7 @@ export function AwarenessBoard({ awareness }: { awareness: Awareness }) {
     const [showsPrevious, setShowsPrevious] = useState(false);
     const [editing, setEditing] = useState<Editing>();
     const [choosingThemes, setChoosingThemes] = useState(false);
+
     const { days, error } = awareness;
 
     if (!days) {

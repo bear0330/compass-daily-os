@@ -21,6 +21,7 @@ export function NextTimeReminder({ awareness }: { awareness: Awareness }) {
 /** PDCA A: from the day's moments, the owner picks the best ones and those to handle differently. */
 export function AwarenessReview({ awareness, journal, onJournal }: { awareness: Awareness; journal: string; onJournal: (text: string) => void }) {
     const [editing, setEditing] = useState<AwarenessNote>();
+
     const day = awareness.days?.current;
     if (!day?.notes.length) {
         return null;

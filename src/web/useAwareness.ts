@@ -74,6 +74,7 @@ export function useAwareness(client: HTTPClient, date: string, revision: number)
     async function change(day: string, note: AwarenessNote, changes: Partial<AwarenessContent>) {
         const base = AwarenessDraft.of(note);
         setError("");
+
         updateNotes(day, notes => notes.map(item => item.id === note.id ? { ...item, ...changes } : item));
 
         try {

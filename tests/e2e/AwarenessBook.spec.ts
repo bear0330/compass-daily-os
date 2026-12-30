@@ -53,6 +53,7 @@ test("Owner keeps at most three picks and earlier notes keep a removed theme's n
     const { themes } = await scenario.read("personal/awareness-days/" + scenario.date);
     const generosity = themes.find((theme: { name: string }) => theme.name === "布施");
     const moments = ["第一件", "第二件", "第三件", "第四件"];
+
     for (const [index, positive] of moments.entries()) {
         await scenario.write("POST", "personal/awareness-days/" + scenario.date + "/notes", {
             minuteOfDay: 540 + index * 60, themeId: generosity.id, positive, negative: "", todo: "", todoDone: false, isBest: false, isImprovement: false, nextTime: "",
@@ -64,6 +65,7 @@ test("Owner keeps at most three picks and earlier notes keep a removed theme's n
         await book.pick("今天最好的", moment).check();
     }
     await expect(book.pick("今天最好的", moments[3]), "A fourth pick waits until another one is released").toBeDisabled();
+
     await book.pick("今天最好的", moments[0]).uncheck();
     await book.pick("今天最好的", moments[3]).check();
 
@@ -77,6 +79,7 @@ test("Owner keeps at most three picks and earlier notes keep a removed theme's n
     page.once("dialog", dialog => dialog.accept());
     await book.dialog.getByRole("button", { name: "刪除", exact: true }).click();
     await expect(book.note(moments[1])).toHaveCount(0);
+
     await page.reload();
     await expect(book.note(moments[3]).getByText("感恩", { exact: true })).toBeVisible();
     await expect(book.note(moments[1])).toHaveCount(0);
@@ -106,9 +109,11 @@ test("Owner and assistant write in the same note without losing either text", as
 test("Owner's line stays in place when the connection drops", async ({ page }) => {
     const book = new AwarenessPage(page);
     await page.route("**/awareness-days/*/notes", route => route.abort());
+
     await page.getByRole("button", { name: "＋ 記一筆", exact: true }).click();
     await book.dialog.getByRole("textbox").fill("想起老朋友");
     await page.keyboard.press("Enter");
+
     await expect(book.dialog.getByRole("alert")).toBeVisible();
     await expect(book.dialog.getByRole("textbox")).toHaveValue("想起老朋友");
 

@@ -1059,6 +1059,7 @@ export class AwarenessPage {
     async captureByKeyboard(line: string) {
         await this.page.keyboard.press("Alt+KeyM");
         await expect(this.dialog.getByRole("textbox"), "The owner can type right away").toBeFocused();
+
         await this.page.keyboard.type(line);
         await this.page.keyboard.press("Enter");
         await expect(this.dialog).toHaveCount(0);
@@ -1083,6 +1084,7 @@ export class AwarenessPage {
     async addTodo(text: string, todo: string) {
         await this.note(text).getByRole("button", { name: "＋ 要做的", exact: true }).click();
         await expect(this.dialog.getByLabel(/^要做的/), "The follow-up field is ready for typing").toBeFocused();
+
         await this.page.keyboard.type(todo);
         await this.saveDialog();
     }
@@ -1091,6 +1093,7 @@ export class AwarenessPage {
         await this.review.getByRole("button", { name: "＋ 寫下次怎麼做", exact: true }).click();
         await this.page.keyboard.type(nextTime);
         await this.saveDialog();
+
         await expect(this.review.getByText("下次：" + nextTime, { exact: true })).toBeVisible();
     }
 

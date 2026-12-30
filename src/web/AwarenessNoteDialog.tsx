@@ -21,6 +21,7 @@ export function AwarenessNoteDialog({ awareness, date, themes, note, focus = "po
     const [combined, setCombined] = useState<AwarenessTextField[]>([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+
     const { value } = draft;
     const recorded = !!(value.positive.trim() || value.negative.trim());
 
@@ -31,6 +32,7 @@ export function AwarenessNoteDialog({ awareness, date, themes, note, focus = "po
     async function run(operation: () => Promise<void>) {
         setBusy(true);
         setError("");
+
         try {
             await operation();
         } catch (reason) {
@@ -44,6 +46,7 @@ export function AwarenessNoteDialog({ awareness, date, themes, note, focus = "po
 
     async function save() {
         const result = note ? await awareness.save(date, note.id, draft) : await awareness.create(date, value);
+
         if ("draft" in result) {
             setDraft(result.draft);
             setCombined(result.combined);

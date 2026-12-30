@@ -39,6 +39,7 @@ export class AccessPolicy {
         }
 
         const scopes: AccessScope[] = [];
+
         if (request.method === "GET") {
             const readable = path === "/api/v1/personal/authorized-spaces" ||
                 this.personalReads.some(([pattern, accepted]) => pattern.test(path) && accepted.some(scope => token.personalScopes.includes(scope)));

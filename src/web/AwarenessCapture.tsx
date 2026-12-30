@@ -31,6 +31,7 @@ export function AwarenessCapture({ client, onCaptured }: { client: HTTPClient; o
                 setOpen(true);
             }
         };
+
         window.addEventListener("keydown", openByShortcut);
 
         return () => window.removeEventListener("keydown", openByShortcut);
@@ -47,6 +48,7 @@ function CaptureDialog({ client, onCaptured, onClose }: { client: HTTPClient; on
     const [chosen, setChosen] = useState<Side>("positive");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+
     const { side, text } = CapturedLine.read(line, chosen);
 
     async function save(event: FormEvent) {
@@ -57,8 +59,10 @@ function CaptureDialog({ client, onCaptured, onClose }: { client: HTTPClient; on
 
         setBusy(true);
         setError("");
+
         try {
             await client.createAwarenessNote(LocalClock.today(), { ...AwarenessDraft.empty(LocalClock.currentMinute()), [side]: text });
+
             onCaptured();
             onClose();
         } catch (reason) {

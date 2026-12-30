@@ -11,12 +11,14 @@ export function AwarenessThemeDialog({ awareness, themes, onClose }: { awareness
     const [rows, setRows] = useState<ThemeRow[]>(() => themes.filter(theme => !theme.archived).map(({ id, name }) => ({ key: id, id, name })));
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+
     const names = rows.map(row => row.name.trim());
     const valid = names.every(Boolean) && new Set(names).size === names.length;
 
     async function save() {
         setBusy(true);
         setError("");
+
         try {
             await awareness.saveThemes({ expected: themes, themes: rows.map(({ id, name }) => ({ id, name: name.trim() })) });
             onClose();
