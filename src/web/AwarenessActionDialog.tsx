@@ -22,6 +22,7 @@ export function AwarenessActionDialog({ awareness, date, note, spaces, onArrange
 
         try {
             await awareness.arrangeAction(date, note.id, { spaceId, date: day, title: title.trim() });
+
             onArranged();
             onClose();
         } catch (reason) {

@@ -49,6 +49,7 @@ export class AwarenessService {
     /** Turns what the owner decided into an action that can be planned, ticked and continued like any other. */
     arrangeAction(date: string, id: number, input: unknown) {
         const { spaceId, ...action } = awarenessActionInputSchema.parse(input);
+
         if (this.findNote(date, id).action) {
             throw new EditConflict("Awareness action");
         }

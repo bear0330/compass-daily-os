@@ -117,6 +117,7 @@ test("Owner and assistant write in the same note without losing either text", as
 test("Owner writes thoughts on a phone as soon as the day opens", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
+
     const book = new AwarenessPage(page);
 
     await book.captureAtTop("羨慕朋友的成就", "－ 煩惱", "傳訊息恭喜他");

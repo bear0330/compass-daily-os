@@ -1121,6 +1121,7 @@ export class AwarenessPage {
         await this.dialog.getByLabel("要做什麼").fill(title);
         await this.dialog.getByRole("button", { name: "安排", exact: true }).click();
         await expect(this.dialog).toHaveCount(0);
+
         await expect(this.review.getByText("要做：" + title)).toBeVisible();
     }
 
