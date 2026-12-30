@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AwarenessPicks } from "../domain/AwarenessPicks.ts";
 import type { AwarenessDay, AwarenessNote } from "../shared/AwarenessContracts.ts";
-import type { Space } from "../shared/PlanningContracts.ts";
+import type { ActionPlacement } from "./AwarenessActionDialog.tsx";
 import { AwarenessBoard } from "./AwarenessBoard.tsx";
 import { CaptureForm } from "./AwarenessCapture.tsx";
 import { AwarenessReview } from "./AwarenessReview.tsx";
@@ -49,13 +49,13 @@ export function AwarenessEntry({ client, awareness, date, onCaptured, onOpen }: 
     </section>;
 }
 
-export function AwarenessPanelDialog({ panel, awareness, spaces, journal, onJournal, onArranged, onClose }: {
-    panel: AwarenessPanel; awareness: Awareness; spaces: Space[]; journal?: string;
-    onJournal: (text: string) => void; onArranged: () => void; onClose: () => void;
+export function AwarenessPanelDialog({ panel, awareness, placement, journal, onJournal, onClose }: {
+    panel: AwarenessPanel; awareness: Awareness; placement: ActionPlacement; journal?: string;
+    onJournal: (text: string) => void; onClose: () => void;
 }) {
     return <Modal title={panelTitles[panel]} wide={panel !== AwarenessPanel.Decisions} onClose={onClose}>
-        {panel === AwarenessPanel.Book && <AwarenessBoard awareness={awareness}/>}
-        {panel === AwarenessPanel.Review && <AwarenessReview awareness={awareness} spaces={spaces} journal={journal} onJournal={onJournal} onArranged={onArranged}/>}
+        {panel === AwarenessPanel.Book && <AwarenessBoard awareness={awareness} placement={placement}/>}
+        {panel === AwarenessPanel.Review && <AwarenessReview awareness={awareness} placement={placement} journal={journal} onJournal={onJournal}/>}
         {panel === AwarenessPanel.Decisions && awareness.days && <DecisionList notes={PreviousDecisions.read(awareness.days)}/>}
     </Modal>;
 }

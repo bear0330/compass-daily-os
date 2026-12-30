@@ -2,12 +2,11 @@ import { useState, type ReactNode } from "react";
 import { AwarenessPicks, type AwarenessPick } from "../domain/AwarenessPicks.ts";
 import type { AwarenessNote } from "../shared/AwarenessContracts.ts";
 import { AwarenessNoteDialog } from "./AwarenessNoteDialog.tsx";
-import type { Space } from "../shared/PlanningContracts.ts";
-import { AwarenessActionDialog } from "./AwarenessActionDialog.tsx";
+import { AwarenessActionDialog, type ActionPlacement } from "./AwarenessActionDialog.tsx";
 import type { Awareness } from "./useAwareness.ts";
 
 /** PDCA A: from the day's moments, the owner picks a few and decides what to do about them, which may become work (D) on another day. */
-export function AwarenessReview({ awareness, spaces, onArranged, journal, onJournal }: { awareness: Awareness; spaces: Space[]; onArranged: () => void; journal?: string; onJournal: (text: string) => void }) {
+export function AwarenessReview({ awareness, placement, journal, onJournal }: { awareness: Awareness; placement: ActionPlacement; journal?: string; onJournal: (text: string) => void }) {
     const [editing, setEditing] = useState<AwarenessNote>();
     const [arranging, setArranging] = useState<AwarenessNote>();
 
@@ -34,7 +33,7 @@ export function AwarenessReview({ awareness, spaces, onArranged, journal, onJour
             </div>}/>
         </div>
         {editing && <AwarenessNoteDialog awareness={awareness} date={date} themes={themes} note={editing} focus="nextTime" onClose={() => setEditing(undefined)}/>}
-        {arranging && <AwarenessActionDialog awareness={awareness} date={date} note={arranging} spaces={spaces} onArranged={onArranged} onClose={() => setArranging(undefined)}/>}
+        {arranging && <AwarenessActionDialog awareness={awareness} date={date} note={arranging} placement={placement} onClose={() => setArranging(undefined)}/>}
     </section>;
 }
 

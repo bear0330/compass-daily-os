@@ -1148,12 +1148,19 @@ export class AwarenessPage {
     }
 
     /** Leaves the suggested day, which is tomorrow. */
-    async arrangeAction(title: string) {
+    async arrangeAction(title: string, cell: string) {
         await this.review.getByRole("button", { name: "＋ 安排行動", exact: true }).click();
         await this.dialog.getByLabel("要做什麼").fill(title);
+        await this.dialog.getByLabel("放進九宮格").selectOption({ label: cell });
         await this.expectDialogClosed(() => this.dialog.getByRole("button", { name: "安排", exact: true }).click());
 
         await expect(this.review.getByText("要做：" + title)).toBeVisible();
+    }
+
+    async arrangeTodo(text: string) {
+        await this.note(text).getByRole("button", { name: "→ 安排到九宮格", exact: true }).click();
+        await this.expectDialogClosed(() => this.dialog.getByRole("button", { name: "安排", exact: true }).click());
+        await expect(this.note(text).getByRole("checkbox"), "The arranged action replaces the separate tick").toHaveCount(0);
     }
 
     async addBestToJournal() {

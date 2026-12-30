@@ -61,8 +61,8 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
                 </fieldset>
             </div>
         </>}
-        {panel !== undefined && <AwarenessPanelDialog panel={panel} awareness={awareness} spaces={spaces} journal={ready && !blocked ? day.value.success : undefined}
-            onJournal={success => day && workday.update({ ...day.value, success })} onArranged={() => setArrangedRevision(previous => previous + 1)} onClose={() => setPanel(undefined)}/>}
+        {panel !== undefined && <AwarenessPanelDialog panel={panel} awareness={awareness} placement={{ spaces, compasses, onArranged: () => setArrangedRevision(previous => previous + 1) }} journal={ready && !blocked ? day.value.success : undefined}
+            onJournal={success => day && workday.update({ ...day.value, success })} onClose={() => setPanel(undefined)}/>}
         {workday.error && !busy && <div className="daily-saving daily-save-failed" role="alert">{workday.message}<button type="button" onClick={workday.save}>重新嘗試</button></div>}
         {(busy || (dirty && !workday.error && !blocked)) && <div className="daily-saving" role="status" aria-label="正在儲存"><span className="daily-saving-spinner" aria-hidden="true"/>正在儲存…</div>}
     </>;

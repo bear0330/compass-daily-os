@@ -41,6 +41,7 @@
 .awareness-todo input { flex: none; width: 18px; min-height: 18px; margin-top: 3px; }
 .awareness-note p + .awareness-todo { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .awareness-add { min-height: 32px; padding: 4px 0; font-size: 13px; color: var(--muted); }
+.awareness-arranged { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--accent); }
 .awareness-next { padding-left: 27px; }
 .awareness-next .awareness-add { margin-right: 18px; }
 .modal-body .awareness-target { margin-bottom: 12px; overflow-wrap: anywhere; }

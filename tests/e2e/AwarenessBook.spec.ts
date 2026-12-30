@@ -32,7 +32,7 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
     await book.addBestToJournal();
     await book.pick("最想改進的", impatient).check();
     await book.writeNextTime("先問他卡在哪裡");
-    await book.arrangeAction("找他把話說完");
+    await book.arrangeAction("找他把話說完", "朋友與交際圈（社會）");
     await book.close();
     await new DailyPage(page).waitForDailySave();
 
@@ -50,8 +50,9 @@ test("Owner notes thoughts during the day, picks some in the evening and meets t
     await expect(book.dialog).toContainText("今天要做：找他把話說完");
     await book.close();
 
-    const action = page.locator(".space-execution-list .goal-card").filter({ hasText: "找他把話說完" });
-    await action.getByRole("checkbox", { name: "完成", exact: true }).click();
+    const cell = page.locator(".compass-cell").filter({ hasText: "朋友與交際圈（社會）" });
+    await expect(cell.getByText("找他把話說完", { exact: true }), "The action waits in the chosen cell").toBeVisible();
+    await new DailyPage(page).tickAction("找他把話說完");
 
     await book.openFromHeading(/^前一天的決定/);
     await expect(book.dialog, "Ticking the action as ordinary work answers the thought").toContainText("（已完成）");
@@ -142,11 +143,16 @@ test("Owner writes thoughts on a phone as soon as the day opens", async ({ page 
     await book.captureAtTop("羨慕朋友的成就", "－ 煩惱", "傳訊息恭喜他");
     await book.openFromHeading("看六時書");
     await expect(book.note("羨慕朋友的成就"), "A follow-up known right away is kept with the thought").toContainText("傳訊息恭喜他");
+    await book.arrangeTodo("羨慕朋友的成就");
     await book.close();
 
     await book.captureWithMouse("替他高興", "＋ 善念");
     await book.openFromHeading("看六時書");
     await expect(book.note("替他高興"), "Writing also works from further down the page").toBeVisible();
+    await book.close();
+
+    await page.getByRole("button", { name: "後一天", exact: true }).click();
+    await expect(page.locator(".compass-cell[data-center=true]").getByText("傳訊息恭喜他", { exact: true }), "The follow-up is in tomorrow's nine-grid").toBeVisible();
 });
 
 test("Owner's line stays in place when the connection drops", async ({ page }) => {

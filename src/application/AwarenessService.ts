@@ -48,13 +48,13 @@ export class AwarenessService {
 
     /** Turns what the owner decided into an action that can be planned, ticked and continued like any other. */
     arrangeAction(date: string, id: number, input: unknown) {
-        const { spaceId, ...action } = awarenessActionInputSchema.parse(input);
+        const { spaceId, compassItemId, ...action } = awarenessActionInputSchema.parse(input);
 
         if (this.findNote(date, id).action) {
             throw new EditConflict("Awareness action");
         }
 
-        const record = this.execution.save(spaceId, { ...action, content: "", completion: null, checklist: true, objectiveIds: [], measurements: [], compassItemIds: [] });
+        const record = this.execution.save(spaceId, { ...action, content: "", completion: null, checklist: true, objectiveIds: [], measurements: [], compassItemIds: compassItemId === null ? [] : [compassItemId] });
 
         return this.repository.linkAction(id, record.id);
     }

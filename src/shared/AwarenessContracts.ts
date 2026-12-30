@@ -23,7 +23,7 @@ export const awarenessInputSchema = awarenessContentSchema.refine(value => [valu
 /** The work a note led to; it lives with the other actions of its own date. */
 const awarenessActionSchema = z.object({ id, date: z.iso.date(), title: z.string(), done: z.boolean() });
 
-export const awarenessActionInputSchema = z.strictObject({ spaceId: id, date: z.iso.date(), title: z.string().trim().min(1).max(120) });
+export const awarenessActionInputSchema = z.strictObject({ spaceId: id, date: z.iso.date(), title: z.string().trim().min(1).max(120), compassItemId: id.nullable().describe("The nine-grid cell that shows the action, or null for none") });
 export type AwarenessActionInput = z.infer<typeof awarenessActionInputSchema>;
 
 export const awarenessNoteSchema = awarenessContentSchema.extend({ id, action: awarenessActionSchema.nullable() });
