@@ -3,7 +3,9 @@ import { ReviewDraft } from "../domain/ReviewDraft.ts";
 import { StructuredValue } from "../shared/StructuredValue.ts";
 import { ReviewPeriod, reviewPeriodLabels, type ReviewNote, type ReviewSummary, type ReviewText } from "../shared/ReviewContracts.ts";
 import { AchievementStatus } from "../shared/ExecutionContracts.ts";
+import type { Space } from "../shared/PlanningContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
+import { BottleneckReview } from "./BottleneckReview.tsx";
 import { DraftSaver, type Draft } from "./DraftSaver.ts";
 import { CombinedTextNotice, Notice, TextField } from "./Fields.tsx";
 
@@ -36,7 +38,7 @@ function startDraft(note: ReviewNote | null): Draft<ReviewText> {
     return { base: text, value: text };
 }
 
-export function ReviewPanel({ client, spaceId, initialDate, onDirtyChange }: { client: HTTPClient; spaceId: number | null; initialDate: string; onDirtyChange: (dirty: boolean) => void }) {
+export function ReviewPanel({ client, spaceId, spaces, initialDate, onDirtyChange }: { client: HTTPClient; spaceId: number | null; spaces: Space[]; initialDate: string; onDirtyChange: (dirty: boolean) => void }) {
     const [date, setDate] = useState(initialDate);
     const [period, setPeriod] = useState(ReviewPeriod.Week);
     const [summary, setSummary] = useState<ReviewSummary>();
@@ -124,6 +126,7 @@ export function ReviewPanel({ client, spaceId, initialDate, onDirtyChange }: { c
         {summary && <>
             <p>{summary.from} 至 {summary.to}</p>
             <div className="focus-stats"><div>有記錄的日期<strong>{summary.recordedDays}</strong></div><div>完成事件 / 全部事件<strong>{summary.completedEvents} / {summary.recordedEvents}</strong></div><div>已記錄投入<strong>{summary.effortMinutes === null ? "未記錄" : summary.effortMinutes + " 分鐘"}</strong></div></div>
+            <BottleneckReview client={client} spaces={spaces.filter(space => spaceId === null || space.id === spaceId)} period={summary.period} from={summary.from} to={summary.to}/>
             <h3>目標與達成情況</h3>
             {summary.goals.map(({ goal, achievements, spaceName }) => <details className="goal-card" key={goal.id}><summary>{spaceName && spaceName + " · "}{goal.title}</summary>{achievements.length ? achievements.map((item, index) => <p key={index}>{item.from} 至 {item.to}：{item.actual ?? "—"} / {item.target.threshold} {item.unit} · {labels[item.status]}</p>) : <p className="muted">自由回顧或無適用評估期間</p>}</details>)}
             <details className="planning-editor"><summary>實際執行記錄（{summary.records.length}）</summary>{summary.records.map(record => <p key={record.id}>{record.date} · {record.spaceName && record.spaceName + " · "}{record.title} {record.content}</p>)}</details>

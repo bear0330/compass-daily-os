@@ -3,6 +3,7 @@ import { APIRoutes } from "./APIRoutes.ts";
 import { APIResponses as R } from "./APIResponses.ts";
 import { focusSchema, checkInSchema } from "../shared/PlanningContracts.ts";
 import { checkpointScheduleSchema, resumeInputSchema, workStateInputSchema, workStateSchema } from "../shared/FocusContracts.ts";
+import { bottleneckMarkSchema, focusDaySchema } from "../shared/BottleneckContracts.ts";
 import { z } from "zod";
 import { FocusService } from "../application/FocusService.ts";
 
@@ -20,6 +21,12 @@ export class FocusAPI {
         router.get(root + "/daily-focus/:date", { summary: "Read daily focus and check-ins", response: R.focusState }, context => context.json(service.read(id.parse(context.req.param("spaceId")), context.req.param("date"))));
         router.put(root + "/daily-focus/:date", { summary: "Save daily focus", response: R.focus, body: focusSchema }, async context => context.json(service.save(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json())));
         router.delete(root + "/daily-focus/:date", { summary: "Clear daily focus and cancel pending checkpoints", response: R.identifier, query: z.object({ focus_id: id }) }, context => context.json(service.clear(id.parse(context.req.param("spaceId")), context.req.param("date"), id.parse(context.req.query("focus_id")))));
+
+        router.put(root + "/daily-focus/:date/bottleneck", { summary: "Mark whether the day's core works on the current bottleneck", response: R.focus, body: bottleneckMarkSchema }, async context => context.json(service.markBottleneck(id.parse(context.req.param("spaceId")), R.date.parse(context.req.param("date")), await context.req.json())));
+        router.get(root + "/focus-days", { summary: "List each day's core, its bottleneck mark and reported obstacles (inclusive dates)", response: z.array(focusDaySchema), query: APIQueries.range }, context => {
+            const { from, to } = APIQueries.range.parse(context.req.query());
+            return context.json(service.listDays(id.parse(context.req.param("spaceId")), from, to));
+        });
 
         router.put(root + "/daily-focus/:date/checkpoint", { summary: "Schedule or replace the next checkpoint without changing the focus or recording a check-in", response: R.checkpoint, body: checkpointScheduleSchema }, async context => context.json(service.scheduleCheckpoint(id.parse(context.req.param("spaceId")), context.req.param("date"), await context.req.json(), context.get("assistantToken")?.id ?? null)));
 

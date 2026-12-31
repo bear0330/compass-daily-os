@@ -121,7 +121,7 @@ export const focusSchema = z.object({
     reason: z.string().max(TEXT_LIMIT),
 });
 export type FocusInput = z.infer<typeof focusSchema>;
-export type Focus = FocusInput & { id: number; date: string; createdAt: string };
+export type Focus = FocusInput & { id: number; date: string; createdAt: string; onBottleneck: boolean | null };
 export enum Forecast {
     OnTrack = 1,
     Unknown = 2,

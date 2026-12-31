@@ -3,6 +3,7 @@ import { awarenessContentSchema, awarenessUpdateSchema } from "../shared/Awarene
 import { personalPDCAUpdateSchema } from "../shared/PersonalDailyContracts.ts";
 import { goalUpdateSchema, labelInputSchema } from "../shared/PlanningContracts.ts";
 import { timePlanUpdateSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
+import { bottleneckUpdateSchema } from "../shared/BottleneckContracts.ts";
 import { checkpointScheduleSchema } from "../shared/FocusContracts.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -28,9 +29,12 @@ export class CompassTools {
         this.registerGoalUpdater(server);
         this.registerLabelCreator(server);
         this.register(server, "compass_horizon", "Read a space's fixed seven-year end date and the owner's vision of a year and a week at that point; null when the owner has not set one. Goals at this horizon have scale 8 in compass_objectives.", empty, "horizon");
+        this.register(server, "compass_bottlenecks", "Read a space's bottlenecks: the one thing limiting each month's or week's goals, its evidence and the owner's next step. The latest period that has begun is the one in force; daily work should serve it.", empty, "bottlenecks");
+        this.registerBottleneckWriter(server);
         this.register(server, "compass_plan_version", "Read an immutable published planning collection version.", z.object({ versionId: id }), "plan-versions/:versionId");
 
         this.register(server, "compass_daily_focus", "Read a date's core goal, time budget, check-ins and next check time.", dateInput, "daily-focus/:date");
+        this.register(server, "compass_focus_days", "Read each day's core goal in an inclusive date range, whether the owner marked it as working on the bottleneck (null when unmarked), and the obstacles reported. Use it with compass_bottlenecks to prepare a weekly review.", range, "focus-days", input => input);
         this.register(server, "compass_time_blocks", "Read a specific space's P time blocks in Taipei local minutes after midnight, not the unified daily plan.", dateInput, "time-blocks/:date");
         this.register(server, "compass_daily_comparison", "Read PDCA D: time allocation versus execution, check-ins and pending work.", dateInput, "daily-comparison/:date");
         this.register(server, "compass_checkpoints", "Read checkpoints in an inclusive business date range.", range, "checkpoints", input => input);
@@ -110,6 +114,18 @@ export class CompassTools {
             inputSchema: goalUpdateSchema.extend({ objectiveId: CompassTools.id, spaceId: CompassTools.id.optional() }),
             annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
         }, ({ objectiveId, spaceId, ...input }) => this.invoke(() => this.client.updateGoal(objectiveId, input, spaceId)));
+    }
+
+    private registerBottleneckWriter(server: McpServer) {
+        if (!this.client.canAccess("bottlenecks", "PUT")) {
+            return;
+        }
+
+        server.registerTool("compass_save_bottleneck", {
+            description: "Save the one bottleneck of a month (scale 4, period is its first day) or week (scale 5, period is its Monday), only after the owner has decided it. You may suggest candidates from the plan and records, but the owner chooses. Read compass_bottlenecks first; pass the period's saved content, evidence, nextAction and change as expected, or null when it has none. When the previous bottleneck continues, repeat its content and evidence with change 1. On HTTP 409 reread and reconsider. Specify spaceId when multiple spaces are granted.",
+            inputSchema: bottleneckUpdateSchema.extend({ spaceId: CompassTools.id.optional() }),
+            annotations: { ...CompassTools.annotations, readOnlyHint: false, idempotentHint: false },
+        }, ({ spaceId, ...input }) => this.invoke(() => this.client.saveBottleneck(input, spaceId)));
     }
 
     private registerLabelCreator(server: McpServer) {

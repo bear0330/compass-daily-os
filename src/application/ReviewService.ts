@@ -1,4 +1,5 @@
 import type { PersonalDailyService } from "./PersonalDailyService.ts";
+import type { BottleneckService } from "./BottleneckService.ts";
 import type { AwarenessService } from "./AwarenessService.ts";
 import type { TimeBlockService } from "./TimeBlockService.ts";
 import { Completion, EvaluationPeriod } from "../shared/ExecutionContracts.ts";
@@ -27,6 +28,7 @@ export class ReviewService {
         private readonly timeBlocks: TimeBlockService,
         private readonly personalDaily: PersonalDailyService,
         private readonly awareness: AwarenessService,
+        private readonly bottlenecks: BottleneckService,
     ) {}
 
     summary(spaceId: number, period: ReviewPeriod, date: string): ReviewSummary {
@@ -131,7 +133,7 @@ export class ReviewService {
             compasses: this.workspace.listCompasses(spaceId),
             spaceFields: this.customFields.readSpace(spaceId),
             fieldSets: this.customFields.list(),
-            plan, draft: this.planning.read(spaceId), horizon: this.planning.readHorizon(spaceId),
+            plan, draft: this.planning.read(spaceId), horizon: this.planning.readHorizon(spaceId), bottlenecks: this.bottlenecks.list(spaceId),
             versions: plan.versions.map(version => this.planning.readVersion(spaceId, version.id)),
             metrics: this.execution.metrics(spaceId),
             dailyEntries: dates.map(item => this.workspace.readDaily(spaceId, item.date)),

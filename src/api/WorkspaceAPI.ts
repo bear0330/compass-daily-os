@@ -1,5 +1,8 @@
 import { AwarenessAPI } from "./AwarenessAPI.ts";
 import type { AwarenessService } from "../application/AwarenessService.ts";
+import { BottleneckAPI } from "./BottleneckAPI.ts";
+import type { BottleneckService } from "../application/BottleneckService.ts";
+import { BottleneckMissing } from "../domain/BottleneckMissing.ts";
 import { AwarenessPickLimit } from "../domain/AwarenessPickLimit.ts";
 import { EditConflict } from "../domain/EditConflict.ts";
 import { ExecutionConflict } from "../domain/ExecutionConflict.ts";
@@ -47,7 +50,7 @@ declare module "hono" {
 export class WorkspaceAPI {
     readonly router = new Hono();
 
-    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService, comparison: DailyComparisonService, personalDaily: PersonalDailyService, awareness: AwarenessService) {
+    constructor(service: WorkspaceService, auth: OwnerAuth, planning: PlanningService, focus: FocusService, execution: ExecutionService, customFields: CustomFieldService, review: ReviewService, access: AccessService, timeBlocks: TimeBlockService, comparison: DailyComparisonService, personalDaily: PersonalDailyService, awareness: AwarenessService, bottlenecks: BottleneckService) {
         this.router.use("*", async (context, next) => {
             const request = context.req.raw;
             if (!["GET", "HEAD", "OPTIONS"].includes(request.method) &&
@@ -99,6 +102,7 @@ export class WorkspaceAPI {
         });
 
         PlanningAPI.register(routes, planning);
+        BottleneckAPI.register(routes, bottlenecks);
         FocusAPI.register(routes, focus);
         ExecutionAPI.register(routes, execution, focus);
         CustomFieldAPI.register(routes, customFields);
@@ -118,6 +122,10 @@ export class WorkspaceAPI {
 
             if (error instanceof AwarenessPickLimit) {
                 return context.json({ message: error.message }, 400);
+            }
+
+            if (error instanceof BottleneckMissing) {
+                return context.json({ message: error.message, periods: error.periods }, 422);
             }
 
             if (error instanceof EditConflict || error instanceof CheckpointConflict || error instanceof TimePlanConflict || error instanceof GoalUpdateConflict || error instanceof PersonalDailyConflict || error instanceof ExecutionConflict) {

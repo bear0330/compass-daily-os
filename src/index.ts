@@ -1,6 +1,9 @@
 import { AwarenessMigration } from "./infrastructure/AwarenessMigration.ts";
 import { AwarenessRepository } from "./infrastructure/AwarenessRepository.ts";
 import { AwarenessService } from "./application/AwarenessService.ts";
+import { BottleneckMigration } from "./infrastructure/BottleneckMigration.ts";
+import { BottleneckRepository } from "./infrastructure/BottleneckRepository.ts";
+import { BottleneckService } from "./application/BottleneckService.ts";
 import { HorizonMigration } from "./infrastructure/HorizonMigration.ts";
 import { SQLiteHorizonRepository } from "./infrastructure/HorizonRepository.ts";
 import { ExecutionLabelMigration } from "./infrastructure/ExecutionLabelMigration.ts";
@@ -84,8 +87,10 @@ export class Workspace extends DurableObject<Env> {
         ExecutionLabelMigration.run(context.storage);
         HorizonMigration.run(context.storage);
         AwarenessMigration.run(context.storage);
+        BottleneckMigration.run(context.storage);
 
         const planning = new PlanningService(new SQLitePlanningRepository(context.storage), new SQLiteHorizonRepository(context.storage));
+        const bottlenecks = new BottleneckService(new BottleneckRepository(context.storage), planning);
         const workspace = new WorkspaceService(new SQLiteWorkspaceRepository(context.storage));
         const personalDaily = new PersonalDailyService(new PersonalDailyRepository(context.storage));
         const executionRepository = new ExecutionRepository(context.storage);
@@ -94,11 +99,11 @@ export class Workspace extends DurableObject<Env> {
         const awareness = new AwarenessService(new AwarenessRepository(context.storage), execution);
         const fields = new CustomFieldService(new CustomFieldRepository(context.storage));
         const timeBlocks = new TimeBlockService(new TimeBlockRepository(context.storage));
-        const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks, personalDaily, awareness);
+        const review = new ReviewService(new ReviewRepository(context.storage), planning, execution, workspace, focus, fields, timeBlocks, personalDaily, awareness, bottlenecks);
         const comparison = new DailyComparisonService(timeBlocks, execution, focus);
         const access = new AccessService(new AccessRepository(context.storage));
 
-        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison, personalDaily, awareness);
+        this.api = new WorkspaceAPI(workspace, new OwnerAuth(context.storage, env), planning, focus, execution, fields, review, access, timeBlocks, comparison, personalDaily, awareness, bottlenecks);
     }
 
     async fetch(request: Request) {

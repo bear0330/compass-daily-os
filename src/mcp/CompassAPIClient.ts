@@ -2,6 +2,7 @@ import type { ExecutionInput, ExecutionUpdate } from "../shared/ExecutionContrac
 import type { PersonalPDCAUpdate } from "../shared/PersonalDailyContracts.ts";
 import type { AwarenessContent, AwarenessUpdate } from "../shared/AwarenessContracts.ts";
 import type { GoalUpdate, LabelInput } from "../shared/PlanningContracts.ts";
+import type { BottleneckUpdate } from "../shared/BottleneckContracts.ts";
 import type { TimePlanUpdate, PersonalTimePlanUpdate } from "../shared/TimeBlockContracts.ts";
 import type { CheckpointScheduleInput } from "../shared/FocusContracts.ts";
 import { AccessPolicy } from "../domain/AccessPolicy.ts";
@@ -66,6 +67,10 @@ export class CompassAPIClient {
         return this.send(this.request("objectives/" + objectiveId, {}, "PUT", input, spaceId));
     }
 
+    saveBottleneck(input: BottleneckUpdate, spaceId?: number) {
+        return this.send(this.request("bottlenecks", {}, "PUT", input, spaceId));
+    }
+
     createLabel(input: LabelInput, spaceId?: number) {
         return this.send(this.request("labels", {}, "POST", input, spaceId));
     }
@@ -99,7 +104,7 @@ export class CompassAPIClient {
         return response.json();
     }
 
-    private request(resource: string, query: Query = {}, method: "GET" | "PUT" | "POST" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate | LabelInput | ExecutionInput | ExecutionUpdate, spaceId?: number) {
+    private request(resource: string, query: Query = {}, method: "GET" | "PUT" | "POST" = "GET", body?: CheckpointScheduleInput | TimePlanUpdate | GoalUpdate | BottleneckUpdate | LabelInput | ExecutionInput | ExecutionUpdate, spaceId?: number) {
         const selected = spaceId ?? (this.identity.grants.length === 1 ? this.identity.grants[0].spaceId : undefined);
         if (selected === undefined) {
             throw new Error("Specify spaceId for a multi-space credential");

@@ -7,8 +7,8 @@ type TextFieldProps = {
     id: string; label: string; value: string; onChange: (value: string) => void; rows?: number;
 };
 
-export function TextField({ id, label, value, onChange, rows = 3, headingAction, compact = false }: TextFieldProps & { headingAction?: ReactNode; compact?: boolean }) {
-    const input = <textarea id={id} className={compact ? "compact-textarea" : undefined} rows={rows} value={value} maxLength={TEXT_LIMIT} onChange={event => onChange(event.target.value)}/>;
+export function TextField({ id, label, value, onChange, rows = 3, headingAction, compact = false, placeholder }: TextFieldProps & { headingAction?: ReactNode; compact?: boolean; placeholder?: string }) {
+    const input = <textarea id={id} className={compact ? "compact-textarea" : undefined} rows={rows} placeholder={placeholder} value={value} maxLength={TEXT_LIMIT} onChange={event => onChange(event.target.value)}/>;
 
     if (headingAction) {
         return <div className="field">

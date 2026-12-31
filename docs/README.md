@@ -31,6 +31,7 @@ flowchart TD
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 執行拓撲、分層、模組責任、API 契約入口、安全邊界 |
 | [DATA_MODEL.md](DATA_MODEL.md) | 資料關係、唯一寫入來源、ID、交易及遷移不變量 |
 | [GOAL_PLANNING.md](GOAL_PLANNING.md) | 空間、面向、目標、時間規劃、草稿及正式版本 |
+| [BOTTLENECK.md](BOTTLENECK.md) | 瓶頸的用途、填寫時機，以及月、週、日的改善循環 |
 | [EXECUTION_TRACKING.md](EXECUTION_TRACKING.md) | 執行記錄、頻率、達成條件、彙總及九宮格整合 |
 | [DAILY_TIME_PLAN.md](DAILY_TIME_PLAN.md) | 每日時間表、計畫與實際對照 |
 | [EXECUTION_CONTROL.md](EXECUTION_CONTROL.md) | 核心目標、時間預算、檢查點、回報及工作恢復 |

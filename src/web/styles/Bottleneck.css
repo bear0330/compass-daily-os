@@ -1,0 +1,28 @@
+.planning-column > .bottleneck-line { width: 100%; min-height: 32px; margin-bottom: 10px; padding: 6px 9px; border: 0; border-left: 3px solid var(--star); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--tone-amber) 8%, var(--surface)); color: var(--ink); font-size: 13px; text-align: left; overflow-wrap: anywhere; }
+.planning-column > .bottleneck-line[data-empty="true"] { border-left-style: dashed; background: transparent; color: var(--muted); }
+.bottleneck-form > .muted { margin: 0 0 12px; }
+.bottleneck-previous { padding: 10px 14px; margin-bottom: 14px; border-left: 3px solid var(--star); background: color-mix(in srgb, var(--tone-amber) 8%, var(--surface)); }
+.bottleneck-previous small { color: var(--muted); }
+.bottleneck-previous p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bottleneck-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
+.bottleneck-choices > span { margin-right: 6px; font-size: 14px; }
+.bottleneck-choices button { min-height: 36px; padding: 4px 14px; font-size: 14px; }
+.bottleneck-choices button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.compass-bottleneck { margin: 0 0 8px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.core-bottleneck { display: grid; gap: 2px; margin-bottom: 12px; padding-left: 10px; border-left: 3px solid var(--star); overflow-wrap: anywhere; }
+.core-bottleneck span, .focus-bottleneck p span { font-size: 12px; }
+.focus-bottleneck { margin: 14px 0; padding: 10px 0; border-block: 1px solid var(--line); }
+.focus-bottleneck p { display: grid; gap: 2px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.focus-bottleneck .bottleneck-choices { margin: 0; }
+.bottleneck-review { margin: 18px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.bottleneck-review h3 { margin-top: 0; }
+.bottleneck-name { margin-bottom: 4px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.bottleneck-review > .muted { margin: 0 0 2px; }
+.bottleneck-count { margin: 10px 0; }
+.bottleneck-days { margin: 10px 0; padding: 0; list-style: none; }
+.bottleneck-days li { display: grid; grid-template-columns: 48px minmax(0,1fr) auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.bottleneck-days small { display: block; color: var(--muted); }
+.bottleneck-check { grid-column: 2 / -1; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bottleneck-hit { color: var(--accent); font-weight: 700; }
+.bottleneck-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.bottleneck-next p { flex: 1; margin: 0; overflow-wrap: anywhere; }

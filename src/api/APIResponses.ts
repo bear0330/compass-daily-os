@@ -7,6 +7,7 @@ import { metricInputSchema, executionInputSchema, targetSchema, AchievementStatu
 import { checkpointSchema, resumeInputSchema, workStateSchema } from "../shared/FocusContracts.ts";
 import { accessGrantsSchema } from "../shared/AccessContracts.ts";
 import { assignmentsSchema, fieldSetSchema } from "../shared/CustomFieldContracts.ts";
+import { bottleneckSchema } from "../shared/BottleneckContracts.ts";
 import { horizonSchema } from "../shared/HorizonContracts.ts";
 import { reviewTextSchema, reviewUpdateSchema } from "../shared/ReviewContracts.ts";
 
@@ -31,7 +32,7 @@ export class APIResponses {
     static readonly compassGoal = compassGoalInputSchema.extend({ id: this.id });
     static readonly compassExecution = compassExecutionSchema;
     static readonly achievement = z.object({ target: targetSchema, actual: z.number().nullable(), count: z.number().int().nonnegative(), from: this.date, to: this.date, unit: z.string(), status: z.enum(AchievementStatus) });
-    static readonly focus = focusSchema.extend({ id: this.id, date: this.date, createdAt: this.timestamp });
+    static readonly focus = focusSchema.extend({ id: this.id, date: this.date, createdAt: this.timestamp, onBottleneck: z.boolean().nullable() });
     static readonly checkIn = checkInSchema.extend({ id: this.id, objectiveId: this.id, executionId: this.id, createdAt: this.timestamp });
     static readonly checkpoint = checkpointSchema;
     static readonly focusState = z.object({ focus: this.focus.nullable(), history: z.array(this.focus), checkIns: z.array(this.checkIn), checkpoints: z.array(this.checkpoint), effortMinutes: z.number().nullable() });
@@ -48,7 +49,7 @@ export class APIResponses {
     static readonly spaceExport = z.object({
         formatVersion: z.number().int(), exportedAt: this.timestamp, space: this.space, from: this.date, to: this.date,
         compasses: z.array(this.compass), spaceFields: assignmentsSchema, fieldSets: z.array(fieldSetSchema),
-        plan: this.planning, draft: this.planning, horizon: this.horizon, versions: z.array(this.versionSnapshot), metrics: z.array(this.metric),
+        plan: this.planning, draft: this.planning, horizon: this.horizon, bottlenecks: z.array(bottleneckSchema), versions: z.array(this.versionSnapshot), metrics: z.array(this.metric),
         dailyEntries: z.array(this.daily), compassGoals: z.array(this.compassGoal), records: z.array(this.execution),
         timeBlocks: z.array(timeBlockSchema), checkpoints: z.array(this.checkpoint), dailyFocus: z.array(this.focusState.extend({ date: this.date })),
         resumePoints: z.array(this.resumePoint), workStates: z.array(workStateSchema), reviews: z.array(this.reviewNote),

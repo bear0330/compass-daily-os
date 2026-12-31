@@ -4,6 +4,7 @@ import { APIQueries } from "./APIQueries.ts";
 import { APIResponses } from "./APIResponses.ts";
 import { personalDailyStateSchema, personalDailyUpdateSchema, personalPDCAUpdateSchema, personalPDCAResultSchema } from "../shared/PersonalDailyContracts.ts";
 import { personalTimeBlockInputSchema, personalTimeBlockSchema, personalTimePlanSchema, personalTimePlanUpdateSchema } from "../shared/TimeBlockContracts.ts";
+import { dailyCheckSchema } from "../shared/BottleneckContracts.ts";
 import { dailyComparisonSchema } from "../shared/DailyComparisonContracts.ts";
 import type { PersonalDailyService } from "../application/PersonalDailyService.ts";
 import type { TimeBlockService } from "../application/TimeBlockService.ts";
@@ -51,6 +52,11 @@ export class PersonalDailyAPI {
         routes.get(root + "/daily-entries", { summary: "List dates with personal or space activity", response: z.array(z.object({ date: z.iso.date() })), query: APIQueries.daily }, context => {
             const query = APIQueries.daily.parse(context.req.query());
             return context.json(daily.list(query.from, query.to, query.limit));
+        });
+
+        routes.get(root + "/daily-checks", { summary: "List the owner's PDCA checks (C) in an inclusive date range", response: z.array(dailyCheckSchema), query: APIQueries.range }, context => {
+            const { from, to } = APIQueries.range.parse(context.req.query());
+            return context.json(daily.listChecks(from, to));
         });
 
         routes.get(entry, { summary: "Read the owner's shared daily entry", response: personalDailyStateSchema }, context => context.json(daily.read(context.req.param("date"))));

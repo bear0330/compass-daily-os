@@ -126,6 +126,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             {compass && <div className="compass-grid">
                 {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
                     <ExpandableTextField id={"reflection-" + item.id} label={item.label} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
+                    {item.position === 5 && data.bottleneck && <p className="compass-bottleneck" title={data.bottleneck.content}>瓶頸：{data.bottleneck.content}</p>}
                     <CompassExecution client={client} spaceId={spaceId} date={date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={goal => chooseCore(spaceId, goal)}/>
                 </div>)}
             </div>}
@@ -145,6 +146,10 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             }
         }}>
             <fieldset disabled={coreBusy}>
+                {spaces.map(space => {
+                    const bottleneck = executions.data.get(space.id)?.bottleneck;
+                    return bottleneck && <p className="core-bottleneck" key={space.id}><span className="muted">{space.name}的瓶頸</span>{bottleneck.content}</p>;
+                })}
                 <SearchableSelect label="正式目標" options={coreOptions.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + GoalOptions.label(goal, executions.data.get(space.id)?.labels) }))}
                     selectedOptions={candidates.map(({ space, goal }) => ({ value: goal.id, label: space.name + " · " + GoalOptions.label(goal, executions.data.get(space.id)?.labels) }))}
                     value={coreId} onChange={setCoreId} disabled={coreBusy} placeholder="搜尋各空間目標…"/>
@@ -156,7 +161,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             <Notice error>今日有多個核心目標，請選擇一個作為今日核心。</Notice>
             {active.map(({ space, focus }) => <article className="goal-card" key={focus.id}><strong>{space.name} · {focus.outcome}</strong><button type="button" disabled={coreBusy} onClick={() => resolveCore(focus.id)}>保留此核心目標</button></article>)}
             {coreError && <Notice error>{coreError}</Notice>}
-        </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} executionRevision={executions.revision} onExecutionChanged={executions.refresh}/>}
+        </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} bottleneck={executions.data.get(focusSpaceId)?.bottleneck} executionRevision={executions.revision} onExecutionChanged={executions.refresh}/>}
         <section className="section">
             <h2>今日目標與自由筆記</h2>
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>
@@ -171,7 +176,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             <DailyTimePlan key={date} client={client} spaces={spaces} date={date} sources={sources} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
             <DailyComparisonPanel key={date} client={client} date={date} revision={executions.revision + planRevision} notes={value.pdca.find(item => item.phase === Phase.Do)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Do ? { ...item, content } : item))}/>
             <div className="pdca-grid pdca-reflection-grid">
-                {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
+                {value.pdca.filter(item => item.phase !== Phase.Plan && item.phase !== Phase.Do).map(item => <TextField key={item.phase} id={"pdca-" + item.phase} label={phaseLabels[item.phase]} placeholder={item.phase === Phase.Check ? "今天卡在哪裡？" : undefined} value={item.content} onChange={content => update("pdca", value.pdca.map(record => record.phase === item.phase ? { ...record, content } : record))}/>)}
             </div>
             <div className="awareness-openers">
                 <button type="button" onClick={() => onOpenAwareness(AwarenessPanel.Book)}>六時書</button>

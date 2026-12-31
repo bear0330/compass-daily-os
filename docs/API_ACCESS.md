@@ -25,14 +25,14 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 
 | 權限 | 授權資源（相對於 /api/v1/spaces/{spaceId}/） |
 | --- | --- |
-| 正式規劃與目標 | objectives、horizon（七年終點，只能讀取）、plan-versions/{id} |
+| 正式規劃與目標 | objectives、horizon（七年終點，只能讀取）、bottlenecks、plan-versions/{id} |
 | 執行資料 | metrics、execution-records（含每日行動狀態與恢復背景）、action-continuations、execution-schedule（同時需正式規劃）、objectives/{id}/achievement |
-| 每日執行控制 | daily-focus/{date}、checkpoints、resume-points、work-states、time-blocks/{date}、daily-comparison/{date}（同時需執行資料權限） |
+| 每日執行控制 | daily-focus/{date}、focus-days、checkpoints、resume-points、work-states、time-blocks/{date}、daily-comparison/{date}（同時需執行資料權限） |
 | 私人日記 | compasses、daily-entries、daily-entries/{date}、compass-goals（空間筆記、羅盤及改版前日記；不是目前共用日記） |
 | 週期回顧 | period-reviews（同時需要正式規劃及執行資料權限） |
 | 調整下一次檢查時刻（預設關閉） | PUT daily-focus/{date}/checkpoint（同時需要每日執行控制權限） |
 | 安排每日 P 時間表（預設關閉） | PUT time-blocks/{date}（同時需要每日執行控制權限） |
-| 修改既有正式目標（預設關閉） | PUT objectives/{id}（需正式規劃；私人自訂欄位另需該權限） |
+| 修改既有正式目標（預設關閉） | PUT objectives/{id}、PUT bottlenecks（需正式規劃；私人自訂欄位另需該權限） |
 | 新增及修改執行記錄（預設關閉） | POST execution-records、PUT execution-records/{id}/changes（需執行資料讀取權限） |
 | 新增目標標籤（預設關閉） | POST labels（需正式規劃讀取權限） |
 | 私人自訂欄位 | custom-fields、正式規劃回應中的欄位與答案（同時需要正式規劃權限） |
