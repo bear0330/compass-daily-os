@@ -27,12 +27,14 @@ test("Owner names what blocks the month, works on it daily and decides next week
 
         await page.getByRole("button", { name: "正式儲存", exact: true }).click();
         await expect(bottleneck.dialog.getByText("目標：Win the first paying client", { exact: true }), "The question starts from the month's goal").toBeVisible();
+
         await bottleneck.dialog.getByRole("button", { name: "取消", exact: true }).click();
         await expect(page.getByText(/還沒正式儲存/)).toBeVisible();
         expect((await scenario.read(root + "objectives")).goals, "Nothing is published without a bottleneck").toEqual([]);
 
         await page.getByRole("button", { name: "正式儲存", exact: true }).click();
         await bottleneck.write(problem, "No first meeting is booked", "Ask two clients for an introduction");
+
         await expect(bottleneck.dialog.getByText(problem, { exact: true }), "The week starts from the month's bottleneck").toBeVisible();
         await expect(bottleneck.dialog.getByRole("button", { name: "儲存瓶頸" }), "The owner has to say whether it still holds").toBeDisabled();
         await bottleneck.choose("還在");
@@ -52,9 +54,11 @@ test("Owner names what blocks the month, works on it daily and decides next week
         await page.goto("/");
         await switcher.select(spaceName);
         await expect(page.locator(".compass-cell[data-center=true]").getByText("瓶頸：" + problem, { exact: true })).toBeVisible();
+
         const mark = page.getByRole("group", { name: "今天的核心有處理瓶頸嗎？" });
         await mark.getByRole("button", { name: "有", exact: true }).click();
         await expect(mark.getByRole("button", { name: "有", exact: true })).toHaveAttribute("aria-pressed", "true");
+
         await page.locator("#pdca-" + Phase.Check).fill("They do not see what AI can do for them");
         await new DailyPage(page).waitForDailySave();
 
