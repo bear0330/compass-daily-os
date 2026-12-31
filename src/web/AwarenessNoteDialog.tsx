@@ -65,11 +65,7 @@ export function AwarenessNoteDialog({ awareness, date, themes, note, focus = "po
 
     const field = (name: AwarenessTextField) => <TextField id={"awareness-" + name} label={textLabels[name]} rows={2} compact value={value[name]} onChange={text => update({ [name]: text })}/>;
 
-    return <Modal title={note ? "編輯這一筆" : "補記一筆"} initialFocusId={"awareness-" + focus} onClose={() => {
-        if (!busy) {
-            onClose();
-        }
-    }}>
+    return <Modal title={note ? "編輯這一筆" : "補記一筆"} initialFocusId={"awareness-" + focus} busy={busy} onClose={onClose}>
         <fieldset disabled={busy}>
             <div className="awareness-when">
                 <label className="field">時間<input type="time" required value={TimeBlockLayout.format(value.minuteOfDay)} onChange={event => {

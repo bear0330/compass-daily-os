@@ -339,7 +339,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
 }
 
 function BottleneckLine({ timeline, target, today, onEdit }: { timeline: BottleneckTimeline; target: BottleneckPeriod; today: string; onEdit: (target: BottleneckPeriod) => void }) {
-    const bottleneck = timeline.at(target);
+    const bottleneck = timeline.find(target);
     if (!bottleneck && !BottleneckTimeline.isDue(target, today)) {
         return null;
     }

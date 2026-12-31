@@ -16,6 +16,10 @@ export class SQLiteFocusRepository implements FocusRepository {
         return value === null ? null : Boolean(value);
     }
 
+    private static writeMark(value: boolean | null) {
+        return value === null ? null : Number(value);
+    }
+
     private readFocusHistory(spaceId: number, date: string) {
         return this.sql.exec<Omit<Focus, "onBottleneck"> & { active: number; onBottleneck: number | null }>(
             "SELECT f.id,f.active,f.business_date AS date,f.objective_id AS objectiveId,f.outcome,f.minimum_outcome AS minimumOutcome,f.work_estimate_minutes AS workEstimateMinutes,f.budget_minutes AS budgetMinutes,f.next_action AS nextAction,f.reason,f.created_at AS createdAt,f.on_bottleneck AS onBottleneck,(SELECT due_at FROM checkpoint WHERE daily_focus_id=f.id AND status=? ORDER BY id DESC LIMIT 1) AS checkpointAt FROM daily_focus f WHERE f.space_id=? AND f.business_date=? ORDER BY f.id DESC", CheckpointStatus.Pending, spaceId, date).toArray().map(row => ({ ...row, onBottleneck: SQLiteFocusRepository.readMark(row.onBottleneck) }));
@@ -111,7 +115,7 @@ export class SQLiteFocusRepository implements FocusRepository {
 
             const id = this.sql.exec<{ id: number }>(
                 "INSERT INTO daily_focus(space_id,business_date,objective_id,objective_state_id,outcome,minimum_outcome,work_estimate_minutes,budget_minutes,next_action,reason,on_bottleneck,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id",
-                spaceId, date, input.objectiveId, objective.id, input.outcome, input.minimumOutcome ?? "", input.workEstimateMinutes ?? null, input.budgetMinutes, input.nextAction, input.reason, onBottleneck === null ? null : Number(onBottleneck), now).one().id;
+                spaceId, date, input.objectiveId, objective.id, input.outcome, input.minimumOutcome ?? "", input.workEstimateMinutes ?? null, input.budgetMinutes, input.nextAction, input.reason, SQLiteFocusRepository.writeMark(onBottleneck), now).one().id;
             if (input.checkpointAt !== null) {
                 this.addCheckpoint(id, input.checkpointAt, now, input.reason);
             }
@@ -126,7 +130,7 @@ export class SQLiteFocusRepository implements FocusRepository {
                 throw new CheckpointConflict();
             }
 
-            this.sql.exec("UPDATE daily_focus SET on_bottleneck=? WHERE id=?", onBottleneck === null ? null : Number(onBottleneck), focusId);
+            this.sql.exec("UPDATE daily_focus SET on_bottleneck=? WHERE id=?", SQLiteFocusRepository.writeMark(onBottleneck), focusId);
             return this.readFocus(spaceId, date)!;
         });
     }

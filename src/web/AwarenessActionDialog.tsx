@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CompassLayout } from "../domain/CompassLayout.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import type { AwarenessNote } from "../shared/AwarenessContracts.ts";
 import type { Compass } from "../shared/Contracts.ts";
@@ -11,8 +12,6 @@ import type { Awareness } from "./useAwareness.ts";
 export type ActionPlacement = { spaces: Space[]; compasses: Map<number, Compass[]>; onArranged: () => void };
 
 class CompassCells {
-    private static readonly center = 5;
-
     static list({ compasses }: ActionPlacement, spaceId: number) {
         const available = compasses.get(spaceId) ?? [];
 
@@ -21,7 +20,7 @@ class CompassCells {
     }
 
     static suggest(placement: ActionPlacement, spaceId: number) {
-        return this.list(placement, spaceId).find(cell => cell.position === this.center)?.id ?? null;
+        return this.list(placement, spaceId).find(cell => CompassLayout.isCenter(cell))?.id ?? null;
     }
 }
 
@@ -57,11 +56,7 @@ export function AwarenessActionDialog({ awareness, date, note, placement, onClos
         }
     }
 
-    return <Modal title="安排行動" initialFocusId="awareness-action" onClose={() => {
-        if (!busy) {
-            onClose();
-        }
-    }}>
+    return <Modal title="安排行動" initialFocusId="awareness-action" busy={busy} onClose={onClose}>
         <fieldset disabled={busy}>
             <p className="muted awareness-target">針對：{note.negative || note.positive}</p>
             <label className="field" htmlFor="awareness-action">要做什麼<input id="awareness-action" maxLength={120} value={title} onChange={event => setTitle(event.target.value)}/></label>

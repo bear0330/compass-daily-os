@@ -8,8 +8,8 @@ export class BottleneckTimeline {
     /** Latest first. */
     private readonly entries: Bottleneck[];
 
-    constructor(entries: Bottleneck[]) {
-        this.entries = [...entries].sort((left, right) => BottleneckTimeline.compare(right, left));
+    private static describePlacement({ id, title, scale, period }: Goal) {
+        return JSON.stringify([id, title, scale, period]);
     }
 
     private static compare(left: BottleneckPeriod, right: BottleneckPeriod) {
@@ -20,47 +20,47 @@ export class BottleneckTimeline {
         return this.scales.some(item => item === scale);
     }
 
-    at({ scale, period }: BottleneckPeriod) {
-        return this.entries.find(entry => entry.scale === scale && entry.period === period);
-    }
-
-    before(target: BottleneckPeriod) {
-        return this.entries.find(entry => BottleneckTimeline.compare(entry, target) < 0);
-    }
-
-    /** The latest bottleneck confirmed for the week or month containing the date. */
-    current(date: string) {
-        const earliest = [PlanningCalendar.weekStart(date), PlanningCalendar.monthBounds(date)[0]].sort()[0];
-        return this.entries.find(entry => entry.period >= earliest && entry.period <= date);
-    }
-
     /** The owner decides for the period under way and the one that follows; later ones wait until they come closer. */
     static isDue({ scale, period }: BottleneckPeriod, today: string) {
         const [from, to] = PlanningCalendar.scaleBounds(scale, today)!;
         return period === from || period === PlanningCalendar.addDays(to, 1);
     }
 
+    constructor(entries: Bottleneck[]) {
+        this.entries = [...entries].sort((left, right) => BottleneckTimeline.compare(right, left));
+    }
+
+    find({ scale, period }: BottleneckPeriod) {
+        return this.entries.find(entry => entry.scale === scale && entry.period === period);
+    }
+
+    findPrevious(target: BottleneckPeriod) {
+        return this.entries.find(entry => BottleneckTimeline.compare(entry, target) < 0);
+    }
+
+    /** The latest bottleneck confirmed for the week or month containing the date. */
+    findCurrent(date: string) {
+        const earliest = [PlanningCalendar.weekStart(date), PlanningCalendar.monthBounds(date)[0]].sort()[0];
+        return this.entries.find(entry => entry.period >= earliest && entry.period <= date);
+    }
+
     /** Due periods that receive a new or renamed goal but have no bottleneck yet. */
-    missing(published: Goal[], goals: Goal[], today: string): BottleneckPeriod[] {
-        const known = new Set(published.map(goal => BottleneckTimeline.placement(goal)));
+    listMissing(published: Goal[], goals: Goal[], today: string): BottleneckPeriod[] {
+        const known = new Set(published.map(goal => BottleneckTimeline.describePlacement(goal)));
         const periods = new Map<string, BottleneckPeriod>();
 
         for (const goal of goals) {
             const { scale, period } = goal;
-            if (!BottleneckTimeline.covers(scale) || period === null || known.has(BottleneckTimeline.placement(goal))) {
+            if (!BottleneckTimeline.covers(scale) || period === null || known.has(BottleneckTimeline.describePlacement(goal))) {
                 continue;
             }
 
             const target: BottleneckPeriod = { scale, period };
-            if (BottleneckTimeline.isDue(target, today) && !this.at(target)) {
+            if (BottleneckTimeline.isDue(target, today) && !this.find(target)) {
                 periods.set(scale + ":" + period, target);
             }
         }
 
         return [...periods.values()].sort((left, right) => BottleneckTimeline.compare(left, right));
-    }
-
-    private static placement({ id, title, scale, period }: Goal) {
-        return JSON.stringify([id, title, scale, period]);
     }
 }

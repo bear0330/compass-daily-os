@@ -60,7 +60,10 @@ export function ContinuationPanel({ client, spaceId, date, compasses, revision, 
 
     return <>
         <button type="button" className="plain continuation-trigger" onClick={() => { setSourceDate(yesterday); setOpen(true); }}>↪ 延續未完成{!loading && sourceDate === yesterday && items.length > 0 ? "（" + items.length + "）" : ""}</button>
-        {open && <Modal title="延續未完成行動" onClose={() => { if (!busy) { setOpen(false); setSourceDate(yesterday); } }}>
+        {open && <Modal title="延續未完成行動" busy={busy} onClose={() => {
+            setOpen(false);
+            setSourceDate(yesterday);
+        }}>
             <fieldset disabled={busy}>
                 <label className="field">來源日期<input type="date" max={yesterday} value={sourceDate} onChange={event => { if (event.target.value && event.target.value <= yesterday) { setSourceDate(event.target.value); } }}/></label>
                 <p className="muted">選擇要繼續的項目，會帶入原九宮格及目標關聯。昨天的工時與量測保留在昨天。</p>

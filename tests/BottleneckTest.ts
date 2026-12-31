@@ -12,19 +12,19 @@ const goal = (id: number, target: BottleneckPeriod, title = "Goal " + id): Goal 
 test("A month's bottleneck passes to its weeks, and the last week passes it on to the next month", () => {
     const timeline = new BottleneckTimeline([entry(week("2027-02-01"), "February week"), entry(week("2027-01-25"), "Last January week"), entry(month("2027-02-01"), "February"), entry(month("2027-01-01"), "January"), entry(week("2026-12-28"), "Year end")]);
 
-    assert.equal(timeline.before(week("2027-01-04"))?.content, "January", "The first full week starts from the month");
-    assert.equal(timeline.before(month("2027-02-01"))?.content, "Last January week");
-    assert.equal(timeline.before(week("2027-02-01"))?.content, "February", "A week starting with the month follows the month");
-    assert.equal(timeline.before(week("2026-12-28")), undefined, "The first bottleneck has nothing to compare with");
+    assert.equal(timeline.findPrevious(week("2027-01-04"))?.content, "January", "The first full week starts from the month");
+    assert.equal(timeline.findPrevious(month("2027-02-01"))?.content, "Last January week");
+    assert.equal(timeline.findPrevious(week("2027-02-01"))?.content, "February", "A week starting with the month follows the month");
+    assert.equal(timeline.findPrevious(week("2026-12-28")), undefined, "The first bottleneck has nothing to compare with");
 });
 
 test("A day works against the latest bottleneck of its week or month and never an older one", () => {
     const timeline = new BottleneckTimeline([entry(month("2027-01-01"), "January"), entry(week("2027-01-11"), "Second week")]);
 
-    assert.equal(timeline.current("2027-01-08")?.content, "January");
-    assert.equal(timeline.current("2027-01-14")?.content, "Second week");
-    assert.equal(timeline.current("2027-01-20")?.content, "Second week", "It stays in force until the owner confirms another one");
-    assert.equal(timeline.current("2027-02-10"), undefined, "An unplanned month does not inherit it silently");
+    assert.equal(timeline.findCurrent("2027-01-08")?.content, "January");
+    assert.equal(timeline.findCurrent("2027-01-14")?.content, "Second week");
+    assert.equal(timeline.findCurrent("2027-01-20")?.content, "Second week", "It stays in force until the owner confirms another one");
+    assert.equal(timeline.findCurrent("2027-02-10"), undefined, "An unplanned month does not inherit it silently");
 });
 
 test("Publishing asks only for near periods that receive a new or renamed goal", () => {
@@ -35,7 +35,7 @@ test("Publishing asks only for near periods that receive a new or renamed goal",
         goal(4, week("2026-12-28")), goal(5, week("2027-01-04")), goal(6, week("2027-01-04")), goal(7, week("2027-01-11")),
     ];
 
-    assert.deepEqual(timeline.missing(published, goals, "2026-12-31"), [month("2027-01-01"), week("2027-01-04")]);
-    assert.deepEqual(timeline.missing(goals, goals, "2026-12-31"), [], "An unchanged plan is never held back");
-    assert.deepEqual(timeline.missing(published, [goal(1, month("2026-12-01"), "New direction")], "2026-12-31"), [month("2026-12-01")]);
+    assert.deepEqual(timeline.listMissing(published, goals, "2026-12-31"), [month("2027-01-01"), week("2027-01-04")]);
+    assert.deepEqual(timeline.listMissing(goals, goals, "2026-12-31"), [], "An unchanged plan is never held back");
+    assert.deepEqual(timeline.listMissing(published, [goal(1, month("2026-12-01"), "New direction")], "2026-12-31"), [month("2026-12-01")]);
 });

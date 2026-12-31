@@ -1,3 +1,4 @@
+import { CompassLayout } from "../domain/CompassLayout.ts";
 import { SearchableSelect } from "./SearchableMultiSelect.tsx";
 import { GoalOptions } from "./GoalOptions.ts";
 import type { PersonalDailyValue, SpaceDailyValue } from "../shared/PersonalDailyContracts.ts";
@@ -125,9 +126,9 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
                 {compasses.map(item => <button type="button" key={item.id} aria-pressed={item.id === compassId} onClick={() => setCompassIds(previous => ({ ...previous, [spaceId]: item.id }))}>{item.name}</button>)}
             </div>
             {compass && <div className="compass-grid">
-                {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={item.position === 5}>
+                {[...compass.items].sort((left, right) => left.position - right.position).map(item => <div key={item.id} className="compass-cell" data-center={CompassLayout.isCenter(item)}>
                     <ExpandableTextField id={"reflection-" + item.id} label={item.label} value={spaceValue.reflections.find(record => record.itemId === item.id)?.content ?? ""} onChange={content => updateReflection(item.id, content)}/>
-                    {item.position === 5 && data.bottleneck && <p className="compass-bottleneck" title={data.bottleneck.content}>瓶頸：{data.bottleneck.content}</p>}
+                    {CompassLayout.isCenter(item) && data.bottleneck && <p className="compass-bottleneck" title={data.bottleneck.content}>瓶頸：{data.bottleneck.content}</p>}
                     <CompassExecution client={client} spaceId={spaceId} date={date} itemId={item.id} itemLabel={item.label} itemDimensionId={item.dimensionId} data={data} onCore={goal => chooseCore(spaceId, goal)}/>
                 </div>)}
             </div>}
@@ -167,7 +168,7 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>
             <TextField id="journal" label="自由筆記" value={value.journal} onChange={text => update("journal", text)} rows={5}/>
         </FoldedSection>
-        <FoldedSection title="其他今日安排與記錄" filled={!!executions.error || [...executions.data.values()].some(entry => UnassignedExecutions.exist(entry))}>
+        <FoldedSection title="其他今日安排與記錄" filled={!!executions.error || [...executions.data.values()].some(entry => UnassignedExecutions.hasAny(entry))}>
             {spaces.map(space => <DailyExecutionList key={space.id} client={client} spaceId={space.id} spaceName={space.name} date={date} data={executions.data.get(space.id)!} onCore={goal => chooseCore(space.id, goal)}/>)}
         </FoldedSection>
         <section className="section">

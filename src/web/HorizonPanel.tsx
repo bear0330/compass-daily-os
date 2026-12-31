@@ -141,7 +141,7 @@ function HorizonEditor({ client, spaceId, date, horizon, onSaved, onClose }: {
         }
     }
 
-    return <Modal title="七年終點" onClose={() => { if (!busy) { onClose(); } }} wide>
+    return <Modal title="七年終點" busy={busy} onClose={onClose} wide>
         <fieldset disabled={busy}>
             <label className="field">終點日<input type="date" value={endDate ?? ""} onChange={event => update({ endDate: event.target.value || null })}/></label>
             <TextField id="horizon-year" label={visionLabels.yearVision + "（選填）"} rows={5} value={yearVision} onChange={text => update({ yearVision: text })}/>

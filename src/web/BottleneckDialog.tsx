@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { BottleneckDraft } from "../domain/BottleneckDraft.ts";
 import { BottleneckTimeline } from "../domain/BottleneckTimeline.ts";
-import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { BottleneckChange, bottleneckChangeLabels, type Bottleneck, type BottleneckContent, type BottleneckPeriod } from "../shared/BottleneckContracts.ts";
-import { Scale } from "../shared/PlanningContracts.ts";
 import { StructuredValue } from "../shared/StructuredValue.ts";
+import { BottleneckLabels } from "./BottleneckLabels.ts";
 import { DraftSaver, type Draft } from "./DraftSaver.ts";
 import { CombinedTextNotice, Notice, TextField } from "./Fields.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
@@ -13,23 +12,13 @@ import { Modal } from "./Modal.tsx";
 const fieldLabels = { content: "現在最擋路的是什麼？（只寫一個）", evidence: "從什麼事實看出來？", nextAction: "我自己能做的下一步" };
 const changes = [BottleneckChange.Continued, BottleneckChange.Resolved, BottleneckChange.Replaced];
 
-export class BottleneckPeriodTitle {
-    static of({ scale, period }: BottleneckPeriod) {
-        if (scale === Scale.Month) {
-            return period.slice(0, 4) + " 年 " + Number(period.slice(5, 7)) + " 月";
-        }
-
-        return PlanningCalendar.weekBounds(period).map(date => Number(date.slice(5, 7)) + "/" + Number(date.slice(8))).join("–") + " 當週";
-    }
-}
-
 export function BottleneckDialog({ client, spaceId, target, timeline, goalTitles = [], onSaved, onClose }: {
     client: HTTPClient; spaceId: number; target: BottleneckPeriod; timeline: BottleneckTimeline; goalTitles?: string[];
     onSaved: (value: Bottleneck) => void; onClose: () => void;
 }) {
-    const previous = timeline.before(target);
+    const previous = timeline.findPrevious(target);
     const [draft, setDraft] = useState<Draft<BottleneckContent>>(() => {
-        const base = BottleneckDraft.of(timeline.at(target));
+        const base = BottleneckDraft.of(timeline.find(target));
         return { base, value: base };
     });
     const [combined, setCombined] = useState<string[]>([]);
@@ -62,7 +51,7 @@ export function BottleneckDialog({ client, spaceId, target, timeline, goalTitles
         try {
             const result = await DraftSaver.save(draft, {
                 send: ({ base, value: content }) => client.saveBottleneck(spaceId, { ...target, expected: StructuredValue.equals(base, BottleneckDraft.empty) ? null : base, value: content }),
-                readLatest: async () => BottleneckDraft.of(new BottleneckTimeline(await client.listBottlenecks(spaceId)).at(target)),
+                readLatest: async () => BottleneckDraft.of(new BottleneckTimeline(await client.listBottlenecks(spaceId)).find(target)),
                 merge: (known, local, latest) => BottleneckDraft.merge(known, local, latest),
             });
 
@@ -82,7 +71,7 @@ export function BottleneckDialog({ client, spaceId, target, timeline, goalTitles
         }
     }
 
-    return <Modal title={BottleneckPeriodTitle.of(target) + "的瓶頸"} onClose={() => { if (!busy) { onClose(); } }}>
+    return <Modal title={BottleneckLabels.describePeriod(target) + "的瓶頸"} busy={busy} onClose={onClose}>
         <fieldset disabled={busy} className="bottleneck-form">
             {goalTitles.length > 0 && <p className="muted">目標：{goalTitles.join("、")}</p>}
             {previous && <>

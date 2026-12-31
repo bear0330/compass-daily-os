@@ -1,5 +1,6 @@
 import { PlanningCalendar } from "../../src/domain/PlanningCalendar.ts";
 import { Phase } from "../../src/shared/Contracts.ts";
+import { Scale } from "../../src/shared/PlanningContracts.ts";
 import { test, expect, Workday } from "./WorkspaceScenario.ts";
 import { BottleneckPage, DailyPage, PlanningPage, SettingsPage, SpaceSwitcherPage } from "./BrowserPages.ts";
 
@@ -86,7 +87,7 @@ test("Owner names what blocks the month, works on it daily and decides next week
         expect(saved.map((item: { content: string }) => item.content)).toEqual([problem, problem, "Companies do not see the value"]);
 
         const nextWeek = PlanningCalendar.addDays(PlanningCalendar.weekStart(scenario.date), 7);
-        const stale = { scale: 5, period: nextWeek, expected: null, value: { content: "Guess", evidence: "None", nextAction: "None", change: null } };
+        const stale = { scale: Scale.Week, period: nextWeek, expected: null, value: { content: "Guess", evidence: "None", nextAction: "None", change: null } };
         expect(await scenario.requestAsAssistant(token, "PUT", root + "bottlenecks", stale)).toBe(409);
         expect(await scenario.requestAsAssistant(token, "GET", "personal/daily-checks?from=" + scenario.date + "&to=" + scenario.date), "Personal checks stay with the owner").toBe(401);
     });
