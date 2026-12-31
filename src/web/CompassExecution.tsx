@@ -10,19 +10,20 @@ import { CompassActionDialog } from "./CompassActionDialog.tsx";
 import { LabelBadges } from "./LabelBadges.tsx";
 import { ExecutionRecordDetails } from "./ExecutionRecordDetails.tsx";
 import { RecordSaver } from "./RecordSaver.ts";
+import { BottleneckTimeline } from "../domain/BottleneckTimeline.ts";
 import { DirectGoalAction } from "../domain/DirectGoalAction.ts";
 
 class DailyExecutionReader {
     static async read(client: HTTPClient, spaceId: number, date: string) {
-        const [choices, metrics, links, records, schedule, current] = await Promise.all([
+        const [choices, metrics, links, records, schedule, current, bottlenecks] = await Promise.all([
             client.readGoalChoices(spaceId, date), client.listMetrics(spaceId), client.listCompassGoals(spaceId, date),
-            client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date),
+            client.listExecutions(spaceId, date, date), client.readSchedule(spaceId, date), client.readFocus(spaceId, date), client.listBottlenecks(spaceId),
         ]);
 
         const plan = choices.plan;
         const available = new Set(choices.ids);
 
-        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, metrics, links, records, schedule };
+        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, bottleneck: new BottleneckTimeline(bottlenecks).current(date), metrics, links, records, schedule };
     }
 }
 

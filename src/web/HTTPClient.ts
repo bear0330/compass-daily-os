@@ -4,6 +4,7 @@ import type { PersonalTimeBlock, PersonalTimeBlockInput } from "../shared/TimeBl
 import type { ActionWorkUpdate, ContinuationCandidate, ContinuationInput } from "../shared/ActionContracts.ts";
 import type { DailyComparison } from "../shared/DailyComparisonContracts.ts";
 import type { TimeBlock, TimeBlockInput } from "../shared/TimeBlockContracts.ts";
+import type { Bottleneck, BottleneckMark, BottleneckPeriod, BottleneckUpdate, DailyCheck, FocusDay } from "../shared/BottleneckContracts.ts";
 import type { Horizon, HorizonUpdate } from "../shared/HorizonContracts.ts";
 import type { QuickGoalInput } from "../shared/PlanningContracts.ts";
 import type { AccessInput, AccessTokenInfo, IssuedAccessToken } from "../shared/AccessContracts.ts";
@@ -15,8 +16,13 @@ import type { Achievement, CompassGoal, ExecutionInput, ExecutionUpdate, Executi
 import type { ResumeInput, ResumePoint, WorkState, WorkStateInput } from "../shared/FocusContracts.ts";
 
 export class HTTPError extends Error {
-    constructor(readonly status: number, message: string) {
+    constructor(readonly status: number, message: string, readonly periods: BottleneckPeriod[] = []) {
         super(message);
+    }
+
+    /** Periods whose bottleneck has to be written before the plan can be published. */
+    static missingBottlenecks(reason: unknown) {
+        return reason instanceof HTTPError && reason.status === 422 ? reason.periods : [];
     }
 
     /** The saved content changed after this window read it. */
@@ -36,7 +42,8 @@ export class HTTPClient {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new HTTPError(response.status, data.message ?? "Request failed");
+            const { message, periods } = data as { message?: string; periods?: BottleneckPeriod[] };
+            throw new HTTPError(response.status, message ?? "Request failed", periods);
         }
 
         return data as T;
@@ -155,6 +162,26 @@ export class HTTPClient {
 
     saveHorizon(spaceId: number, value: HorizonUpdate) {
         return this.request<Horizon>(this.spacePath(spaceId, "horizon"), "PUT", value);
+    }
+
+    listBottlenecks(spaceId: number) {
+        return this.request<Bottleneck[]>(this.spacePath(spaceId, "bottlenecks"));
+    }
+
+    saveBottleneck(spaceId: number, value: BottleneckUpdate) {
+        return this.request<Bottleneck>(this.spacePath(spaceId, "bottlenecks"), "PUT", value);
+    }
+
+    markBottleneck(spaceId: number, date: string, value: BottleneckMark) {
+        return this.request<Focus>(this.spacePath(spaceId, "daily-focus/" + date + "/bottleneck"), "PUT", value);
+    }
+
+    listFocusDays(spaceId: number, from: string, to: string) {
+        return this.request<FocusDay[]>(this.spacePath(spaceId, "focus-days") + "?" + new URLSearchParams({ from, to }));
+    }
+
+    listDailyChecks(from: string, to: string) {
+        return this.request<DailyCheck[]>("/api/v1/personal/daily-checks?" + new URLSearchParams({ from, to }));
     }
 
     createDailyGoal(spaceId: number, value: QuickGoalInput) {

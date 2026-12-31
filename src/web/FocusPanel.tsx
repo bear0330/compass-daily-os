@@ -2,6 +2,7 @@ import { ActionIcon, ActionIconButton } from "./ActionIconButton.tsx";
 import { CheckpointStatus, type Checkpoint } from "../shared/FocusContracts.ts";
 import { useEffect, useState } from "react";
 import { forecastLabels, type Focus, type CheckIn, type GoalSnapshot, type FocusInput } from "../shared/PlanningContracts.ts";
+import type { Bottleneck } from "../shared/BottleneckContracts.ts";
 import { HTTPClient } from "./HTTPClient.ts";
 import { Modal } from "./Modal.tsx";
 import { Notice, TextField } from "./Fields.tsx";
@@ -16,7 +17,7 @@ const checkpointStatusLabels = {
     [CheckpointStatus.Cancelled]: "已取消／調整",
 };
 
-export function FocusPanel({ client, spaceId, date, onExecutionChanged, executionRevision }: { client: HTTPClient; spaceId: number; date: string; onExecutionChanged: () => void; executionRevision: number }) {
+export function FocusPanel({ client, spaceId, date, bottleneck, onExecutionChanged, executionRevision }: { client: HTTPClient; spaceId: number; date: string; bottleneck?: Bottleneck; onExecutionChanged: () => void; executionRevision: number }) {
     const [goals, setGoals] = useState<GoalSnapshot[]>([]);
     const [focus, setFocus] = useState<Focus | null>(null);
     const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
@@ -136,6 +137,25 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
         }
     }
 
+    async function markBottleneck(onBottleneck: boolean) {
+        if (!focus) {
+            return;
+        }
+
+        setBusy(true);
+        try {
+            setFocus(await client.markBottleneck(spaceId, date, { focusId: focus.id, onBottleneck: focus.onBottleneck === onBottleneck ? null : onBottleneck }));
+            setError(false);
+            setMessage("");
+        } catch (reason) {
+            console.error("Bottleneck mark failed", reason);
+            setError(true);
+            setMessage("標記未儲存，請重試");
+        } finally {
+            setBusy(false);
+        }
+    }
+
     async function refresh() {
         onExecutionChanged();
         try {
@@ -180,6 +200,14 @@ export function FocusPanel({ client, spaceId, date, onExecutionChanged, executio
             <p className="focus-summary">{objective?.title ?? "原規劃目標"} </p>
             {parent && <p className="muted">上層目標：{parent.title}</p>}
             <p>{focus.outcome}</p>
+            {bottleneck && <div className="focus-bottleneck">
+                <p><span className="muted">目前的瓶頸</span>{bottleneck.content}</p>
+                <div className="bottleneck-choices" role="group" aria-label="今天的核心有處理瓶頸嗎？">
+                    <span>今天的核心有在處理它嗎？</span>
+                    <button type="button" disabled={busy} aria-pressed={focus.onBottleneck === true} onClick={() => markBottleneck(true)}>有</button>
+                    <button type="button" disabled={busy} aria-pressed={focus.onBottleneck === false} onClick={() => markBottleneck(false)}>沒有</button>
+                </div>
+            </div>}
             {focus.minimumOutcome && <p>最低可接受成果：{focus.minimumOutcome}</p>}
             {focus.workEstimateMinutes != null && <p>預估工作量：{focus.workEstimateMinutes / 60} 小時</p>}
             <div className="focus-stats">

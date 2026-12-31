@@ -35,6 +35,8 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 | --- | --- |
 | 理解規劃與父子關係 | compass_objectives、compass_plan_version |
 | 了解七年終點與長期願景 | compass_horizon |
+| 了解瓶頸與每天有沒有處理它 | compass_bottlenecks、compass_focus_days |
+| 儲存使用者決定的瓶頸（明確寫入授權） | compass_save_bottleneck |
 | 修改既有正式目標（明確寫入授權） | compass_update_objective |
 | 新增目標標籤（明確寫入授權） | compass_create_label |
 | 檢查每日安排與到期檢查點 | compass_daily_focus、compass_checkpoints |
@@ -116,6 +118,10 @@ Cloudflare Agents SDK 的 stateless handler 處理 MCP HTTP 傳輸。每次請�
 需另選「修改既有正式目標」與「正式規劃與目標」。`compass_update_objective` 接受 objectiveId、expectedRevision（最近一次 compass_objectives 的 revision）及 changes。changes 可指定 title、description、dimensionId、parentId、labelIds、scale、period、deadline、deadlineAt、deadlineKind、position、schedule、targets、customFields。未指定欄位保留；私人自訂欄位另需對應權限。追加外部連結應先保留原描述，再傳入新描述。
 
 沿用正式規劃驗證與版本交易，保留目標 ID、既有正式版本及執行紀錄。父目標標題等衍生快照資訊可同步更新。若已有擁有者草稿或 revision 不符，回傳 HTTP 409，不擅自發行草稿。本工具不新增或移除目標。
+
+## 瓶頸
+
+`compass_save_bottleneck` 與修改正式目標使用相同權限，保存使用者已決定的月或週瓶頸。先讀取 `compass_bottlenecks`，把該期間現有內容放入 expected（尚無瓶頸時為 null）；內容已變更時回傳 HTTP 409。瓶頸的意義與填寫規則見 [BOTTLENECK.md](BOTTLENECK.md)。
 
 ## 新增目標標籤
 

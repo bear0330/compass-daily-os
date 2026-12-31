@@ -1,5 +1,6 @@
 import type { FocusRepository } from "../application/FocusService.ts";
 import type { Focus, FocusInput, CheckIn, CheckInInput } from "../shared/PlanningContracts.ts";
+import type { BottleneckMark, FocusDay } from "../shared/BottleneckContracts.ts";
 import { CheckpointStatus, type Checkpoint, type CheckpointScheduleInput, type ResumeInput, type ResumePoint, type WorkStateInput, type WorkState } from "../shared/FocusContracts.ts";
 import type { ExecutionRepository } from "./ExecutionRepository.ts";
 import { CheckpointConflict } from "../domain/CheckpointConflict.ts";
@@ -11,9 +12,13 @@ export class SQLiteFocusRepository implements FocusRepository {
         return this.storage.sql;
     }
 
+    private static readMark(value: number | null) {
+        return value === null ? null : Boolean(value);
+    }
+
     private readFocusHistory(spaceId: number, date: string) {
-        return this.sql.exec<Focus & { active: number }>(
-            "SELECT f.id,f.active,f.business_date AS date,f.objective_id AS objectiveId,f.outcome,f.minimum_outcome AS minimumOutcome,f.work_estimate_minutes AS workEstimateMinutes,f.budget_minutes AS budgetMinutes,f.next_action AS nextAction,f.reason,f.created_at AS createdAt,(SELECT due_at FROM checkpoint WHERE daily_focus_id=f.id AND status=? ORDER BY id DESC LIMIT 1) AS checkpointAt FROM daily_focus f WHERE f.space_id=? AND f.business_date=? ORDER BY f.id DESC", CheckpointStatus.Pending, spaceId, date).toArray();
+        return this.sql.exec<Omit<Focus, "onBottleneck"> & { active: number; onBottleneck: number | null }>(
+            "SELECT f.id,f.active,f.business_date AS date,f.objective_id AS objectiveId,f.outcome,f.minimum_outcome AS minimumOutcome,f.work_estimate_minutes AS workEstimateMinutes,f.budget_minutes AS budgetMinutes,f.next_action AS nextAction,f.reason,f.created_at AS createdAt,f.on_bottleneck AS onBottleneck,(SELECT due_at FROM checkpoint WHERE daily_focus_id=f.id AND status=? ORDER BY id DESC LIMIT 1) AS checkpointAt FROM daily_focus f WHERE f.space_id=? AND f.business_date=? ORDER BY f.id DESC", CheckpointStatus.Pending, spaceId, date).toArray().map(row => ({ ...row, onBottleneck: SQLiteFocusRepository.readMark(row.onBottleneck) }));
     }
 
     private readFocus(spaceId: number, date: string) {
@@ -96,20 +101,41 @@ export class SQLiteFocusRepository implements FocusRepository {
 
             this.execution.ensureDirectActionInTransaction(spaceId, date, input.objectiveId);
 
+            const current = this.readFocus(spaceId, date);
+            const onBottleneck = current?.objectiveId === input.objectiveId ? current.onBottleneck : null;
+
             const now = new Date().toISOString();
             for (const id of active) {
                 this.deactivateFocus(id);
             }
 
             const id = this.sql.exec<{ id: number }>(
-                "INSERT INTO daily_focus(space_id,business_date,objective_id,objective_state_id,outcome,minimum_outcome,work_estimate_minutes,budget_minutes,next_action,reason,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id",
-                spaceId, date, input.objectiveId, objective.id, input.outcome, input.minimumOutcome ?? "", input.workEstimateMinutes ?? null, input.budgetMinutes, input.nextAction, input.reason, now).one().id;
+                "INSERT INTO daily_focus(space_id,business_date,objective_id,objective_state_id,outcome,minimum_outcome,work_estimate_minutes,budget_minutes,next_action,reason,on_bottleneck,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id",
+                spaceId, date, input.objectiveId, objective.id, input.outcome, input.minimumOutcome ?? "", input.workEstimateMinutes ?? null, input.budgetMinutes, input.nextAction, input.reason, onBottleneck === null ? null : Number(onBottleneck), now).one().id;
             if (input.checkpointAt !== null) {
                 this.addCheckpoint(id, input.checkpointAt, now, input.reason);
             }
 
-            return { ...input, id, date, createdAt: now };
+            return { ...input, id, date, createdAt: now, onBottleneck };
         });
+    }
+
+    markBottleneck(spaceId: number, date: string, { focusId, onBottleneck }: BottleneckMark) {
+        return this.storage.transactionSync(() => {
+            if (this.readFocus(spaceId, date)?.id !== focusId) {
+                throw new CheckpointConflict();
+            }
+
+            this.sql.exec("UPDATE daily_focus SET on_bottleneck=? WHERE id=?", onBottleneck === null ? null : Number(onBottleneck), focusId);
+            return this.readFocus(spaceId, date)!;
+        });
+    }
+
+    listDays(spaceId: number, from: string, to: string): FocusDay[] {
+        const blockers = this.sql.exec<{ date: string; blocker: string }>("SELECT f.business_date AS date,c.blocker FROM check_in c JOIN daily_focus f ON f.id=c.daily_focus_id WHERE f.space_id=? AND f.business_date BETWEEN ? AND ? AND c.blocker<>'' ORDER BY c.id", spaceId, from, to).toArray();
+        const days = this.sql.exec<{ date: string; outcome: string; mark: number | null }>("SELECT business_date AS date,outcome,on_bottleneck AS mark FROM daily_focus WHERE space_id=? AND business_date BETWEEN ? AND ? AND active=1 ORDER BY business_date,id", spaceId, from, to).toArray();
+
+        return days.map(({ date, outcome, mark }) => ({ date, outcome, onBottleneck: SQLiteFocusRepository.readMark(mark), blockers: blockers.filter(item => item.date === date).map(item => item.blocker) }));
     }
 
     checkIn(spaceId: number, input: CheckInInput) {

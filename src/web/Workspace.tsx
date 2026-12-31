@@ -216,7 +216,7 @@ export function Workspace({ client, onLogout }: { client: HTTPClient; onLogout: 
                     <button type="button" aria-pressed={!personalReview} onClick={() => { if (personalReview && canLeave()) { setReviewDirty(false); setPersonalReview(false); } }}>個別空間</button>
                 </div>
                 {!personalReview && spaceControl}
-                <ReviewPanel key={personalReview ? "personal" : selectedSpace.id} client={client} spaceId={personalReview ? null : selectedSpace.id} initialDate={date} onDirtyChange={setReviewDirty}/>
+                <ReviewPanel key={personalReview ? "personal" : selectedSpace.id} client={client} spaceId={personalReview ? null : selectedSpace.id} spaces={spaces} initialDate={date} onDirtyChange={setReviewDirty}/>
             </>}
             {page === Page.History && <section className="section"><h2>{date.slice(0, 4)} 年紀錄</h2>
                 <label className="field compact">選擇日期<input type="date" value={date} onChange={event => changeDate(event.target.value)}/></label>

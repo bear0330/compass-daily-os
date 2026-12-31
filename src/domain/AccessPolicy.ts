@@ -2,9 +2,9 @@ import { AccessScope, AccessScopeRequirements, PersonalScope, PersonalScopeRequi
 
 export class AccessPolicy {
     private static readonly paths: Record<AccessScope, RegExp[]> = {
-        [AccessScope.Planning]: [/^objectives$/, /^horizon$/, /^plan-versions\/\d+$/],
+        [AccessScope.Planning]: [/^objectives$/, /^horizon$/, /^bottlenecks$/, /^plan-versions\/\d+$/],
         [AccessScope.Execution]: [/^metrics$/, /^execution-records$/, /^action-continuations$/, /^execution-schedule$/, /^objectives\/\d+\/achievement$/],
-        [AccessScope.Focus]: [/^daily-focus\/\d{4}-\d{2}-\d{2}$/, /^checkpoints$/, /^resume-points$/, /^work-states$/, /^time-blocks\/\d{4}-\d{2}-\d{2}$/],
+        [AccessScope.Focus]: [/^focus-days$/, /^daily-focus\/\d{4}-\d{2}-\d{2}$/, /^checkpoints$/, /^resume-points$/, /^work-states$/, /^time-blocks\/\d{4}-\d{2}-\d{2}$/],
         [AccessScope.Journal]: [/^compasses$/, /^daily-entries(?:\/\d{4}-\d{2}-\d{2})?$/, /^compass-goals$/],
         [AccessScope.Review]: [/^period-reviews$/],
         [AccessScope.CustomFields]: [/^custom-fields$/],
@@ -122,7 +122,7 @@ export class AccessPolicy {
             return AccessScope.PlanTime;
         }
 
-        if (/^\/api\/v1\/spaces\/\d+\/objectives\/\d+$/.test(path)) {
+        if (/^\/api\/v1\/spaces\/\d+\/(?:objectives\/\d+|bottlenecks)$/.test(path)) {
             return AccessScope.UpdateGoal;
         }
 

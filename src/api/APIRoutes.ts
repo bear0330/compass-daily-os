@@ -57,7 +57,7 @@ export class APIRoutes {
     }
 
     private static operation(method: HTTPMethod, path: string, contract: RouteContract) {
-        const errors = Object.fromEntries([400, 401, 403, 404, 409, 500].map(status => [String(status), {
+        const errors = Object.fromEntries([400, 401, 403, 404, 409, 422, 500].map(status => [String(status), {
             description: "Request rejected",
             content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" } }, required: ["message"] } } },
         }]));

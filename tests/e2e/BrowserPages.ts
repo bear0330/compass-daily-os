@@ -1,4 +1,5 @@
 import { ActionDetails } from "../../src/domain/ActionDetails.ts";
+import { PlanningCalendar } from "../../src/domain/PlanningCalendar.ts";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { LocalWorkspaceFixture } from "./LocalWorkspaceFixture.ts";
 import { WorkStatus } from "../../src/shared/FocusContracts.ts";
@@ -935,6 +936,24 @@ export class PlanningPage {
         return this.page.locator(".planning-column").filter({ has: this.page.getByRole("heading", { name: title }) });
     }
 
+    /** Adds a goal in the column of the month or week containing the date. */
+    async planPeriodGoal(title: string, scale: "月" | "週", date: string) {
+        await this.showPeriods(scale, date);
+        await this.periodColumn(scale, date).getByRole("button", { name: "＋ 新增目標" }).click();
+        await this.page.getByRole("dialog", { name: "新增目標", exact: true }).locator("#goal-title").fill(title);
+        await this.confirmGoal();
+        await expect(this.page.getByText("草稿已儲存", { exact: true })).toBeVisible();
+    }
+
+    async showPeriods(scale: "月" | "週", date: string) {
+        await this.showScale(scale);
+        await this.page.getByLabel("年份", { exact: true }).fill(scale === "週" ? String(PlanningCalendar.weekYear(PlanningCalendar.weekStart(date))) : date.slice(0, 4));
+    }
+
+    periodColumn(scale: "月" | "週", date: string) {
+        return this.column(scale === "週" ? new RegExp("· " + PlanningCalendar.weekStart(date).slice(5) + "$") : new RegExp("^" + Number(date.slice(5, 7)) + " 月$"));
+    }
+
     /** Creates a yearly goal, then narrows it to the quarter containing the date with a quarterly target. */
     async planQuarterGoal(title: string, date: string) {
         await this.showScale("年");
@@ -1413,6 +1432,30 @@ export class TimePlanPage {
         await this.page.getByRole("button", { name: "關閉", exact: true }).click();
 
         await this.verifyBlock(updatedLabel);
+    }
+}
+
+/** The dialog that asks what limits a month or week most. */
+export class BottleneckPage {
+    constructor(private readonly page: Page) {}
+
+    get dialog() {
+        return this.page.getByRole("dialog", { name: /的瓶頸$/ });
+    }
+
+    async write(content: string, evidence: string, nextAction: string) {
+        await this.dialog.locator("#bottleneck-content").fill(content);
+        await this.dialog.locator("#bottleneck-evidence").fill(evidence);
+        await this.dialog.locator("#bottleneck-next").fill(nextAction);
+        await this.save();
+    }
+
+    async choose(change: "還在" | "解開了" | "換了") {
+        await this.dialog.getByRole("button", { name: change, exact: true }).click();
+    }
+
+    async save() {
+        await this.dialog.getByRole("button", { name: "儲存瓶頸", exact: true }).click();
     }
 }
 

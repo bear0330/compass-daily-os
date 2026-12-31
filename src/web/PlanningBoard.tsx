@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { PlanningMerge, type PlanningOverlap } from "../domain/PlanningMerge.ts";
 import { PlanningCalendar } from "../domain/PlanningCalendar.ts";
 import { Scale, scaleLabels, type Goal, type GoalSnapshot, type VersionSnapshot, type PlanContent, type PlanningState, type Space } from "../shared/PlanningContracts.ts";
+import { BottleneckTimeline } from "../domain/BottleneckTimeline.ts";
+import type { BottleneckPeriod } from "../shared/BottleneckContracts.ts";
+import { BottleneckDialog } from "./BottleneckDialog.tsx";
 import { DraftSaver } from "./DraftSaver.ts";
 import { HTTPClient, HTTPError } from "./HTTPClient.ts";
 import { LocalClock } from "./LocalClock.ts";
@@ -25,6 +28,10 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const [month, setMonth] = useState(Number(date.slice(5, 7)));
     const [editor, setEditor] = useState<Goal>();
     const [horizonEditing, setHorizonEditing] = useState(false);
+    const [bottlenecks, setBottlenecks] = useState(() => new BottleneckTimeline([]));
+    const [bottleneckEditor, setBottleneckEditor] = useState<BottleneckPeriod>();
+    /** Periods that hold back the publication until their bottleneck is written. */
+    const [awaited, setAwaited] = useState<BottleneckPeriod[]>([]);
     const [history, setHistory] = useState<VersionSnapshot>();
     const [historyId, setHistoryId] = useState<number>();
     const [dirty, setDirty] = useState(false);
@@ -36,10 +43,11 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
 
     useEffect(() => {
         let active = true;
-        Promise.all([client.readPlanning(space.id), client.listFieldSets()]).then(([value, sets]) => {
+        Promise.all([client.readPlanning(space.id), client.listFieldSets(), client.listBottlenecks(space.id)]).then(([value, sets, saved]) => {
             if (active) {
                 show(value);
                 setDefinitions(sets);
+                setBottlenecks(new BottleneckTimeline(saved));
             }
         }).catch(reason => {
             console.error("Planning load failed", reason);
@@ -169,6 +177,12 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                 setOverlaps([]);
                 setMessage(success);
             } catch (reason) {
+                const missing = HTTPError.missingBottlenecks(reason);
+                if (missing.length) {
+                    setAwaited(missing);
+                    return;
+                }
+
                 if (!HTTPError.isConflict(reason)) {
                     throw reason;
                 }
@@ -187,6 +201,27 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
         setPublishing(true);
         await decide(() => client.savePlanning(space.id, { revision: state.revision, goals, collectionFields }, true), "正式版本已儲存");
         setPublishing(false);
+    }
+
+    async function finishBottleneck() {
+        await run(async () => {
+            setBottlenecks(new BottleneckTimeline(await client.listBottlenecks(space.id)));
+            setBottleneckEditor(undefined);
+            setAwaited(awaited.slice(1));
+        });
+
+        if (awaited.length === 1) {
+            await publish();
+        }
+    }
+
+    function cancelBottleneck() {
+        setBottleneckEditor(undefined);
+        if (awaited.length) {
+            setAwaited([]);
+            setError(true);
+            setMessage("還沒正式儲存：先寫下瓶頸，再按一次「正式儲存」。");
+        }
     }
 
     async function selectHistory(id: number) {
@@ -220,6 +255,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
     const parentTitles = new Map(goals.map(goal => [goal.id, goal.title]));
     const combinedTexts = overlaps.flatMap(overlap => "field" in overlap ? [overlap.name + " · " + (overlap.field ?? "補充說明")] : []);
     const displayed = history?.goals ?? goals;
+    const bottleneckTarget = awaited[0] ?? bottleneckEditor;
 
     return <section className="section">
         <div className="section-heading">
@@ -262,6 +298,7 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                     }
                 }}>
                     <h3>{title}</h3>
+                    {!history && period !== null && BottleneckTimeline.covers(scale) && <BottleneckLine timeline={bottlenecks} target={{ scale, period }} today={LocalClock.today()} onEdit={setBottleneckEditor}/>}
                     {displayed.filter(goal => goal.scale === scale && goal.period === period).sort((a, b) => a.position - b.position || a.id - b.id).map(goal => <article className="goal-card" key={goal.id} draggable={!history && !busy} onDragStart={event => event.dataTransfer.setData("text/plain", String(goal.id))}>
                         <h3>{goal.title}</h3>
                         <p className="muted">{history ? (goal as GoalSnapshot).dimensionName : state.dimensions.find(item => item.id === goal.dimensionId)?.name}</p>
@@ -287,6 +324,8 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
                     setEditor(undefined);
                 }
             }}/>}
+            {bottleneckTarget && <BottleneckDialog client={client} spaceId={space.id} key={bottleneckTarget.scale + ":" + bottleneckTarget.period} target={bottleneckTarget} timeline={bottlenecks}
+                goalTitles={goals.filter(goal => goal.scale === bottleneckTarget.scale && goal.period === bottleneckTarget.period).map(goal => goal.title)} onSaved={finishBottleneck} onClose={cancelBottleneck}/>}
             {combinedTexts.length > 0 && <CombinedTextNotice names={combinedTexts} onDismiss={() => setOverlaps([])}/>}
             {overlaps.map((overlap, index) => "otherTitle" in overlap && <Notice error key={index}>「{overlap.name}」在另一個視窗、裝置或助理那邊命名為「{overlap.otherTitle}」，目前採用這裡的名稱。</Notice>)}
             {message && <Notice error={error}>{message}</Notice>}
@@ -297,4 +336,13 @@ export function PlanningBoard({ client, space, date, onDirtyChange }: { client: 
             </div>
         </fieldset>
     </section>;
+}
+
+function BottleneckLine({ timeline, target, today, onEdit }: { timeline: BottleneckTimeline; target: BottleneckPeriod; today: string; onEdit: (target: BottleneckPeriod) => void }) {
+    const bottleneck = timeline.at(target);
+    if (!bottleneck && !BottleneckTimeline.isDue(target, today)) {
+        return null;
+    }
+
+    return <button type="button" className="bottleneck-line" data-empty={!bottleneck} title={bottleneck?.content} onClick={() => onEdit(target)}>{bottleneck ? "瓶頸：" + bottleneck.content : "＋ 寫下瓶頸"}</button>;
 }
