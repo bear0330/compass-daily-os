@@ -44,6 +44,32 @@ test("Owner shares one day across spaces while each space keeps its own notes", 
     expect(dimensions.map((item: { id: number }) => item.id), "Compass uses the same dimension IDs as planning").toEqual(expect.arrayContaining(compass.items.map((item: { dimensionId: number }) => item.dimensionId)));
 });
 
+test("Owner sees rarely used sections only when they hold something", async ({ page }) => {
+    const daily = new DailyPage(page);
+    const notes = daily.section("今日目標與自由筆記");
+    const others = daily.section("其他今日安排與記錄");
+    await expect(notes, "An empty day starts folded").not.toHaveAttribute("open");
+    await expect(others).not.toHaveAttribute("open");
+
+    await daily.writeJournal("A thought worth keeping");
+    await daily.waitForDailySave();
+    await daily.openSection("其他今日安排與記錄");
+    await others.getByRole("button", { name: "＋ 新增執行記錄" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "執行記錄" });
+    await dialog.getByLabel("行動名稱").fill("Call the accountant");
+    await dialog.getByRole("button", { name: "儲存執行記錄" }).click();
+    await expect(others.getByText("Call the accountant")).toBeVisible();
+
+    await page.reload();
+    await expect(notes, "Written notes are open right away").toHaveAttribute("open");
+    await expect(page.locator("#journal")).toHaveValue("A thought worth keeping");
+    await expect(others.getByText("Call the accountant")).toBeVisible();
+
+    await page.getByRole("button", { name: "後一天" }).click();
+    await expect(notes, "The next day is empty again").not.toHaveAttribute("open");
+    await expect(others).not.toHaveAttribute("open");
+});
+
 test("Owner plans one timeline across spaces and keeps shared status in a single record", async ({ page, scenario }) => {
     const daily = new DailyPage(page);
 
@@ -70,7 +96,7 @@ test("Owner adds management spaces and reaches them on wide and narrow screens",
 
     const names = (await scenario.read("spaces")).map((space: { name: string }) => space.name);
     await page.getByRole("button", { name: "今日", exact: true }).click();
-    await page.locator("#journal").fill("Shared across every space");
+    await new DailyPage(page).writeJournal("Shared across every space");
     await new SpaceSwitcherPage(page).verifyResponsive(names, overflowName);
     await expect(page.locator("#journal")).toHaveValue("Shared across every space");
 });

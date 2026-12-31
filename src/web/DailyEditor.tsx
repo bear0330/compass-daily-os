@@ -9,11 +9,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Phase, phaseLabels, type Compass } from "../shared/Contracts.ts";
 import { ExpandableTextField, TextField, Notice } from "./Fields.tsx";
 import type { GoalSnapshot, Space } from "../shared/PlanningContracts.ts";
+import { FoldedSection } from "./FoldedSection.tsx";
 import { FocusPanel } from "./FocusPanel.tsx";
 import { DailyTimePlan } from "./DailyTimePlan.tsx";
 import { Modal } from "./Modal.tsx";
 import { HTTPClient } from "./HTTPClient.ts";
-import { CompassExecution, DailyExecutionList, useDailyExecutions } from "./CompassExecution.tsx";
+import { CompassExecution, DailyExecutionList, UnassignedExecutions, useDailyExecutions } from "./CompassExecution.tsx";
 
 export function DailyEditor({ client, spaces, spaceId, date, executionRevision, onExecutionsChanged, onOpenAwareness, value, spaceValue, compasses, allCompasses, spaceControl, onChange, onSpaceChange }: {
     client: HTTPClient; spaces: Space[]; spaceId: number; date: string; executionRevision: number; onExecutionsChanged: () => void; onOpenAwareness: (panel: AwarenessPanel) => void;
@@ -157,15 +158,13 @@ export function DailyEditor({ client, spaces, spaceId, date, executionRevision, 
             {active.map(({ space, focus }) => <article className="goal-card" key={focus.id}><strong>{space.name} · {focus.outcome}</strong><button type="button" disabled={coreBusy} onClick={() => resolveCore(focus.id)}>保留此核心目標</button></article>)}
             {coreError && <Notice error>{coreError}</Notice>}
         </section> : <FocusPanel key={focusSpaceId + ":" + date + ":" + focusSelectionRevision} client={client} spaceId={focusSpaceId} date={date} executionRevision={executions.revision} onExecutionChanged={executions.refresh}/>}
-        <section className="section">
-            <h2>今日目標與自由筆記</h2>
+        <FoldedSection title="今日目標與自由筆記" filled={!!(value.goal.trim() || value.journal.trim())}>
             <TextField id="goal" label="今日目標" value={value.goal} onChange={text => update("goal", text)}/>
             <TextField id="journal" label="自由筆記" value={value.journal} onChange={text => update("journal", text)} rows={5}/>
-        </section>
-        <section className="section">
-            <h2>其他今日安排與記錄</h2>
+        </FoldedSection>
+        <FoldedSection title="其他今日安排與記錄" filled={!!executions.error || [...executions.data.values()].some(entry => UnassignedExecutions.exist(entry))}>
             {spaces.map(space => <DailyExecutionList key={space.id} client={client} spaceId={space.id} spaceName={space.name} date={date} data={executions.data.get(space.id)!} onCore={goal => chooseCore(space.id, goal)}/>)}
-        </section>
+        </FoldedSection>
         <section className="section">
             <h2>每日 PDCA</h2>
             <DailyTimePlan key={date} client={client} spaces={spaces} date={date} sources={sources} onPlanChanged={() => setPlanRevision(previous => previous + 1)} notes={value.pdca.find(item => item.phase === Phase.Plan)?.content ?? ""} onNotes={content => update("pdca", value.pdca.map(item => item.phase === Phase.Plan ? { ...item, content } : item))}/>
