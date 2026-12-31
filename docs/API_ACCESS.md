@@ -49,7 +49,7 @@ Bearer Token 是 HTTP 請求附帶的存取憑證。外部助理保存其憑證�
 | --- | --- |
 | 讀取統一時間表 | GET time-plan/{date} |
 | 安排統一時間表 | PUT time-plan/{date}；需要讀取統一時間表 |
-| 天氣、心情與健康狀態 | GET daily-summary/{date} 的 weather、mood、water、exercise |
+| 天氣、心情與健康狀態 | GET daily-summary/{date} 的 weather、mood、water、exercise、wishReview（當天是否看過願望清單） |
 | 今日目標與自由筆記 | 同上，goal、journal |
 | 每日 PDCA | 同上，pdca 與每日 revision |
 | 新增及修改每日 PDCA | PUT daily-pdca/{date}；需每日 PDCA 讀取權限 |

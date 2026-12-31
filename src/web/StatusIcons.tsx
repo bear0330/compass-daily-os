@@ -38,15 +38,23 @@ function IconChoices({ label, value, options, onChange, action }: {
     </div>;
 }
 
-type StatusValue = Pick<PersonalDailyValue, "weather" | "mood" | "moodNote" | "water" | "exercise">;
+/** A habit that is either done or not on a day. */
+function StatusToggle({ label, title, icon, pressed, onChange }: { label: string; title: string; icon: string; pressed: boolean; onChange: (pressed: boolean) => void }) {
+    return <div className="status-group" role="group" aria-label={label}>
+        <span className="status-label">{label}</span>
+        <button type="button" className="status-icon" aria-label={title} aria-pressed={pressed} title={title} onClick={() => onChange(!pressed)}><span aria-hidden="true">{icon}</span></button>
+    </div>;
+}
+
+type StatusValue = Pick<PersonalDailyValue, "weather" | "mood" | "moodNote" | "water" | "exercise" | "wishReview">;
 
 export function DailyStatus({ value, onChange, disabled }: {
-    value: StatusValue; onChange: (value: StatusValue) => void; disabled: boolean;
+    value: StatusValue; onChange: (changes: Partial<StatusValue>) => void; disabled: boolean;
 }) {
     const [editingMood, setEditingMood] = useState(false);
 
     function update<K extends keyof StatusValue>(key: K, next: StatusValue[K]) {
-        onChange({ weather: value.weather, mood: value.mood, moodNote: value.moodNote, water: value.water, exercise: value.exercise, [key]: next });
+        onChange({ [key]: next });
     }
 
     return <fieldset className="daily-status" disabled={disabled} aria-label="今日狀態">
@@ -60,9 +68,7 @@ export function DailyStatus({ value, onChange, disabled }: {
             <button type="button" className="status-icon water-icon" aria-label="增加一杯水" title="增加一杯水" disabled={value.water === 7} onClick={() => update("water", value.water + 1)}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"><path d="M5 3h14l-2 18H7z"/><path d="M6 11c2-1.5 4 1.5 6 0s4 1.5 6 0l-1 10H7z" fill="currentColor" fillOpacity=".35"/></svg></button>
             <span className="water-count" aria-live="polite">{value.water}/7</span>
         </div>
-        <div className="status-group" role="group" aria-label="運動">
-            <span className="status-label">運動</span>
-            <button type="button" className="status-icon" aria-label="今日運動" aria-pressed={value.exercise} title="今日運動" onClick={() => update("exercise", !value.exercise)}><span aria-hidden="true">🏃</span></button>
-        </div>
+        <StatusToggle label="運動" title="今日運動" icon="🏃" pressed={value.exercise} onChange={pressed => update("exercise", pressed)}/>
+        <StatusToggle label="願望清單" title="今天看過願望清單" icon="🌠" pressed={value.wishReview} onChange={pressed => update("wishReview", pressed)}/>
     </fieldset>;
 }
