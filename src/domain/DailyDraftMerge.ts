@@ -12,13 +12,13 @@ export class DailyDraftMerge {
     personal(known: KnownVersions<PersonalDailyValue>, local: PersonalDailyValue, latest: PersonalDailyValue): PersonalDailyValue {
         const text = (field: "journal" | "goal" | "success" | "moodNote") =>
             this.text({ spaceId: null, field, itemId: null }, this.pick(known, value => value[field]), local[field], latest[field]);
-        const choice = <K extends "weather" | "mood" | "water" | "exercise">(field: K) =>
+        const choice = <K extends "weather" | "mood" | "water" | "exercise" | "wishReview">(field: K) =>
             local[field] === known.base[field] ? latest[field] : local[field];
 
         return {
             ...latest,
             journal: text("journal"), goal: text("goal"), success: text("success"), moodNote: text("moodNote"),
-            weather: choice("weather"), mood: choice("mood"), water: choice("water"), exercise: choice("exercise"),
+            weather: choice("weather"), mood: choice("mood"), water: choice("water"), exercise: choice("exercise"), wishReview: choice("wishReview"),
             pdca: latest.pdca.map(({ phase, content }) => {
                 const read = (value: PersonalDailyValue) => value.pdca.find(item => item.phase === phase)!.content;
 

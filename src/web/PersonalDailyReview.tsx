@@ -3,7 +3,7 @@ import { phaseLabels } from "../shared/Contracts.ts";
 import type { PersonalDailyField, PersonalDailyState, PersonalDailyValue } from "../shared/PersonalDailyContracts.ts";
 
 export const personalFieldLabels: Record<PersonalDailyField, string> = {
-    journal: "自由筆記", goal: "今日目標", weather: "天氣", mood: "心情", moodNote: "心情筆記", water: "飲水杯數", exercise: "運動",
+    journal: "自由筆記", goal: "今日目標", weather: "天氣", mood: "心情", moodNote: "心情筆記", water: "飲水杯數", exercise: "運動", wishReview: "願望清單",
     success: "成功日記", pdca: "PDCA",
 };
 
