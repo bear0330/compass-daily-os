@@ -5,6 +5,7 @@ import { PlanningCalendar } from "./PlanningCalendar.ts";
 /** A space's bottlenecks in the order they were in force; a week refines the month it begins in. */
 export class BottleneckTimeline {
     static readonly scales: BottleneckPeriod["scale"][] = [Scale.Month, Scale.Week];
+
     /** Latest first. */
     private readonly entries: Bottleneck[];
 

@@ -109,6 +109,7 @@ export class SQLiteFocusRepository implements FocusRepository {
             const onBottleneck = current?.objectiveId === input.objectiveId ? current.onBottleneck : null;
 
             const now = new Date().toISOString();
+
             for (const id of active) {
                 this.deactivateFocus(id);
             }

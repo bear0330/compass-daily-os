@@ -53,6 +53,7 @@ test("Owner sees rarely used sections only when they hold something", async ({ p
 
     await daily.writeJournal("A thought worth keeping");
     await daily.waitForDailySave();
+
     await daily.openSection("其他今日安排與記錄");
     await others.getByRole("button", { name: "＋ 新增執行記錄" }).first().click();
     const dialog = page.getByRole("dialog", { name: "執行記錄" });

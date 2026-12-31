@@ -28,6 +28,7 @@ export function BottleneckReview({ client, spaces, period, from, to }: { client:
 function SpaceBottleneckReview({ client, space, scale, from, to }: { client: HTTPClient; space: Space; scale: BottleneckPeriod["scale"]; from: string; to: string }) {
     const [deciding, setDeciding] = useState(false);
     const [revision, setRevision] = useState(0);
+
     const { data, failed } = useRemoteData(async () => {
         const [bottlenecks, days] = await Promise.all([client.listBottlenecks(space.id), client.listFocusDays(space.id, from, to)]);
         return { timeline: new BottleneckTimeline(bottlenecks), days };
@@ -41,6 +42,7 @@ function SpaceBottleneckReview({ client, space, scale, from, to }: { client: HTT
     }
 
     const { timeline, days } = data;
+
     const next: BottleneckPeriod = { scale, period: PlanningCalendar.addDays(to, 1) };
     const bottleneck = timeline.find({ scale, period: from }) ?? timeline.findCurrent(to);
     if (!bottleneck) {
