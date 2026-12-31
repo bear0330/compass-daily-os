@@ -50,7 +50,7 @@ export function TodayWorkspace({ client, spaces, spaceId, date, settingsRevision
         {workday.loadError && <><Notice error>{workday.loadError}</Notice><button type="button" onClick={workday.reload}>重新讀取</button></>}
         {!ready && !workday.loadError && <Notice>正在讀取今日工作台…</Notice>}
         {ready && <>
-            <section aria-label="個人共用"><p className="workspace-eyebrow">個人共用</p><DailyStatus value={day.value} disabled={blocked} onChange={value => workday.update({ ...day.value, ...value })}/></section>
+            <section aria-label="個人共用"><p className="workspace-eyebrow">個人共用</p><DailyStatus value={day.value} disabled={blocked} onChange={changes => workday.update({ ...day.value, ...changes })}/></section>
             {blocked && <PersonalDailyReview key={day.state.revision} state={day.state} value={day.value} onResolve={workday.resolve}/>}
             <div className="daily-entry">
                 <fieldset disabled={blocked}>

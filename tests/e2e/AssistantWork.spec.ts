@@ -104,7 +104,7 @@ test("Assistant schedules across spaces without seeing private appointments", as
         await scenario.write("POST", "personal/time-blocks/" + date, { ...appointment, durationMinutes: 30, objectiveId: null, executionId: null });
     }
     const day = await scenario.read("personal/daily-entries/" + date);
-    const shared = { weather: "晴朗", mood: "好", water: 3, exercise: true };
+    const shared = { weather: "晴朗", mood: "好", water: 3, exercise: true, wishReview: true };
     await scenario.write("PUT", "personal/daily-entries/" + date, { expectedRevision: day.revision, value: { ...day.value, ...shared }, resolveMigration: false });
 
     const goal = await scenario.publishDailyGoal("Plan customer interviews");

@@ -249,7 +249,7 @@ export class DailyPage {
         const response = await this.page.request.get(path);
         expect(response.status(), "Owner can open a single personal day").toBe(200);
         const day = await response.json();
-        const value = { ...day.value, weather: "晴朗", mood: "好", water: 3, exercise: true, success: "Completed a walk" };
+        const value = { ...day.value, weather: "晴朗", mood: "好", water: 3, exercise: true, wishReview: true, success: "Completed a walk" };
         const save = await this.page.request.put(path, { headers: { Origin: origin }, data: { expectedRevision: day.revision, value, resolveMigration: false } });
         expect(save.status(), "Owner can save shared daily status").toBe(200);
         const saved = await save.json();

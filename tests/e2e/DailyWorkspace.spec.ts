@@ -44,6 +44,21 @@ test("Owner shares one day across spaces while each space keeps its own notes", 
     expect(dimensions.map((item: { id: number }) => item.id), "Compass uses the same dimension IDs as planning").toEqual(expect.arrayContaining(compass.items.map((item: { dimensionId: number }) => item.dimensionId)));
 });
 
+test("Owner ticks the days on which the wish list was read", async ({ page }) => {
+    const daily = new DailyPage(page);
+    const tick = page.getByRole("button", { name: "今天看過願望清單", exact: true });
+    await expect(tick, "A new day starts unread").toHaveAttribute("aria-pressed", "false");
+
+    await tick.click();
+    await daily.waitForDailySave();
+    await page.reload();
+    await expect(tick, "One tap is enough to keep it").toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "今日運動", exact: true }), "The habits are ticked separately").toHaveAttribute("aria-pressed", "false");
+
+    await page.getByRole("button", { name: "後一天" }).click();
+    await expect(tick, "Every day has its own tick").toHaveAttribute("aria-pressed", "false");
+});
+
 test("Owner sees rarely used sections only when they hold something", async ({ page }) => {
     const daily = new DailyPage(page);
     const notes = daily.section("今日目標與自由筆記");

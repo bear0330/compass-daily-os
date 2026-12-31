@@ -31,7 +31,7 @@ export class PersonalDailyAPI {
             const token = context.get("assistantToken");
             const state = daily.read(context.req.param("date"));
             const permissions: [PersonalScope, PersonalDailyField[]][] = [
-                [PersonalScope.StatusRead, ["weather", "mood", "water", "exercise"]],
+                [PersonalScope.StatusRead, ["weather", "mood", "water", "exercise", "wishReview"]],
                 [PersonalScope.NotesRead, ["goal", "journal"]],
                 [PersonalScope.PDCARead, ["pdca"]],
                 [PersonalScope.SuccessRead, ["success"]],
