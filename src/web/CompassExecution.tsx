@@ -228,6 +228,23 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
     </div>;
 }
 
+/** What the day holds outside the compass cells. */
+export class UnassignedExecutions {
+    static records({ records }: DailyExecutionData) {
+        return records.filter(record => record.compassItemIds.length === 0);
+    }
+
+    static schedule({ schedule, links, records }: DailyExecutionData) {
+        const placed = records.filter(record => record.compassItemIds.length > 0);
+
+        return schedule.filter(goal => !links.some(link => link.objectiveId === goal.id) && !placed.some(record => record.dailyObjectiveId === goal.id || record.directObjectiveId === goal.id));
+    }
+
+    static exist(data: DailyExecutionData) {
+        return UnassignedExecutions.records(data).length > 0 || UnassignedExecutions.schedule(data).length > 0;
+    }
+}
+
 export function DailyExecutionList({ client, spaceId, spaceName, date, data, onCore }: {
     client: HTTPClient; spaceId: number; spaceName: string; date: string; data: DailyExecutionData; onCore: (goal: GoalSnapshot) => Promise<void>;
 }) {
@@ -252,8 +269,9 @@ export function DailyExecutionList({ client, spaceId, spaceName, date, data, onC
             setBusy(false);
         }
     }
-    const unassignedRecords = data.records.filter(record => record.compassItemIds.length === 0);
-    const unassignedSchedule = data.schedule.filter(goal => !data.links.some(link => link.objectiveId === goal.id) && !data.records.some(record => record.compassItemIds.length && (record.dailyObjectiveId === goal.id || record.directObjectiveId === goal.id)));
+
+    const unassignedRecords = UnassignedExecutions.records(data);
+    const unassignedSchedule = UnassignedExecutions.schedule(data);
 
     async function pin(goal: GoalSnapshot) {
         setBusy(true);

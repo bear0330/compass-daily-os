@@ -25,6 +25,7 @@
 .planning-editor { background: transparent; padding: 14px 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .goal-card[draggable="true"] { cursor: grab; }
 .planning-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.focus-tools:empty { display: none; }
 .focus-panel { background: color-mix(in srgb, var(--tone-amber) 5%, var(--surface)); border: 1px solid var(--line); border-left: 4px solid var(--star); border-radius: var(--radius); padding: 20px; }
 .quiet-disclosure { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .quiet-disclosure > summary { cursor: pointer; color: var(--muted); font-size: 14px; }

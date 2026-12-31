@@ -29,6 +29,11 @@ nav, .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .section-heading h2 { margin: 0; }
 .section { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; background: var(--surface); margin: 16px 0; box-shadow: var(--shadow); }
 .section h2 { font-family: var(--display-font); font-weight: 650; letter-spacing: .025em; color: var(--accent); }
+.folded-section:not([open]) { padding-block: 10px; box-shadow: none; }
+.folded-section > summary { color: var(--accent); cursor: pointer; }
+.folded-section > summary h2 { display: inline; }
+.folded-section:not([open]) > summary h2 { font-size: 16px; color: var(--muted); }
+.folded-section[open] > summary { margin-bottom: 14px; }
 .check-field { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 14px; }
 .check-options { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 8px 0 14px; }
 .check-options .check-field { min-height: 36px; margin-bottom: 0; }

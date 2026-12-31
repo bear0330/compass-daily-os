@@ -218,8 +218,28 @@ export class DailyPage {
         };
     }
 
+    /** A daily section that is folded away while it is empty. */
+    section(title: string) {
+        return this.page.locator(".folded-section").filter({ has: this.page.getByRole("heading", { name: title, exact: true }) });
+    }
+
+    async openSection(title: string) {
+        const section = this.section(title);
+        await expect(section).toBeVisible();
+        if (await section.getAttribute("open") === null) {
+            await section.getByRole("heading", { name: title, exact: true }).click();
+        }
+
+        await expect(section).toHaveAttribute("open");
+    }
+
+    async writeJournal(text: string) {
+        await this.openSection("今日目標與自由筆記");
+        await this.page.locator("#journal").fill(text);
+    }
+
     async record(journal: string, success: string) {
-        await this.page.locator("#journal").fill(journal);
+        await this.writeJournal(journal);
         await this.page.locator("#success").fill(success);
         await this.waitForDailySave();
     }
@@ -425,6 +445,7 @@ export class DailyPage {
     }
 
     async verifySearchableGoalPicker(title: string) {
+        await this.openSection("其他今日安排與記錄");
         await this.page.locator(".space-execution-list").filter({ has: this.page.getByRole("heading", { name: "企業", exact: true }) }).getByRole("button", { name: "＋ 新增執行記錄" }).click();
         const dialog = this.page.getByRole("dialog");
         const search = dialog.getByRole("combobox", { name: "關聯目標（可多選）" });
