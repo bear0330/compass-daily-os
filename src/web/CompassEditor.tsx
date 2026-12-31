@@ -1,3 +1,4 @@
+import { CompassLayout } from "../domain/CompassLayout.ts";
 import { useState } from "react";
 import type { Compass, CompassInput } from "../shared/Contracts.ts";
 import type { Dimension } from "../shared/PlanningContracts.ts";
@@ -52,7 +53,7 @@ export function CompassEditor({ compass, dimensions, client, spaceId, onSaved }:
         <label className="field">羅盤名稱<input value={draft.name} maxLength={100} onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
         <div className="compass-grid">
             {[...draft.items].sort((left, right) => left.position - right.position).map(item =>
-                <div className="compass-cell" key={item.position} data-center={item.position === 5}>
+                <div className="compass-cell" key={item.position} data-center={CompassLayout.isCenter(item)}>
                     <label className="field" htmlFor={"compass-position-" + item.position}>第 {item.position} 格
                         <select id={"compass-position-" + item.position} value={item.dimensionId} onChange={event => selectDimension(item.position, Number(event.target.value))}>
                             {dimensions.filter(dimension => !dimension.archived).map(dimension => <option key={dimension.id} value={dimension.id}>{dimension.name}</option>)}

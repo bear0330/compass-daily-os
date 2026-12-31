@@ -67,11 +67,7 @@ export function CompassActionDialog({ client, spaceId, date, itemId, itemLabel, 
         { value: Mode.Record, label: "已有記錄" },
     ];
 
-    return <Modal title={itemLabel + " · 新增"} onClose={() => {
-        if (!busy) {
-            onClose();
-        }
-    }}>
+    return <Modal title={itemLabel + " · 新增"} busy={busy} onClose={onClose}>
         <fieldset disabled={busy}>
             <div className="modal-tabs">{modeOptions.map(option => <button type="button" key={option.value} aria-pressed={mode === option.value} disabled={createdGoalId !== undefined} onClick={() => {
                 setMode(option.value);

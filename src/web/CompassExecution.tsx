@@ -23,7 +23,7 @@ class DailyExecutionReader {
         const plan = choices.plan;
         const available = new Set(choices.ids);
 
-        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, bottleneck: new BottleneckTimeline(bottlenecks).current(date), metrics, links, records, schedule };
+        return { goals: plan.goals, availableGoals: plan.goals.filter(goal => available.has(goal.id)), dimensions: plan.dimensions, labels: plan.labels, focus: current.focus, bottleneck: new BottleneckTimeline(bottlenecks).findCurrent(date), metrics, links, records, schedule };
     }
 }
 
@@ -230,18 +230,18 @@ export function CompassExecution({ client, spaceId, date, itemId, itemLabel, ite
 
 /** What the day holds outside the compass cells. */
 export class UnassignedExecutions {
-    static records({ records }: DailyExecutionData) {
+    static listRecords({ records }: DailyExecutionData) {
         return records.filter(record => record.compassItemIds.length === 0);
     }
 
-    static schedule({ schedule, links, records }: DailyExecutionData) {
+    static listSchedule({ schedule, links, records }: DailyExecutionData) {
         const placed = records.filter(record => record.compassItemIds.length > 0);
 
         return schedule.filter(goal => !links.some(link => link.objectiveId === goal.id) && !placed.some(record => record.dailyObjectiveId === goal.id || record.directObjectiveId === goal.id));
     }
 
-    static exist(data: DailyExecutionData) {
-        return UnassignedExecutions.records(data).length > 0 || UnassignedExecutions.schedule(data).length > 0;
+    static hasAny(data: DailyExecutionData) {
+        return this.listRecords(data).length > 0 || this.listSchedule(data).length > 0;
     }
 }
 
@@ -270,8 +270,8 @@ export function DailyExecutionList({ client, spaceId, spaceName, date, data, onC
         }
     }
 
-    const unassignedRecords = UnassignedExecutions.records(data);
-    const unassignedSchedule = UnassignedExecutions.schedule(data);
+    const unassignedRecords = UnassignedExecutions.listRecords(data);
+    const unassignedSchedule = UnassignedExecutions.listSchedule(data);
 
     async function pin(goal: GoalSnapshot) {
         setBusy(true);

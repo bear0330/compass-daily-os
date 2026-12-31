@@ -82,7 +82,7 @@ export function ActionWorkDialog({ client, spaceId, date, title, record, objecti
         }
     }
 
-    return <Modal title={title || "工作狀態"} onClose={() => { if (!busy) { onClose(); } }}>
+    return <Modal title={title || "工作狀態"} busy={busy} onClose={onClose}>
         <fieldset disabled={busy}>
             {(priorPoint || priorState) && <details className="planning-editor"><summary>此目標的既有工作背景</summary>{priorState && <p>{workStatusLabels[priorState.status]} · {priorState.note}</p>}{priorPoint && <><p>{priorPoint.content}</p><p>下一步：{priorPoint.nextAction}</p>{priorPoint.reference && <p>{priorPoint.reference}</p>}</>}<button type="button" onClick={usePrior}>帶入工作背景</button></details>}
             <ExecutionNoteField value={value.content} onChange={content => update({ content })}/>

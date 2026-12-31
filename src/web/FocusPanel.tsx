@@ -219,7 +219,7 @@ export function FocusPanel({ client, spaceId, date, bottleneck, onExecutionChang
             <div className="planning-actions"><ActionIconButton icon={ActionIcon.Refresh} label="重新讀取檢查點" disabled={checking || busy} onClick={refreshCheckpoint}/><ActionIconButton icon={ActionIcon.Edit} label="調整今日安排" disabled={checking} onClick={() => setEditing(true)}/><button className="primary" onClick={() => setChecking(value => !value)}>回報進度</button></div>
             {checking && <Modal title="回報進度" onClose={() => setChecking(false)}><CheckInEditor key={focus.id} client={client} spaceId={spaceId} focus={focus} onSaved={refresh}/></Modal>}
         </>}
-        {!loading && editing && focus && <Modal title="調整核心目標安排" onClose={() => { if (!busy) { applyFocus(focus); } }}><fieldset disabled={busy}>
+        {!loading && editing && focus && <Modal title="調整核心目標安排" busy={busy} onClose={() => applyFocus(focus)}><fieldset disabled={busy}>
             <TextField id="focus-outcome" label="今日預期成果" value={outcome} onChange={setOutcome} rows={2}/>
             <TextField id="focus-minimum" label="最低可接受成果（選填）" value={minimumOutcome} onChange={setMinimumOutcome} rows={2}/>
             <div className="planning-form-grid">

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function Modal({ title, children, onClose, wide = false, initialFocusId }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; initialFocusId?: string }) {
+/** A dialog that cannot be dismissed while its work is busy. */
+export function Modal({ title, children, onClose, busy = false, wide = false, initialFocusId }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; initialFocusId?: string }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -23,11 +24,17 @@ export function Modal({ title, children, onClose, wide = false, initialFocusId }
         };
     }, []);
 
+    function close() {
+        if (!busy) {
+            onClose();
+        }
+    }
+
     return createPortal(<dialog ref={dialog} className={wide ? "modal modal-wide" : "modal"} aria-labelledby={titleId} onCancel={event => {
         event.preventDefault();
-        onClose();
+        close();
     }}>
-        <header className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" type="button" aria-label="關閉" onClick={onClose}>×</button></header>
+        <header className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" type="button" aria-label="關閉" onClick={close}>×</button></header>
         <div className="modal-body">{children}</div>
     </dialog>, document.body);
 }

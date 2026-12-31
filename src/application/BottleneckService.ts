@@ -25,7 +25,7 @@ export class BottleneckService {
         const { scale, period, expected, value } = bottleneckUpdateSchema.parse(input);
         PlanningCalendar.setKey({ scale, period });
 
-        const current = new BottleneckTimeline(this.list(spaceId)).at({ scale, period });
+        const current = new BottleneckTimeline(this.list(spaceId)).find({ scale, period });
         if (!StructuredValue.equals(current ? BottleneckDraft.of(current) : null, expected)) {
             throw new EditConflict("Bottleneck");
         }
@@ -36,7 +36,7 @@ export class BottleneckService {
     /** Publishes the owner's plan once every due period with new goals names its bottleneck. */
     publishPlan(spaceId: number, input: unknown) {
         const { goals } = draftSchema.parse(input);
-        const missing = new BottleneckTimeline(this.list(spaceId)).missing(this.planning.read(spaceId, false).goals, goals, BusinessDate.today());
+        const missing = new BottleneckTimeline(this.list(spaceId)).listMissing(this.planning.read(spaceId, false).goals, goals, BusinessDate.today());
         if (missing.length) {
             throw new BottleneckMissing(missing);
         }

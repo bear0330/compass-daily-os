@@ -1,3 +1,5 @@
+import { BusinessDate } from "../domain/BusinessDate.ts";
+
 export class LocalClock {
     static display(instant: string | null) {
         if (!instant) {
@@ -7,7 +9,7 @@ export class LocalClock {
     }
 
     static today() {
-        return this.display(new Date().toISOString()).slice(0, 10);
+        return BusinessDate.today();
     }
 
     static currentMinute() {
